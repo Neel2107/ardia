@@ -1099,6 +1099,10 @@ pub trait UiHost: Send + Sync + 'static {
         let _ = id;
     }
 
+    fn app_icon_note(&self) -> Option<&'static str> {
+        None
+    }
+
     fn about(&self) -> Option<AboutInfo> {
         None
     }
