@@ -513,6 +513,14 @@ impl CommandPanel {
         self.selected_index() > 0 && !self.idle()
     }
 
+    pub fn is_clean(&self, cx: &gpui::App) -> bool {
+        self.add_menu.is_none()
+            && !self.previewing()
+            && self.scope.is_none()
+            && self.completion.is_empty()
+            && self.input.read(cx).text().is_empty()
+    }
+
     pub fn idle(&self) -> bool {
         self.new_tab.is_some() && self.scope.is_none() && self.typed.trim().is_empty()
     }
@@ -784,6 +792,7 @@ impl CommandPanel {
                 engines: &engines,
                 hosts: &hosts,
                 providers: &keywords,
+                hosts_sorted: true,
             };
             if let Some(scope) = keyword_scope(&by_space.keyword, &sources) {
                 self.scope = Some(scope);
@@ -832,6 +841,7 @@ impl CommandPanel {
                 engines: &engines,
                 hosts: &hosts,
                 providers: &keywords,
+                hosts_sorted: true,
             };
             offered_site_search(&self.typed, &completion, &sources)
         } else {
@@ -1035,17 +1045,8 @@ impl CommandPanel {
     }
 
     pub fn step(&mut self, delta: i32) {
-        let count = self.result.items.len();
-        if count == 0 {
-            self.selected = None;
-            return;
-        }
-        let next = match self.selected {
-            None if delta > 0 => 0,
-            None => count - 1,
-            Some(at) => (at as i32 + delta).rem_euclid(count as i32) as usize,
-        };
-        self.selected = Some(next);
+        self.selected =
+            crate::primitives::list::wrapped_step(self.selected, self.result.items.len(), delta);
     }
 
     pub fn select(&mut self, index: usize, cx: &mut gpui::App) {

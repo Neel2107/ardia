@@ -273,11 +273,117 @@ pub fn recent_tab_ids(state: &BrowserState, window: &str, now: Millis) -> Vec<Ta
     for t in all {
         append(t, &available, &children, &mut ordered, &mut seen);
     }
-    ordered
+    let ids: Vec<TabId> = ordered.iter().map(|t| t.id.clone()).collect();
+    one_entry_per_split(state, owner, ids, current.as_ref())
         .into_iter()
         .enumerate()
-        .filter(|(i, t)| *i < 2 || now - t.last_active_at < STALE_AFTER_MS)
-        .map(|(_, t)| t.id.clone())
+        .filter(|(i, id)| {
+            *i < 2
+                || available
+                    .get(id)
+                    .is_some_and(|t| now - t.last_active_at < STALE_AFTER_MS)
+        })
+        .map(|(_, id)| id)
+        .collect()
+}
+
+fn one_entry_per_split(
+    state: &BrowserState,
+    owner: &BrowserWindow,
+    ids: Vec<TabId>,
+    focused: Option<&TabId>,
+) -> Vec<TabId> {
+    if state.splits.is_empty() {
+        return ids;
+    }
+    let mut splits_seen = HashSet::new();
+    let mut entries = Vec::with_capacity(ids.len());
+    for id in &ids {
+        let Some(split) = state.split_of(id.as_str()) else {
+            entries.push(id.clone());
+            continue;
+        };
+        if !splits_seen.insert(split.id.clone()) {
+            continue;
+        }
+        entries.push(
+            split_entry(state, owner, &split.tab_ids(), focused).unwrap_or_else(|| id.clone()),
+        );
+    }
+    entries
+}
+
+fn split_entry(
+    state: &BrowserState,
+    owner: &BrowserWindow,
+    panes: &[TabId],
+    focused: Option<&TabId>,
+) -> Option<TabId> {
+    let candidates: Vec<&Tab> = panes
+        .iter()
+        .filter_map(|pane| state.tab(pane.as_str()))
+        .map(|tab| tab.as_ref())
+        .filter(|tab| switchable(state, owner, tab))
+        .collect();
+    focused
+        .filter(|f| candidates.iter().any(|tab| tab.id == **f))
+        .cloned()
+        .or_else(|| {
+            candidates
+                .iter()
+                .max_by_key(|tab| {
+                    (
+                        !tab.unseen,
+                        tab.last_active_at,
+                        tab.created_at,
+                        owner.tab_ids.iter().position(|id| *id == tab.id),
+                    )
+                })
+                .map(|tab| tab.id.clone())
+        })
+}
+
+fn surviving_split_entry(
+    state: &BrowserState,
+    owner: &BrowserWindow,
+    entry: &SplitEntry,
+    shown: &HashSet<&TabId>,
+) -> Option<TabId> {
+    let live: Vec<TabId> = match state.splits.get(&entry.split) {
+        Some(split) => split.tab_ids(),
+        None => entry
+            .panes
+            .iter()
+            .filter(|pane| state.split_of(pane.as_str()).is_none())
+            .cloned()
+            .collect(),
+    };
+    let free: Vec<TabId> = live
+        .into_iter()
+        .filter(|pane| !shown.contains(pane))
+        .collect();
+    split_entry(state, owner, &free, None)
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct SplitEntry {
+    pub split: ardia_state::SplitId,
+    pub panes: Vec<TabId>,
+}
+
+fn split_entries_of(state: &BrowserState, ids: &[TabId]) -> HashMap<TabId, SplitEntry> {
+    ids.iter()
+        .filter_map(|id| {
+            state.split_of(id.as_str()).map(|split| {
+                (
+                    id.clone(),
+                    SplitEntry {
+                        split: split.id.clone(),
+                        panes: split.tab_ids(),
+                    },
+                )
+            })
+        })
         .collect()
 }
 
@@ -385,19 +491,12 @@ pub fn in_order_tab_ids(state: &BrowserState, window: &str) -> Vec<TabId> {
             stops.push(stop);
         }
     }
-    stops
+    one_entry_per_split(state, owner, stops, active.as_ref())
 }
 
 pub fn step_from(ids: &[TabId], from: Option<&TabId>, delta: i32) -> usize {
-    let n = ids.len() as i64;
-    if n == 0 {
-        return 0;
-    }
-    match from.and_then(|f| ids.iter().position(|id| id == f)) {
-        Some(at) => (at as i64 + i64::from(delta)).rem_euclid(n) as usize,
-        None if delta > 0 => 0,
-        None => (n - 1) as usize,
-    }
+    let at = from.and_then(|f| ids.iter().position(|id| id == f));
+    crate::primitives::list::wrapped_step(at, ids.len(), delta).unwrap_or(0)
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -415,6 +514,7 @@ pub struct Switcher {
     pub pictured: Option<HashSet<TabId>>,
     pub asked_at_show: HashSet<TabId>,
     pub late: HashSet<TabId>,
+    pub split_entries: HashMap<TabId, SplitEntry>,
 }
 
 pub fn shown_field(view: TabSwitcherView) -> Option<&'static str> {
@@ -446,6 +546,38 @@ impl Switcher {
         } else {
             n * CARD + (n - 1.0).max(0.0) * GAP
         }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct SwitcherSlice {
+    pub range: std::ops::Range<usize>,
+    pub leading: f32,
+    pub trailing: f32,
+}
+
+pub fn visible_slice(
+    count: usize,
+    offset: f32,
+    viewport: f32,
+    stride: f32,
+    gap: f32,
+) -> SwitcherSlice {
+    let range = pictured_range(count, offset, viewport, stride);
+    let leading = if range.start > 0 {
+        (range.start as f32 * stride - gap).max(0.0)
+    } else {
+        0.0
+    };
+    let trailing = if range.end < count {
+        ((count - range.end) as f32 * stride - gap).max(0.0)
+    } else {
+        0.0
+    };
+    SwitcherSlice {
+        range,
+        leading,
+        trailing,
     }
 }
 
@@ -755,6 +887,7 @@ pub fn step(state: &BrowserState, window: &str, backward: bool, now: Instant) ->
     note_opened(state, window, &ids);
     CLOSING_ROWS.with(|rows| rows.borrow_mut().remove(window));
     let index = step_from(&ids, active.as_ref(), delta);
+    let split_entries = split_entries_of(state, &ids);
     SWITCHERS.with(|s| {
         s.borrow_mut().insert(
             window.to_owned(),
@@ -772,6 +905,7 @@ pub fn step(state: &BrowserState, window: &str, backward: bool, now: Instant) ->
                 pictured: None,
                 asked_at_show: HashSet::new(),
                 late: HashSet::new(),
+                split_entries,
             },
         )
     });
@@ -896,15 +1030,36 @@ fn sync_tabs(state: &BrowserState, window: &str) {
         if open.ids.iter().all(|id| present.contains(id)) {
             return;
         }
-        let selected = open.ids.get(open.index).cloned();
-        open.ids.retain(|id| present.contains(id));
-        if open.ids.is_empty() {
+        let mut kept: Vec<TabId> = Vec::with_capacity(open.ids.len());
+        let mut listed: HashSet<TabId> = HashSet::new();
+        let mut split_entries: HashMap<TabId, SplitEntry> = HashMap::new();
+        let mut index = None;
+        let shown: HashSet<&TabId> = open.ids.iter().collect();
+        for (at, id) in open.ids.iter().enumerate() {
+            let split = open.split_entries.get(id);
+            let entry = if present.contains(id) {
+                Some(id.clone())
+            } else {
+                split.and_then(|split| surviving_split_entry(state, owner, split, &shown))
+            };
+            let Some(entry) = entry.filter(|entry| listed.insert(entry.clone())) else {
+                continue;
+            };
+            if at == open.index {
+                index = Some(kept.len());
+            }
+            if let Some(split) = split {
+                split_entries.insert(entry.clone(), split.clone());
+            }
+            kept.push(entry);
+        }
+        if kept.is_empty() {
             s.remove(window);
             return;
         }
-        open.index = selected
-            .and_then(|sel| open.ids.iter().position(|id| *id == sel))
-            .unwrap_or_else(|| open.index.min(open.ids.len() - 1));
+        open.index = index.unwrap_or_else(|| open.index.min(kept.len() - 1));
+        open.ids = kept;
+        open.split_entries = split_entries;
         open.hovered = None;
     });
 }
@@ -1114,8 +1269,10 @@ fn card(
     let emit = c.emit.clone();
     let key = c.window.id.as_str().to_owned();
     let state_key = key.clone();
+    let debug_id = tab.id.clone();
     div()
         .id(SharedString::from(format!("switcher-card:{}", tab.id)))
+        .debug_selector(move || format!("switcher-card:{debug_id}"))
         .flex_none()
         .w(px(CARD))
         .p(px(CARD_INSET))
@@ -1200,8 +1357,10 @@ fn list_row(c: &Chrome, tab: &Tab, pick: Pick, colors: &SwitcherColors) -> AnyEl
     let emit = c.emit.clone();
     let key = c.window.id.as_str().to_owned();
     let state_key = key.clone();
+    let debug_id = tab.id.clone();
     div()
         .id(SharedString::from(format!("switcher-row:{}", tab.id)))
+        .debug_selector(move || format!("switcher-row:{debug_id}"))
         .h(px(LIST_ROW))
         .px(px(LIST_INSET))
         .rounded(px(CARD_RADIUS))
@@ -1321,32 +1480,56 @@ pub fn overlay(c: &Chrome) -> Option<AnyElement> {
             }
         });
     }
+    let slice = visible_slice(
+        open.ids.len(),
+        offset,
+        size.viewport,
+        stride,
+        if list { 0.0 } else { GAP },
+    );
     let asked: &[TabId] = if list {
         &[]
     } else {
-        &open.ids[pictured_range(open.ids.len(), offset, size.viewport, stride)]
+        &open.ids[slice.range.clone()]
     };
     let pictures = pictures_for(c, asked);
     note_late_pictures(&key, asked, pictures.keys().cloned());
-    let items: Vec<AnyElement> = open
-        .ids
-        .iter()
-        .enumerate()
-        .filter_map(|(i, id)| {
-            let tab = c.state.tab(id.as_str())?;
-            let focused = i == open.index;
-            let pick = Pick {
-                index: i,
-                focused,
-                overflows,
-            };
-            Some(if list {
-                list_row(c, tab, pick, &colors)
-            } else {
-                card(c, tab, pick, &colors, pictures.get(id).cloned())
-            })
-        })
-        .collect();
+    let mut items: Vec<AnyElement> = Vec::with_capacity(slice.range.len() + 2);
+    if slice.leading > 0.0 {
+        items.push(
+            div()
+                .flex_none()
+                .when(list, |this| this.h(px(slice.leading)))
+                .when(!list, |this| this.w(px(slice.leading)))
+                .into_any_element(),
+        );
+    }
+    for i in slice.range.clone() {
+        let id = &open.ids[i];
+        let Some(tab) = c.state.tab(id.as_str()) else {
+            continue;
+        };
+        let focused = i == open.index;
+        let pick = Pick {
+            index: i,
+            focused,
+            overflows,
+        };
+        items.push(if list {
+            list_row(c, tab, pick, &colors)
+        } else {
+            card(c, tab, pick, &colors, pictures.get(id).cloned())
+        });
+    }
+    if slice.trailing > 0.0 {
+        items.push(
+            div()
+                .flex_none()
+                .when(list, |this| this.h(px(slice.trailing)))
+                .when(!list, |this| this.w(px(slice.trailing)))
+                .into_any_element(),
+        );
+    }
     let strip = div()
         .absolute()
         .when(list, |this| this.left_0().right_0().top(px(-offset)))
@@ -1513,6 +1696,60 @@ mod tests {
     }
 
     #[test]
+    fn visible_slice_spacers_preserve_exact_item_positions_and_content_size() {
+        let count = 400usize;
+        let card_stride = CARD + GAP;
+        let card_viewport = 7.0 * CARD + 6.0 * GAP;
+        let card_total = count as f32 * CARD + (count - 1) as f32 * GAP;
+        for offset in [
+            0.0,
+            card_stride * 1.5,
+            card_stride * 100.0,
+            card_stride * 200.0 + 37.0,
+            card_total - card_viewport,
+        ] {
+            let s = visible_slice(count, offset, card_viewport, card_stride, GAP);
+            assert!(s.range.len() <= MAX_CARDS + 2 * PICTURE_LOOK_AHEAD + 2);
+            let first_x = if s.leading > 0.0 {
+                s.leading + GAP
+            } else {
+                0.0
+            };
+            assert!((first_x - s.range.start as f32 * card_stride).abs() < 1e-3);
+            let rendered_span =
+                s.range.len() as f32 * CARD + s.range.len().saturating_sub(1) as f32 * GAP;
+            let total = first_x
+                + rendered_span
+                + if s.trailing > 0.0 {
+                    GAP + s.trailing
+                } else {
+                    0.0
+                };
+            assert!((total - card_total).abs() < 1e-2);
+        }
+
+        let list_viewport = LIST_MAX_ROWS as f32 * LIST_ROW;
+        let list_total = count as f32 * LIST_ROW;
+        for offset in [0.0, LIST_ROW * 50.0 + 13.0, list_total - list_viewport] {
+            let s = visible_slice(count, offset, list_viewport, LIST_ROW, 0.0);
+            assert!(s.range.len() <= LIST_MAX_ROWS + 2 * PICTURE_LOOK_AHEAD + 2);
+            assert!((s.leading - s.range.start as f32 * LIST_ROW).abs() < 1e-3);
+            let total = s.leading + s.range.len() as f32 * LIST_ROW + s.trailing;
+            assert!((total - list_total).abs() < 1e-2);
+        }
+
+        let small = visible_slice(4, 0.0, card_viewport, card_stride, GAP);
+        assert_eq!(small.range, 0..4);
+        assert_eq!(small.leading, 0.0);
+        assert_eq!(small.trailing, 0.0);
+
+        let empty = visible_slice(0, 0.0, card_viewport, card_stride, GAP);
+        assert_eq!(empty.range, 0..0);
+        assert_eq!(empty.leading, 0.0);
+        assert_eq!(empty.trailing, 0.0);
+    }
+
+    #[test]
     fn steps_wrap_around() {
         let ids: Vec<TabId> = ["a", "b", "c"].into_iter().map(TabId::new).collect();
         assert_eq!(step_from(&ids, Some(&ids[2]), 1), 0);
@@ -1605,10 +1842,37 @@ mod tests {
                 .expect("the tab closes");
         }
 
+        fn split(&mut self, panes: &[&TabId]) {
+            let now = self.tick();
+            self.store
+                .dispatch_at(
+                    Action::SplitTabs {
+                        tabs: panes.iter().map(|pane| (*pane).clone()).collect(),
+                        orientation: ardia_state::model::Orientation::Horizontal,
+                    },
+                    now,
+                )
+                .expect("the tabs split");
+        }
+
         fn order(&self) -> Vec<String> {
             let state = self.store.snapshot();
-            recent_tab_ids(&state, self.window.as_str(), self.now)
-                .iter()
+            self.names(recent_tab_ids(&state, self.window.as_str(), self.now))
+        }
+
+        fn in_order(&self) -> Vec<String> {
+            let state = self.store.snapshot();
+            self.names(in_order_tab_ids(&state, self.window.as_str()))
+        }
+
+        fn session_order(&self) -> Vec<String> {
+            let state = self.store.snapshot();
+            self.names(session_tab_ids(&state, self.window.as_str(), 0, self.now))
+        }
+
+        fn names(&self, ids: Vec<TabId>) -> Vec<String> {
+            let state = self.store.snapshot();
+            ids.iter()
                 .map(|id| {
                     let url = &state.tab(id.as_str()).expect("an open tab").url;
                     url.trim_start_matches("https://")
@@ -1667,5 +1931,105 @@ mod tests {
         session.show(&b);
         session.close(&a);
         assert_eq!(session.order(), ["b", "x", "link"]);
+    }
+
+    fn x_then_a_beside_b(session: &mut Session) -> (TabId, TabId, TabId) {
+        let x = session.first_tab();
+        let a = session.open("a", None, false);
+        let b = session.open("b", None, false);
+        session.split(&[&a, &b]);
+        session.show(&x);
+        session.show(&a);
+        session.show(&b);
+        (x, a, b)
+    }
+
+    #[test]
+    fn a_split_is_one_recent_entry_shown_as_its_focused_pane() {
+        let mut session = Session::new();
+        let (x, a, b) = x_then_a_beside_b(&mut session);
+        assert_eq!(session.order(), ["b", "x"]);
+        assert_eq!(session.session_order(), ["b", "x"]);
+        session.show(&a);
+        assert_eq!(session.order(), ["a", "x"]);
+        session.show(&x);
+        assert_eq!(session.order(), ["x", "a"]);
+        session.show(&b);
+        session.show(&x);
+        assert_eq!(session.order(), ["x", "b"]);
+    }
+
+    #[test]
+    fn a_split_is_one_in_order_stop_shown_as_its_focused_pane() {
+        let mut session = Session::new();
+        let (x, a, _b) = x_then_a_beside_b(&mut session);
+        assert_eq!(session.in_order(), ["x", "b"]);
+        session.show(&a);
+        assert_eq!(session.in_order(), ["x", "a"]);
+        session.show(&x);
+        assert_eq!(session.in_order(), ["x", "a"]);
+    }
+
+    #[test]
+    fn a_split_entry_is_its_latest_pane_even_when_the_list_left_that_pane_out() {
+        let mut session = Session::new();
+        let (x, a, b) = x_then_a_beside_b(&mut session);
+        session.show(&x);
+        let state = session.store.snapshot();
+        let owner = state.window(session.window.as_str()).expect("the window");
+        assert_eq!(
+            one_entry_per_split(&state, owner, vec![x.clone(), a], Some(&x)),
+            [x, b]
+        );
+    }
+
+    #[test]
+    fn a_split_entry_prefers_a_focused_pane_over_a_newer_one_never_shown() {
+        let mut session = Session::new();
+        let x = session.first_tab();
+        let a = session.open("a", None, false);
+        let b = session.open("b", None, false);
+        session.show(&x);
+        let fresh = session.open("fresh", None, true);
+        session.split(&[&a, &b, &fresh]);
+        assert!(
+            session
+                .store
+                .read(|s| s.tab(fresh.as_str()).is_some_and(|t| t.unseen))
+        );
+        assert_eq!(session.order(), ["x", "b"]);
+        assert_eq!(session.in_order(), ["x", "b"]);
+    }
+
+    #[test]
+    fn panes_focused_at_the_same_moment_break_the_tie_as_the_recent_list_does() {
+        let mut session = Session::new();
+        let x = session.first_tab();
+        let a = session.open("a", None, false);
+        let b = session.open("b", None, false);
+        session.split(&[&b, &a]);
+        let now = session.tick();
+        for tab in [&a, &b] {
+            session
+                .store
+                .dispatch_at(Action::ActivateTab { tab: tab.clone() }, now)
+                .expect("the tab shows");
+        }
+        session.show(&x);
+        assert_eq!(session.order(), ["x", "b"]);
+        assert_eq!(session.in_order(), ["x", "b"]);
+    }
+
+    #[test]
+    fn tabs_outside_a_split_keep_their_own_entries() {
+        let mut session = Session::new();
+        let x = session.first_tab();
+        let a = session.open("a", None, false);
+        let b = session.open("b", None, false);
+        session.show(&x);
+        session.show(&a);
+        session.show(&b);
+        assert_eq!(session.order(), ["b", "a", "x"]);
+        assert_eq!(session.in_order(), ["x", "a", "b"]);
     }
 }

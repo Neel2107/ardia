@@ -21,6 +21,7 @@ APPIMAGE_TOOLS = {
     'folder': 'appimage-tools-runtime-20251108',
 }
 APPIMAGE_MAGIC = b'AI\x02'
+BROWSER_NAME = 'ardia'
 DEB_MAINTAINER = 'Ardia <hello@ardia.dev>'
 DEB_SOURCE = 'https://github.com/ardia-browser/ardia'
 DEB_RELEASE_NOTES = 'https://ardia.dev/release-notes'
@@ -154,12 +155,16 @@ SONAME_ARCH_PACKAGES = {
 }
 ARCH_ALWAYS = ('curl', 'openssl', 'gtk3', 'ttf-liberation', 'xdg-utils')
 DEB_LOADED_AT_RUNTIME = ('libgtk-3-0t64 | libgtk-3-0', 'libsecret-1-0', 'fonts-liberation', 'xdg-utils')
+DEB_GPU_LOADED_AT_RUNTIME = ('libegl1', 'libgl1', 'libgl1-mesa-dri', 'libvulkan1', 'mesa-vulkan-drivers | vulkan-icd')
 DEB_CLI_INSTALLER = ('curl',)
 DEB_UPDATER = ('openssl',)
-DEB_RECOMMENDS = ('polkitd | policykit-1', 'pkexec | policykit-1', 'libvulkan1')
+DEB_RECOMMENDS = ('polkitd | policykit-1', 'pkexec | policykit-1')
 BROWSER_ALTERNATIVES = ('x-www-browser', 'gnome-www-browser')
-RPM_REQUIRES = ('libgtk-3.so.0()(64bit)', 'libsecret-1.so.0()(64bit)', 'liberation-fonts', 'xdg-utils', '(curl or curl-minimal)', 'openssl', 'ca-certificates')
-RPM_RECOMMENDS = ('polkit', '/usr/bin/pkexec')
+RPM_GPU_LOADED_AT_RUNTIME = ('libEGL.so.1()(64bit)', 'libGL.so.1()(64bit)')
+RPM_VULKAN_LOADER = 'libvulkan.so.1'
+RPM_REQUIRES = ('libgtk-3.so.0()(64bit)', 'libsecret-1.so.0()(64bit)', 'liberation-fonts', 'xdg-utils',
+                '(curl or curl-minimal)', 'openssl', 'ca-certificates')
+RPM_RECOMMENDS = ('polkit', '/usr/bin/pkexec', '(Mesa-dri or mesa-dri-drivers)', '(libvulkan_lvp or mesa-vulkan-drivers)')
 PLUGIN_LAUNCHER = 'ardia-plugin-launcher'
 PLUGIN_SANDBOX_PACKAGE = 'bubblewrap'
 RPM_SHARED_FOLDERS = ('/usr/share/polkit-1', '/usr/share/polkit-1/actions', '/usr/share/icons/hicolor', '/usr/share/icons/hicolor/256x256',
@@ -171,7 +176,7 @@ FLATHUB = 'https://dl.flathub.org/repo/flathub.flatpakrepo'
 ZYPAK = {'type': 'git', 'url': 'https://github.com/refi64/zypak', 'tag': 'v2025.09', 'commit': '693a71c5ffa80ec9c9ce2ae03b1ccc493c698e53'}
 COBALT_INI = '''[Application]
 Name=ardia
-EntryPoint=/app/lib/ardia/chrome
+EntryPoint=/app/lib/ardia/ardia
 WrapperScript=/app/bin/ardia
 ConfigDir=ardia
 ExposePids=optional
@@ -290,7 +295,7 @@ def system_libraries(runtime):
         if path.name in OPTIONAL_LIBRARIES or not is_elf(path):
             continue
         needed = needed_libraries(path)
-        if path.name == 'chrome' and not needed:
+        if path == runtime / BROWSER_NAME and not needed:
             raise ValueError(f'readelf found no libraries that {path} needs')
         sonames.update(needed)
         glibc |= glibc_versions(path)
@@ -303,7 +308,7 @@ def deb_depends(runtime):
     if unknown:
         raise ValueError('no Debian package known for ' + ', '.join(unknown) + ': add it to SONAME_PACKAGES in scripts/linux/linux_formats.py')
     packages = [f'libc6 (>= {max(glibc, key=numeric_version)})']
-    for package in [SONAME_PACKAGES[name] for name in system] + list(DEB_LOADED_AT_RUNTIME + DEB_CLI_INSTALLER + DEB_UPDATER) + plugin_sandbox_packages(runtime):
+    for package in [SONAME_PACKAGES[name] for name in system] + list(DEB_LOADED_AT_RUNTIME + DEB_GPU_LOADED_AT_RUNTIME + DEB_CLI_INSTALLER + DEB_UPDATER) + plugin_sandbox_packages(runtime):
         if package not in packages:
             packages.append(package)
     return packages
@@ -473,6 +478,10 @@ def rpm_scriptlet(name):
     return '\n'.join(lines).strip() + '\n'
 
 
+def rpm_gpu_requires(sonames):
+    return [*RPM_GPU_LOADED_AT_RUNTIME, *([] if RPM_VULKAN_LOADER in sonames else [f'{RPM_VULKAN_LOADER}()(64bit)'])]
+
+
 def rpm_spec(version, sonames, tree, date):
     optional = '|'.join(re.escape(name).replace('\\', '\\\\') for name in sorted(OPTIONAL_LIBRARIES))
     stamp = date.strftime('%a %b %d %Y')
@@ -495,7 +504,7 @@ Vendor: Ardia
 Packager: {DEB_MAINTAINER}
 BuildArch: x86_64
 AutoReqProv: yes
-{chr(10).join(f'Requires: {name}' for name in (*RPM_REQUIRES, *plugin_sandbox_packages(pathlib.Path(tree) / 'usr/lib/ardia')))}
+{chr(10).join(f'Requires: {name}' for name in (*RPM_REQUIRES, *rpm_gpu_requires(sonames), *plugin_sandbox_packages(pathlib.Path(tree) / 'usr/lib/ardia')))}
 {chr(10).join(f'Recommends: {name}' for name in RPM_RECOMMENDS)}
 Provides: webclient
 
@@ -541,7 +550,7 @@ def rpmbuild(tree, destination, version, payload=RPM_PAYLOAD):
     if shutil.which('rpmbuild') is None:
         raise ValueError('rpmbuild is required to build the .rpm (apt install rpm, dnf install rpm-build)')
     usr = tree / 'usr'
-    for required in ('lib/ardia/chrome', *(f'share/applications/{name}' for name in desktop_entries()), 'share/icons/hicolor/256x256/apps/ardia.png',
+    for required in (f'lib/ardia/{BROWSER_NAME}', *(f'share/applications/{name}' for name in desktop_entries()), 'share/icons/hicolor/256x256/apps/ardia.png',
                      'share/polkit-1/actions/dev.ardia.linux.policy', 'share/licenses/ardia/copyright'):
         if not (usr / required).exists():
             raise ValueError(f'the .rpm tree has no usr/{required}')
