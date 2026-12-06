@@ -5320,7 +5320,10 @@ impl BrowserWindowView {
                 {
                     Some(old) => retiring_swap(
                         live,
-                        div().size_full().child(old).into_any_element(),
+                        div()
+                            .size_full()
+                            .child(crate::content::web_slot::inside_uncovered_band(old))
+                            .into_any_element(),
                         self.host
                             .retiring_page(tab.id.clone())
                             .is_some_and(|retiring| retiring.above),

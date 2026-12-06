@@ -698,3 +698,93 @@ fn a_split_pane_under_the_floating_left_sidebar_keeps_its_slot(cx: &mut TestAppC
 fn a_split_pane_under_the_floating_right_sidebar_keeps_its_slot(cx: &mut TestAppContext) {
     assert_split_slots_hold("right", cx);
 }
+
+fn peek_pages_beside_the_floating_sidebar(
+    cx: &mut TestAppContext,
+    side: &str,
+) -> (
+    Vec<gpui::Bounds<gpui::ScaledPixels>>,
+    gpui::Bounds<gpui::ScaledPixels>,
+) {
+    let browser = Browser::open(cx);
+    browser.host.stack_pages_above_overlays();
+    VisualTestContext::from_window(browser.handle.into(), cx)
+        .simulate_resize(gpui::size(px(700.0), px(600.0)));
+    browser.act(
+        cx,
+        Action::UpdateSettings {
+            patch: ardia_state::settings::SettingsPatch::new()
+                .set("sidebarWidth", 390)
+                .set("sidebarSide", side),
+            from_sync: false,
+        },
+    );
+    let front = browser.new_tab(cx, "https://under-peek.test/");
+    browser.act(cx, Action::ActivateTab { tab: front });
+    hide_sidebar(&browser, cx);
+    browser.act(
+        cx,
+        Action::OpenPeek {
+            window: browser.window.clone(),
+            url: "https://peek.example/article".into(),
+            source: None,
+        },
+    );
+    let peek = browser
+        .state()
+        .shown_peek(browser.window.as_str())
+        .expect("a shown peek")
+        .tab_id
+        .clone();
+    browser.host.set_native_views(
+        peek.clone(),
+        Some(ardia_engine::NativeViewHandle(
+            0x4200_0700 as *mut std::ffi::c_void,
+        )),
+        None,
+    );
+    browser.host.set_retiring_page(
+        peek,
+        ardia_engine::NativeViewHandle(0x4200_0800 as *mut std::ffi::c_void),
+        true,
+    );
+    browser.open_peek_fully(cx);
+    peek_out(&browser, cx);
+    let sidebar = browser
+        .bounds(cx, "peek-sidebar")
+        .expect("the floating sidebar");
+    cx.update_window(browser.handle.into(), |_, window, _| {
+        let scene = window.rendered_scene().flatten_groups();
+        let shown = scene
+            .attached_native_views()
+            .map(|page| page.bounds.intersect(&page.content_mask.bounds))
+            .collect();
+        (shown, sidebar.scale(window.scale_factor()))
+    })
+    .expect("the window is open")
+}
+
+#[gpui::test]
+fn a_peek_page_and_the_page_it_replaces_both_show_only_beside_the_floating_sidebar(
+    cx: &mut TestAppContext,
+) {
+    for side in ["left", "right"] {
+        let (shown, sidebar) = peek_pages_beside_the_floating_sidebar(cx, side);
+        assert!(
+            shown.len() >= 2,
+            "{side}: the arriving and the retiring Peek page are both drawn: {shown:?}"
+        );
+        for page in shown {
+            assert!(!page.is_empty(), "{side}: each page still shows");
+            let beside = if side == "left" {
+                page.left() >= sidebar.right()
+            } else {
+                page.right() <= sidebar.left()
+            };
+            assert!(
+                beside,
+                "{side}: every Peek page shows only beside the floating sidebar: {page:?} {sidebar:?}"
+            );
+        }
+    }
+}
