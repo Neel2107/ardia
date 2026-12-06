@@ -181,9 +181,17 @@ impl Tx<'_> {
         if let Some(inside) = self.nearest_in_own_group(closed, &above, &below) {
             return Some(inside);
         }
+        let directional = |first: &[&TabId], second: &[&TabId]| {
+            first
+                .iter()
+                .chain(second.iter())
+                .find(|t| !self.hidden_in_collapsed_group(t))
+                .or_else(|| first.first().or(second.first()))
+                .map(|t| (*t).clone())
+        };
         match self.s.settings.after_closing_tab {
-            AfterClosingTab::TabAbove => above.first().or(below.first()).map(|t| (*t).clone()),
-            AfterClosingTab::TabBelow => below.first().or(above.first()).map(|t| (*t).clone()),
+            AfterClosingTab::TabAbove => directional(&above, &below),
+            AfterClosingTab::TabBelow => directional(&below, &above),
             AfterClosingTab::PreviouslyActive => {
                 let nearest: Vec<&TabId> = below.iter().chain(above.iter()).copied().collect();
                 let awake: Vec<&TabId> = nearest

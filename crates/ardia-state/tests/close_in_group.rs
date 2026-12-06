@@ -130,3 +130,61 @@ fn a_collapsed_group_s_hidden_tabs_are_skipped() {
     );
     let _ = a;
 }
+
+#[test]
+fn tab_below_at_top_of_collapsed_group_skips_hidden_siblings() {
+    let (mut w, win, _blank) = world(AfterClosingTab::TabBelow);
+    let a = w.open_tab(&win, "https://a.example/");
+    let b = w.open_tab(&win, "https://b.example/");
+    let c = w.open_tab(&win, "https://c.example/");
+    let d = w.open_tab(&win, "https://d.example/");
+    let gid = group(&mut w, &[&a, &b, &c], "G");
+    w.act(Action::ActivateTab { tab: a.clone() });
+    w.act(Action::UpdateGroup {
+        group: gid,
+        patch: ardia_state::GroupPatch {
+            collapsed: Some(true),
+            ..Default::default()
+        },
+    });
+    w.act(Action::CloseTabs {
+        tabs: vec![a.clone()],
+        last_closes_window: false,
+    });
+    check_invariants(&w.state);
+    assert_eq!(
+        w.active(&win),
+        d,
+        "B and C are hidden in the collapsed group, so Tab below skips to D"
+    );
+    let _ = (b, c);
+}
+
+#[test]
+fn tab_above_at_bottom_of_collapsed_group_skips_hidden_siblings() {
+    let (mut w, win, _blank) = world(AfterClosingTab::TabAbove);
+    let x = w.open_tab(&win, "https://x.example/");
+    let a = w.open_tab(&win, "https://a.example/");
+    let b = w.open_tab(&win, "https://b.example/");
+    let c = w.open_tab(&win, "https://c.example/");
+    let gid = group(&mut w, &[&a, &b, &c], "G");
+    w.act(Action::ActivateTab { tab: c.clone() });
+    w.act(Action::UpdateGroup {
+        group: gid,
+        patch: ardia_state::GroupPatch {
+            collapsed: Some(true),
+            ..Default::default()
+        },
+    });
+    w.act(Action::CloseTabs {
+        tabs: vec![c.clone()],
+        last_closes_window: false,
+    });
+    check_invariants(&w.state);
+    assert_eq!(
+        w.active(&win),
+        x,
+        "A and B are hidden in the collapsed group, so Tab above skips to X"
+    );
+    let _ = (a, b);
+}
