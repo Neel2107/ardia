@@ -3763,6 +3763,11 @@ impl Window {
     }
 
     #[allow(missing_docs)]
+    pub fn native_view_placements_shown(&self) -> bool {
+        self.platform_window.native_view_placements_shown()
+    }
+
+    #[allow(missing_docs)]
     pub fn wake_native_view_behind(&self, view: &NativeView, behind: &NativeView) -> bool {
         self.platform_window
             .wake_native_view_behind(view.id(), behind.id())

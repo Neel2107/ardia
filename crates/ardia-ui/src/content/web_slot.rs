@@ -99,6 +99,56 @@ pub(crate) fn band_beside(cover: crate::window::layout::Rect, trailing: bool) ->
     }
 }
 
+pub(crate) const PAGE_CROP_WAIT: std::time::Duration = std::time::Duration::from_millis(200);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum CropWait {
+    Shown,
+    Waiting,
+    GaveUp,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct PageCrop {
+    band: Option<PageBand>,
+    waiting_since: Option<std::time::Instant>,
+}
+
+impl PageCrop {
+    pub(crate) fn band(&self) -> Option<PageBand> {
+        self.band
+    }
+
+    pub(crate) fn update(
+        &mut self,
+        band: Option<PageBand>,
+        placements_shown: bool,
+        now: std::time::Instant,
+    ) -> CropWait {
+        if band != self.band {
+            self.band = band;
+            self.waiting_since = band.map(|_| now);
+            return if band.is_some() {
+                CropWait::Waiting
+            } else {
+                CropWait::Shown
+            };
+        }
+        let Some(since) = self.waiting_since else {
+            return CropWait::Shown;
+        };
+        if placements_shown {
+            self.waiting_since = None;
+            CropWait::Shown
+        } else if now.saturating_duration_since(since) >= PAGE_CROP_WAIT {
+            self.waiting_since = None;
+            CropWait::GaveUp
+        } else {
+            CropWait::Waiting
+        }
+    }
+}
+
 #[derive(Default)]
 struct PageBands {
     bands: HashMap<gpui::WindowId, PageBand>,

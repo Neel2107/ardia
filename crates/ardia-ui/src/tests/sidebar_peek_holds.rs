@@ -788,3 +788,284 @@ fn a_peek_page_and_the_page_it_replaces_both_show_only_beside_the_floating_sideb
         }
     }
 }
+
+struct HandClock;
+
+impl HandClock {
+    fn start() -> Self {
+        crate::sidebar::motion_clock::step_by_hand();
+        HandClock
+    }
+}
+
+impl Drop for HandClock {
+    fn drop(&mut self) {
+        crate::sidebar::motion_clock::run_freely();
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Drawn {
+    page: gpui::Bounds<gpui::ScaledPixels>,
+    sidebar: Option<gpui::Bounds<gpui::ScaledPixels>>,
+}
+
+fn drawn(browser: &Browser, cx: &mut TestAppContext) -> Drawn {
+    browser.redraw(cx);
+    let sidebar = browser
+        .handle
+        .update(cx, |view, _, _| {
+            view.chrome_layout().and_then(|layout| layout.peek)
+        })
+        .expect("open");
+    cx.update_window(browser.handle.into(), |_, window, _| {
+        let scale = window.scale_factor();
+        let scene = window.rendered_scene().flatten_groups();
+        let page = scene
+            .attached_native_views()
+            .next()
+            .expect("the native page");
+        Drawn {
+            page: page.bounds.intersect(&page.content_mask.bounds),
+            sidebar: sidebar.map(|rect| {
+                gpui::Bounds::new(
+                    point(px(rect.x), px(rect.y)),
+                    gpui::size(px(rect.w), px(rect.h)),
+                )
+                .scale(scale)
+            }),
+        }
+    })
+    .expect("the window is open")
+}
+
+fn tick(browser: &Browser, cx: &mut TestAppContext) -> Drawn {
+    let frame = Duration::from_millis(16);
+    crate::sidebar::motion_clock::advance(frame);
+    cx.executor().advance_clock(frame);
+    drawn(browser, cx)
+}
+
+fn hover_edge(browser: &Browser, cx: &mut TestAppContext, over: bool) {
+    browser
+        .handle
+        .update(cx, |view, window, cx| {
+            if over {
+                view.handle(Msg::EdgeHover(false), window, cx);
+            }
+            view.handle(Msg::EdgeHover(over), window, cx);
+        })
+        .expect("open");
+}
+
+fn floating_page(cx: &mut TestAppContext, side: &str) -> (Browser, Drawn) {
+    let browser = Browser::open(cx);
+    browser.host.stack_pages_above_overlays();
+    browser.host.set_native_views(
+        browser.active(),
+        Some(ardia_engine::NativeViewHandle(
+            0x4200_0700 as *mut std::ffi::c_void,
+        )),
+        None,
+    );
+    put_sidebar_on(&browser, cx, side);
+    hide_sidebar(&browser, cx);
+    let whole = drawn(&browser, cx);
+    assert!(whole.sidebar.is_none(), "{side}: the sidebar starts hidden");
+    (browser, whole)
+}
+
+fn page_shown(cx: &mut TestAppContext, browser: &Browser, shown: bool) {
+    cx.set_native_view_placements_shown(browser.handle.into(), shown);
+}
+
+fn clear_of(
+    side: &str,
+    page: gpui::Bounds<gpui::ScaledPixels>,
+    sidebar: gpui::Bounds<gpui::ScaledPixels>,
+) -> bool {
+    if side == "left" {
+        page.left() >= sidebar.right()
+    } else {
+        page.right() <= sidebar.left()
+    }
+}
+
+#[gpui::test]
+fn the_floating_sidebar_waits_for_the_cropped_page_and_never_slides_over_it(
+    cx: &mut TestAppContext,
+) {
+    let _clock = HandClock::start();
+    for side in ["left", "right"] {
+        let (browser, whole) = floating_page(cx, side);
+        page_shown(cx, &browser, false);
+        hover_edge(&browser, cx, true);
+        let cropped = drawn(&browser, cx);
+        assert!(
+            cropped.sidebar.is_none(),
+            "{side}: the sidebar stays hidden until the cropped page is on screen"
+        );
+        assert!(
+            cropped.page.size.width < whole.page.size.width,
+            "{side}: the page is cropped before the sidebar moves: {:?} {:?}",
+            cropped.page,
+            whole.page
+        );
+        for _ in 0..4 {
+            let late = tick(&browser, cx);
+            assert!(
+                late.sidebar.is_none(),
+                "{side}: a late page commit keeps the sidebar hidden"
+            );
+            assert_eq!(late.page, cropped.page, "{side}: the crop holds still");
+        }
+        page_shown(cx, &browser, true);
+        let mut slid = Vec::new();
+        for _ in 0..30 {
+            let frame = tick(&browser, cx);
+            assert_eq!(
+                frame.page, cropped.page,
+                "{side}: the crop never moves while the sidebar slides in"
+            );
+            if let Some(sidebar) = frame.sidebar {
+                assert!(
+                    clear_of(side, frame.page, sidebar),
+                    "{side}: the page never covers the sliding sidebar: {:?} {:?}",
+                    frame.page,
+                    sidebar
+                );
+                slid.push(sidebar.origin.x);
+            }
+        }
+        assert!(slid.len() > 3, "{side}: the sidebar slides in over frames");
+        assert!(
+            slid.windows(2).any(|pair| pair[0] != pair[1]),
+            "{side}: the sidebar moved: {slid:?}"
+        );
+    }
+}
+
+#[gpui::test]
+fn a_sidebar_turned_back_partway_keeps_the_crop_until_it_has_slid_away(cx: &mut TestAppContext) {
+    let _clock = HandClock::start();
+    for side in ["left", "right"] {
+        let (browser, whole) = floating_page(cx, side);
+        page_shown(cx, &browser, false);
+        hover_edge(&browser, cx, true);
+        let cropped = drawn(&browser, cx);
+        tick(&browser, cx);
+        page_shown(cx, &browser, true);
+        let mut partway = None;
+        for _ in 0..30 {
+            let frame = tick(&browser, cx);
+            if frame.sidebar.is_some() {
+                partway = Some(frame);
+                break;
+            }
+        }
+        let partway = partway.expect("the sidebar starts sliding in");
+        tick(&browser, cx);
+        hover_edge(&browser, cx, false);
+        let mut left_page = None;
+        for _ in 0..100 {
+            let frame = tick(&browser, cx);
+            match frame.sidebar {
+                Some(sidebar) => {
+                    assert_eq!(
+                        frame.page, cropped.page,
+                        "{side}: the crop holds while the sidebar slides away"
+                    );
+                    assert!(clear_of(side, frame.page, sidebar));
+                }
+                None => {
+                    left_page = Some(frame.page);
+                    break;
+                }
+            }
+        }
+        assert_eq!(
+            left_page,
+            Some(whole.page),
+            "{side}: the whole page comes back once the sidebar is gone (turned at {:?})",
+            partway.sidebar
+        );
+    }
+}
+
+#[gpui::test]
+fn a_sidebar_left_before_the_page_commits_never_shows(cx: &mut TestAppContext) {
+    let _clock = HandClock::start();
+    let (browser, whole) = floating_page(cx, "right");
+    page_shown(cx, &browser, false);
+    hover_edge(&browser, cx, true);
+    tick(&browser, cx);
+    browser
+        .handle
+        .update(cx, |view, window, cx| {
+            view.sidebar_edge.peek.gate.reset();
+            view.update_peek(window, cx);
+        })
+        .expect("open");
+    for _ in 0..40 {
+        let frame = tick(&browser, cx);
+        assert!(frame.sidebar.is_none(), "the sidebar never showed");
+        if frame.page == whole.page {
+            return;
+        }
+    }
+    panic!("the whole page comes back once the sidebar is no longer wanted");
+}
+
+#[gpui::test]
+fn a_page_that_never_commits_holds_the_sidebar_only_briefly(cx: &mut TestAppContext) {
+    let _clock = HandClock::start();
+    let (browser, _) = floating_page(cx, "left");
+    page_shown(cx, &browser, false);
+    hover_edge(&browser, cx, true);
+    drawn(&browser, cx);
+    let wait = crate::content::web_slot::PAGE_CROP_WAIT.as_millis() / 16 + 2;
+    let mut shown = false;
+    for _ in 0..wait + 4 {
+        shown |= tick(&browser, cx).sidebar.is_some();
+    }
+    assert!(
+        shown,
+        "the sidebar slides in after waiting at most PAGE_CROP_WAIT"
+    );
+}
+
+#[gpui::test]
+fn resizing_the_floating_sidebar_crops_the_page_to_its_widest_once(cx: &mut TestAppContext) {
+    let _clock = HandClock::start();
+    let (browser, _) = floating_page(cx, "right");
+    hover_edge(&browser, cx, true);
+    let mut rested = drawn(&browser, cx);
+    for _ in 0..30 {
+        rested = tick(&browser, cx);
+    }
+    let sidebar = rested.sidebar.expect("the sidebar is out");
+    browser
+        .handle
+        .update(cx, |view, window, cx| {
+            for width in [230.0, 260.0, 290.0] {
+                view.handle(Msg::SidebarWidth(width), window, cx);
+            }
+        })
+        .expect("open");
+    let dragging = drawn(&browser, cx);
+    let dragged = dragging.sidebar.expect("the sidebar is out");
+    assert!(dragged.size.width > sidebar.size.width);
+    assert!(clear_of("right", dragging.page, dragged));
+    browser
+        .handle
+        .update(cx, |view, window, cx| {
+            view.handle(Msg::SidebarWidth(330.0), window, cx);
+        })
+        .expect("open");
+    let wider = drawn(&browser, cx);
+    assert_eq!(
+        wider.page, dragging.page,
+        "the crop holds still while the edge is dragged"
+    );
+    assert!(clear_of("right", wider.page, wider.sidebar.expect("out")));
+}
