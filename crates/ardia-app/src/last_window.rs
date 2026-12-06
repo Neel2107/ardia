@@ -57,8 +57,11 @@ pub fn opens_a_fresh_window(state: &BrowserState) -> bool {
 }
 
 #[cfg(test)]
+type BeforeTheQuitCommits = Option<Box<dyn FnOnce(&AppCoordinator)>>;
+
+#[cfg(test)]
 thread_local! {
-    static BEFORE_THE_QUIT_COMMITS: std::cell::RefCell<Option<Box<dyn FnOnce(&AppCoordinator)>>> =
+    static BEFORE_THE_QUIT_COMMITS: std::cell::RefCell<BeforeTheQuitCommits> =
         const { std::cell::RefCell::new(None) };
 }
 
@@ -487,7 +490,7 @@ mod tests {
                 SessionData::fresh(LoadOptions::default()),
                 1_795_000_000_000,
             ),
-            IdGen::with_launch(&format!("w7140h{connection}")),
+            IdGen::with_launch(format!("w7140h{connection}")),
         ));
         let engine = Arc::new(MockBrowserEngine::started());
         let shared: Arc<dyn BrowserEngine> = engine.clone();
@@ -655,6 +658,7 @@ mod tests {
 
     #[test]
     fn an_empty_relaunch_opens_a_window_only_where_ardia_quits_with_its_last_window() {
+        let _scope = crate::control_scope::ControlScope::isolated();
         for quits_with_last_window in [true, false] {
             let (app, engine) = started_with(quits_with_last_window);
             download(&app, &engine, "downloading");
@@ -800,6 +804,7 @@ mod tests {
 
     #[test]
     fn a_queued_launch_link_that_lands_just_before_the_quit_commits_is_opened() {
+        let _scope = crate::control_scope::ControlScope::isolated();
         let (app, engine) = started_with(true);
         windowless_with_a_download_that_just_finished(&app, &engine);
         BEFORE_THE_QUIT_COMMITS.with(|hook| {
@@ -848,7 +853,11 @@ mod tests {
         app.take_effects();
         app.browser_window_could_not_open(&failed);
         settle(&app);
-        assert_eq!(browser_windows(&app), [visible.clone()], "its row is gone");
+        assert_eq!(
+            browser_windows(&app),
+            std::slice::from_ref(&visible),
+            "its row is gone"
+        );
         assert!(
             app.store()
                 .snapshot()
