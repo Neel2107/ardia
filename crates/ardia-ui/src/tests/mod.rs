@@ -13,6 +13,7 @@ mod browser;
 mod capture;
 mod capture_blocks;
 mod close_tab_entry;
+mod command_bar_appearance;
 mod command_routes;
 mod config_matrix;
 mod control_pill;
