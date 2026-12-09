@@ -121,8 +121,11 @@ pub struct LittleArdiaWindowView {
     _store: StoreLink,
     _host_link: crate::host_data::HostLink,
     full_screen_counts: crate::window::page_full_screen::EntryCounts,
+    title: String,
     _subscriptions: Vec<Subscription>,
 }
+
+pub const WINDOW_TITLE: &str = "Little Ardia";
 
 impl Focusable for LittleArdiaWindowView {
     fn focus_handle(&self, _: &App) -> FocusHandle {
@@ -224,6 +227,7 @@ impl LittleArdiaWindowView {
             _store: store,
             _host_link: host_link,
             full_screen_counts: Default::default(),
+            title: WINDOW_TITLE.to_owned(),
             _subscriptions: subscriptions,
         };
         view.backdrop.aim(
@@ -346,6 +350,18 @@ impl LittleArdiaWindowView {
             cx,
         );
         cx.notify();
+    }
+
+    fn sync_window_title(&mut self, window: &mut Window) {
+        let title = self
+            .state
+            .active_tab(self.window_id.as_str())
+            .map(|tab| tab.display_title())
+            .unwrap_or_else(|| WINDOW_TITLE.to_owned());
+        if title != self.title {
+            window.set_window_title(&title);
+            self.title = title;
+        }
     }
 
     fn release(&mut self, cx: &mut App) {
@@ -1276,6 +1292,7 @@ impl LittleArdiaWindowView {
         let Some(browser) = state.window(self.window_id.as_str()).cloned() else {
             return div().id("little-ardia").into_any_element();
         };
+        self.sync_window_title(window);
         let (width, height) = crate::scale::logical_size(window.viewport_size());
         let inset = state.settings.page_frame_inset(false, false);
         let (card, _) = little_ardia_layout(width, height, inset);
