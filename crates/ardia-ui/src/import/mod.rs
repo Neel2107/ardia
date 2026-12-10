@@ -722,7 +722,6 @@ impl ImportWindowView {
     }
 
     fn use_offered_engine(&mut self, cx: &mut Context<Self>) {
-        use crate::host_data::EngineChoice;
         let Some(progress) = self.progress.as_mut() else {
             return;
         };
@@ -737,45 +736,22 @@ impl ImportWindowView {
         {
             return;
         }
-        let mut actions = Vec::new();
-        let id = match &notice.choice {
-            EngineChoice::Known(id) => ardia_state::omnibox::engines::all_engines(
-                &settings.custom_search_engines,
-                &settings.extension_search_engines,
-                &settings.custom_search_url,
-            )
-            .iter()
-            .any(|e| &e.id == id)
-            .then(|| id.clone()),
-            EngineChoice::Custom { name, keyword, url } => {
-                let existing = settings
-                    .custom_search_engines
-                    .iter()
-                    .find(|e| &e.url == url)
-                    .map(|e| e.id.clone());
-                existing.or_else(|| {
-                    let patch = crate::settings::subpages::engine_patch_for(
-                        &settings, None, name, keyword, url,
-                    )
-                    .ok()?;
-                    let made = patch
-                        .get("customSearchEngines")
-                        .and_then(|list| list.as_array())
-                        .and_then(|list| list.last())
-                        .and_then(|e| e.get("id"))
-                        .and_then(|id| id.as_str())
-                        .map(str::to_owned);
-                    actions.push(ardia_state::Action::UpdateSettings {
-                        patch,
-                        from_sync: false,
-                    });
-                    made
-                })
-            }
-        };
-        let Some(id) = id else {
+        let Some(offered) = offered_engine(&settings, &notice.choice) else {
+            notice.offered = false;
+            notice.failed = true;
+            let _ = Msg::Count("import_search_engine_offers_failed").deliver(&*self.host, None, cx);
             return;
         };
+        let mut actions: Vec<_> = offered
+            .added
+            .into_iter()
+            .map(|patch| ardia_state::Action::UpdateSettings {
+                patch,
+                from_sync: false,
+            })
+            .collect();
+        let id = offered.id;
+        let renamed = offered.renamed;
         notice.offered = false;
         if settings.search_engine == id {
             return;
@@ -784,8 +760,12 @@ impl ImportWindowView {
             patch: ardia_state::settings::SettingsPatch::new().set("searchEngine", id.clone()),
             from_sync: false,
         });
-        notice.choice = EngineChoice::Known(id);
+        notice.choice = crate::host_data::EngineChoice::Known(id);
         let _ = Msg::Count("import_search_engine_offers_taken").deliver(&*self.host, None, cx);
+        if renamed {
+            let _ =
+                Msg::Count("import_search_engine_offers_renamed").deliver(&*self.host, None, cx);
+        }
         let _ = Msg::Stores(actions).deliver(&*self.host, None, cx);
     }
 
@@ -804,6 +784,63 @@ impl ImportWindowView {
 
     fn on_dismiss(&mut self, _: &Dismiss, window: &mut Window, _: &mut Context<Self>) {
         window.remove_window();
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct OfferedEngine {
+    pub id: String,
+    pub added: Option<ardia_state::settings::SettingsPatch>,
+    pub renamed: bool,
+}
+
+pub fn offered_engine(
+    settings: &ardia_state::settings::Settings,
+    choice: &crate::host_data::EngineChoice,
+) -> Option<OfferedEngine> {
+    use crate::host_data::EngineChoice;
+    match choice {
+        EngineChoice::Known(id) => ardia_state::omnibox::engines::all_engines(
+            &settings.custom_search_engines,
+            &settings.extension_search_engines,
+            &settings.custom_search_url,
+        )
+        .iter()
+        .any(|e| &e.id == id)
+        .then(|| OfferedEngine {
+            id: id.clone(),
+            added: None,
+            renamed: false,
+        }),
+        EngineChoice::Custom { name, keyword, url } => {
+            if let Some(existing) = settings
+                .custom_search_engines
+                .iter()
+                .find(|e| &e.url == url)
+            {
+                return Some(OfferedEngine {
+                    id: existing.id.clone(),
+                    added: None,
+                    renamed: false,
+                });
+            }
+            let shortcut = crate::settings::subpages::free_engine_shortcut(settings, keyword);
+            let patch =
+                crate::settings::subpages::engine_patch_for(settings, None, name, &shortcut, url)
+                    .ok()?;
+            let id = patch
+                .get("customSearchEngines")
+                .and_then(|list| list.as_array())
+                .and_then(|list| list.last())
+                .and_then(|e| e.get("id"))
+                .and_then(|id| id.as_str())
+                .map(str::to_owned)?;
+            Some(OfferedEngine {
+                id,
+                added: Some(patch),
+                renamed: shortcut != keyword.trim().to_lowercase(),
+            })
+        }
     }
 }
 
@@ -1675,7 +1712,13 @@ pub fn engine_line(progress: &ImportProgress) -> Option<String> {
     } else {
         progress.source.as_str()
     };
-    Some(if notice.offered {
+    Some(if notice.failed {
+        format!(
+            "{} couldn't add {}. You can add it in Settings › Profiles.",
+            steps::APP,
+            notice.name
+        )
+    } else if notice.offered {
         format!(
             "{from} searches with {}. {} kept the search engine you chose.",
             notice.name,
@@ -2135,6 +2178,7 @@ mod tests {
         progress.search_engine = Some(crate::host_data::EngineNotice {
             name: "DuckDuckGo".into(),
             offered: false,
+            failed: false,
             choice: crate::host_data::EngineChoice::Known("duckduckgo".into()),
         });
         assert_eq!(
@@ -2151,6 +2195,91 @@ mod tests {
             Some("Arc searches with DuckDuckGo. Ardia kept the search engine you chose.")
         );
         assert_eq!(kind_look("autofill").0, "Addresses and cards");
+    }
+
+    fn settings_with_taken_shortcuts() -> ardia_state::settings::Settings {
+        use ardia_state::omnibox::engines::CustomSearchEngine;
+        use ardia_state::omnibox::site_search::CustomSiteSearch;
+        let mut settings = ardia_state::settings::Settings::default();
+        settings.custom_site_searches.push(CustomSiteSearch {
+            id: "site-1".into(),
+            name: "Foo".into(),
+            keyword: "www.foo.example".into(),
+            url: "https://www.foo.example/search?q=%s".into(),
+            brand_color: None,
+        });
+        for (id, keyword) in [("engine-1", "bar.example"), ("engine-2", "bar.example-2")] {
+            settings.custom_search_engines.push(CustomSearchEngine {
+                id: id.into(),
+                name: "Bar".into(),
+                keyword: keyword.into(),
+                url: format!("https://{keyword}/?q=%s"),
+                brand_color: None,
+            });
+        }
+        settings
+    }
+
+    fn take_offer(name: &str, keyword: &str, url: &str) -> Option<(OfferedEngine, String)> {
+        let mut settings = settings_with_taken_shortcuts();
+        let offered = offered_engine(
+            &settings,
+            &crate::host_data::EngineChoice::Custom {
+                name: name.into(),
+                keyword: keyword.into(),
+                url: url.into(),
+            },
+        )?;
+        let mut meta = ardia_state::settings::SettingsMeta::default();
+        if let Some(patch) = offered.added.as_ref() {
+            settings.apply(&mut meta, patch, false, false);
+        }
+        let added = settings
+            .custom_search_engines
+            .iter()
+            .find(|e| e.id == offered.id)?
+            .keyword
+            .clone();
+        Some((offered, added))
+    }
+
+    #[test]
+    fn an_offer_whose_shortcut_matches_a_site_search_after_www_takes_a_free_shortcut() {
+        let (offered, keyword) =
+            take_offer("Foo", "foo.example", "https://foo.example/?q=%s").unwrap();
+        assert_eq!(keyword, "foo.example-2");
+        assert!(offered.renamed);
+    }
+
+    #[test]
+    fn an_offer_whose_shortcut_another_engine_took_takes_a_free_shortcut() {
+        let (offered, keyword) =
+            take_offer("Bar", "bar.example", "https://search.bar.example/?q=%s").unwrap();
+        assert_eq!(keyword, "bar.example-3");
+        assert!(offered.renamed);
+        let (offered, keyword) = take_offer("Baz", "baz", "https://baz.example/?q=%s").unwrap();
+        assert_eq!(keyword, "baz");
+        assert!(!offered.renamed);
+    }
+
+    #[test]
+    fn an_offer_the_engine_validator_refuses_says_so_and_points_to_settings() {
+        assert!(take_offer("Bad", "bad", "ftp://bad.example/%s").is_none());
+        let mut progress = ImportProgress::new(1, "Chrome", Vec::new());
+        progress.search_engine = Some(crate::host_data::EngineNotice {
+            name: "Bad".into(),
+            offered: false,
+            failed: true,
+            choice: crate::host_data::EngineChoice::Custom {
+                name: "Bad".into(),
+                keyword: "bad".into(),
+                url: "ftp://bad.example/%s".into(),
+            },
+        });
+        assert_eq!(
+            engine_line(&progress).as_deref(),
+            Some("Ardia couldn't add Bad. You can add it in Settings › Profiles.")
+        );
     }
 
     #[test]
