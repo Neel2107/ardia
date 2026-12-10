@@ -21,6 +21,7 @@ use crate::look::Palette;
 use crate::msg::Msg;
 use crate::primitives::controls::{
     ButtonKind, Checkbox, IconButton, MenuRow, PushButton, Segmented, Slider, Toggle, popover,
+    separator,
 };
 use crate::primitives::icons::{Icon, icon};
 use crate::primitives::pop_up_menu::{self, PopUpChoice};
@@ -43,7 +44,6 @@ pub const PICTURE_PRESS_SCALE: f32 = 0.985;
 pub const PILL_HEIGHT: f32 = 28.0;
 pub const POPUP_HEIGHT: f32 = 22.0;
 pub const TAB_CORNERS_DEFAULT: f64 = 10.0;
-const MENU_COMMAND: &str = "settings:menu:";
 
 pub fn bool_value(settings: &Settings, key: &str) -> bool {
     settings.get(key).and_then(|v| v.as_bool()).unwrap_or(false)
@@ -129,14 +129,6 @@ pub fn snap(value: f64, min: f64, max: f64, step: f64) -> f64 {
         value
     };
     (stepped.clamp(min, max) * 1000.0).round() / 1000.0
-}
-
-pub fn menu_command(id: &str) -> SharedString {
-    SharedString::from(format!("{MENU_COMMAND}{id}"))
-}
-
-pub fn menu_of(command: &str) -> Option<&str> {
-    command.strip_prefix(MENU_COMMAND)
 }
 
 fn search_flash(p: &Palette) -> Hsla {
@@ -845,7 +837,7 @@ pub fn pop_up_choices(items: &[PopupItem]) -> Vec<PopUpChoice> {
 
 pub fn popup(
     view: &SettingsWindowView,
-    id: &'static str,
+    id: &str,
     label: impl Into<SharedString>,
     min_width: f32,
     disabled: bool,
@@ -870,6 +862,7 @@ fn popup_sized(
         .find(|item| item.checked)
         .is_some_and(|item| item.verbatim);
     let popup_id = SharedString::from(format!("popup:{id}"));
+    let selector = popup_id.clone();
     let trigger = if verbatim {
         crate::primitives::controls::PopUp::raw(popup_id, label, &p)
     } else {
@@ -894,7 +887,7 @@ fn popup_sized(
     div()
         .relative()
         .child(
-            div().debug_selector(move || format!("popup:{id}")).child(
+            div().debug_selector(move || selector.to_string()).child(
                 trigger
                     .label(rows::find(id).map_or("", |row| row.title))
                     .min_width(min_width)
@@ -919,6 +912,7 @@ fn popup_sized(
                     checked: item.checked,
                     verbatim: item.verbatim,
                     msgs: item.msgs,
+                    ..FittedItem::default()
                 })
                 .collect();
             this.child(fitted_menu(
@@ -948,12 +942,17 @@ pub fn fitted_menu_of(command: &str) -> Option<&str> {
     command.strip_prefix(FITTED_MENU_COMMAND)
 }
 
+#[derive(Default)]
 pub struct FittedItem {
     pub id: SharedString,
     pub label: SharedString,
     pub checked: bool,
     pub verbatim: bool,
     pub msgs: Vec<Msg>,
+    pub icon: Option<Icon>,
+    pub separated: bool,
+    pub disabled: bool,
+    pub destructive: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -999,7 +998,7 @@ pub fn place_menu(
     }
 }
 
-fn menu_trigger(view: &SettingsWindowView, menu: SharedString) -> AnyElement {
+pub fn menu_trigger(view: &SettingsWindowView, menu: SharedString) -> AnyElement {
     let anchors = Rc::clone(&view.menu_anchors);
     gpui::canvas(
         move |bounds, _, _| {
@@ -1026,7 +1025,7 @@ fn pick_menu_item(
     }
 }
 
-fn fitted_menu(
+pub fn fitted_menu(
     view: &SettingsWindowView,
     id: SharedString,
     width: f32,
@@ -1045,7 +1044,13 @@ fn fitted_menu(
                 gpui::Size::default(),
             )
         });
+    let separators = items
+        .iter()
+        .enumerate()
+        .filter(|(index, item)| *index > 0 && item.separated)
+        .count();
     let rows_height = items.len() as f32 * ardia_theme::layout::panel::ROW_HEIGHT
+        + separators as f32 * (0.5 + 2.0 * ardia_theme::layout::panel::SEPARATOR_GAP)
         + 2.0 * ardia_theme::layout::panel::LIST_PADDING;
     let place = place_menu(
         trigger,
@@ -1061,7 +1066,10 @@ fn fitted_menu(
         .menu_active
         .unwrap_or(checked)
         .min(count.saturating_sub(1));
-    let picks: Vec<Vec<Msg>> = items.iter().map(|item| item.msgs.clone()).collect();
+    let picks: Vec<Option<Vec<Msg>>> = items
+        .iter()
+        .map(|item| (!item.disabled).then(|| item.msgs.clone()))
+        .collect();
     let rows: Vec<AnyElement> = items
         .into_iter()
         .enumerate()
@@ -1073,10 +1081,23 @@ fn fitted_menu(
             } else {
                 MenuRow::new(item.id, item.label, &p)
             };
-            row.checked(item.checked)
+            let row = row
+                .when_some(item.icon, MenuRow::icon)
+                .checked(item.checked)
+                .disabled(item.disabled)
+                .destructive(item.destructive)
                 .selected(index == active)
-                .on_click(move |_, window, cx| pick_menu_item(&emit, &msgs, window, cx))
-                .into_any_element()
+                .on_click(move |_, window, cx| pick_menu_item(&emit, &msgs, window, cx));
+            if index > 0 && item.separated {
+                div()
+                    .flex()
+                    .flex_col()
+                    .child(separator(&p))
+                    .child(row)
+                    .into_any_element()
+            } else {
+                row.into_any_element()
+            }
         })
         .collect();
     let keys = view.emit.clone();
@@ -1087,6 +1108,11 @@ fn fitted_menu(
     let rows_room =
         (place.max_height - 2.0 * f32::from(px(ardia_theme::layout::panel::LIST_PADDING))).max(0.0);
     let dismiss_selector = dismiss_id.clone();
+    let edge = if place.above {
+        place.top + f32::from(px(rows_height)).min(place.max_height)
+    } else {
+        place.top
+    };
     gpui::deferred(
         div()
             .absolute()
@@ -1108,7 +1134,8 @@ fn fitted_menu(
             )
             .child(
                 gpui::anchored()
-                    .position(gpui::point(gpui::px(place.left), gpui::px(place.top)))
+                    .when(place.above, |this| this.anchor(gpui::Anchor::BottomLeft))
+                    .position(gpui::point(gpui::px(place.left), gpui::px(edge)))
                     .child(
                         popover(id, p.glass, width, &p)
                             .debug_selector(move || selector.to_string())
@@ -1123,7 +1150,7 @@ fn fitted_menu(
                                     "home" | "pageup" => Some(0),
                                     "end" | "pagedown" => Some(last),
                                     "enter" | "space" => {
-                                        if let Some(msgs) = picks.get(active) {
+                                        if let Some(Some(msgs)) = picks.get(active) {
                                             pick_menu_item(&keys, msgs, window, cx);
                                         }
                                         None
@@ -4276,8 +4303,8 @@ fn interface_size(view: &SettingsWindowView) -> AnyElement {
                     id: SharedString::from(format!("interface-size:{step}")),
                     label: SharedString::from(format!("{step}%")),
                     checked: *step == percent,
-                    verbatim: false,
                     msgs: vec![set("interfaceScale", f64::from(*step) / 100.0)],
+                    ..FittedItem::default()
                 })
                 .collect();
             this.child(fitted_menu(

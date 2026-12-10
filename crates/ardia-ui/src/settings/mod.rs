@@ -2058,11 +2058,6 @@ impl SettingsWindowView {
             other if other.starts_with(extras::COMMAND) => {
                 extras::run(self, other, window, cx);
             }
-            other if panes::menu_of(other).is_some() => {
-                let menu = panes::menu_of(other).map(|id| SharedString::from(id.to_owned()));
-                self.menu = if self.menu == menu { None } else { menu };
-                cx.notify();
-            }
             other if other.starts_with(PROFILE_COMMAND) => {
                 let id = &other[PROFILE_COMMAND.len()..];
                 if self.state.profile(id).is_some() {
