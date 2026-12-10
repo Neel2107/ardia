@@ -11,6 +11,7 @@ use ardia_state::windows::{BrowserWindow, WindowKind};
 use ardia_state::{Action, BrowserState, GroupId, GroupPatch, NewTab, TabId};
 use gpui::{Hsla, SharedString};
 
+use crate::icon_picker::symbols::fallback_icon;
 use crate::keybindings::hint;
 use crate::msg::{Msg, RenameTarget};
 use crate::popovers::context_menu::{MenuEntry, MenuItem, sections};
@@ -456,6 +457,7 @@ fn symbol_for(key: &str, table: &[(&str, &'static str)]) -> Option<&'static str>
 fn item_with_symbol(mut item: MenuItem, table: &[(&str, &'static str)]) -> MenuItem {
     if let Some(symbol) = symbol_for(&item.key, table) {
         item.symbol = Some(SharedString::new_static(symbol));
+        item.icon = fallback_icon(symbol).or(item.icon);
     }
     item.alternate = item
         .alternate
@@ -471,7 +473,10 @@ pub fn with_symbols(entries: Vec<MenuEntry>, table: &[(&str, &'static str)]) -> 
             MenuEntry::Submenu(mut sub) => {
                 sub.children = with_symbols(std::mem::take(&mut sub.children), table);
                 match symbol_for(&sub.key, table) {
-                    Some(symbol) => MenuEntry::Submenu(sub).symbol(symbol),
+                    Some(symbol) => {
+                        sub.icon = fallback_icon(symbol).or(sub.icon);
+                        MenuEntry::Submenu(sub).symbol(symbol)
+                    }
                     None => MenuEntry::Submenu(sub),
                 }
             }
