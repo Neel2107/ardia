@@ -399,16 +399,23 @@ pub const CUSTOM_CLEAN_UP: &str = "custom";
 
 pub fn ctrl_tab_summary(settings: &Settings) -> String {
     use ardia_state::settings::{TabSwitcherOrder, TabSwitcherView};
-    let order = match settings.tab_switcher_order {
-        TabSwitcherOrder::Recent => "Goes to your recent tabs",
-        TabSwitcherOrder::InOrder => "Steps through your tabs in order",
-    };
-    let view = match settings.tab_switcher_view {
-        TabSwitcherView::Thumbnails => ", with page previews.",
-        TabSwitcherView::CompactList => ", with a compact list.",
-        TabSwitcherView::None => ".",
-    };
-    format!("{order}{view}")
+    match (settings.tab_switcher_order, settings.tab_switcher_view) {
+        (TabSwitcherOrder::Recent, TabSwitcherView::Thumbnails) => {
+            "Goes to your recent tabs, with page previews."
+        }
+        (TabSwitcherOrder::Recent, TabSwitcherView::CompactList) => {
+            "Goes to your recent tabs, with a compact list."
+        }
+        (TabSwitcherOrder::Recent, TabSwitcherView::None) => "Goes to your recent tabs.",
+        (TabSwitcherOrder::InOrder, TabSwitcherView::Thumbnails) => {
+            "Steps through your tabs in order, with page previews."
+        }
+        (TabSwitcherOrder::InOrder, TabSwitcherView::CompactList) => {
+            "Steps through your tabs in order, with a compact list."
+        }
+        (TabSwitcherOrder::InOrder, TabSwitcherView::None) => "Steps through your tabs in order.",
+    }
+    .to_owned()
 }
 
 pub const SWITCH_TABS_KEY: &str = "\u{2303}Tab";
@@ -2140,9 +2147,25 @@ pub(crate) fn profile_shortcut_rows(
 fn conflict_names(conflicts: &[SharedString]) -> String {
     conflicts
         .iter()
-        .map(SharedString::as_ref)
+        .map(|title| crate::i18n::tr(title))
         .collect::<Vec<_>>()
         .join(", ")
+}
+
+fn shortcut_title(entry: &ShortcutEntry) -> SharedString {
+    if menu_path_id(&entry.id) == entry.id.as_ref() {
+        crate::i18n::shared(entry.title.clone())
+    } else {
+        entry.title.clone()
+    }
+}
+
+fn shown_submenu(submenu: &str) -> String {
+    submenu
+        .split(" \u{203a} ")
+        .map(crate::i18n::tr)
+        .collect::<Vec<_>>()
+        .join(" \u{203a} ")
 }
 
 const PROFILE_ROW_KEYWORDS: &str = "switch to profile";
@@ -2521,14 +2544,19 @@ fn shortcut_row(view: &SettingsWindowView, entry: &ShortcutEntry) -> AnyElement 
     let p = view.look.p;
     let id: &str = &entry.id;
     let detail = if entry.conflicts.is_empty() {
-        let also = (!entry.also.is_empty()).then(|| format!("Also {}", entry.also.join(", ")));
+        let also = (!entry.also.is_empty())
+            .then(|| crate::i18n::tf("Also {keys}", &[("keys", &entry.also.join(", "))]));
+        let submenu = shown_submenu(&entry.submenu);
         match (entry.submenu.is_empty(), also) {
             (true, also) => also,
-            (false, None) => Some(entry.submenu.clone()),
-            (false, Some(also)) => Some(format!("{} \u{b7} {also}", entry.submenu)),
+            (false, None) => Some(submenu),
+            (false, Some(also)) => Some(format!("{submenu} \u{b7} {also}")),
         }
     } else {
-        Some(format!("Also used by {}", conflict_names(&entry.conflicts)))
+        Some(crate::i18n::tf(
+            "Also used by {names}",
+            &[("names", &conflict_names(&entry.conflicts))],
+        ))
     };
     let warn = !entry.conflicts.is_empty();
     div()
@@ -2548,7 +2576,7 @@ fn shortcut_row(view: &SettingsWindowView, entry: &ShortcutEntry) -> AnyElement 
                     div()
                         .text_size(px(crate::primitives::tokens::type_size::body()))
                         .truncate()
-                        .child(entry.title.clone()),
+                        .child(shortcut_title(entry)),
                 )
                 .when_some(detail, |this, detail| {
                     this.child(
@@ -2597,9 +2625,9 @@ fn shortcut_key_fields(
         div()
             .id(SharedString::from(format!("{prefix}:{id}")))
             .a11y_button(if entry.shown.is_empty() {
-                "No shortcut".to_owned()
+                crate::i18n::t("No shortcut").to_owned()
             } else {
-                format!("Shortcut {}", entry.shown)
+                crate::i18n::tf("Shortcut {keys}", &[("keys", &entry.shown)])
             })
             .debug_selector(move || format!("{prefix}:{id}"))
             .min_w(px(110.))
@@ -2625,9 +2653,9 @@ fn shortcut_key_fields(
             .child({
                 let empty = !recording && entry.shown.is_empty();
                 let text = if recording {
-                    SharedString::new_static("Type Shortcut")
+                    crate::i18n::text("Type Shortcut")
                 } else if empty {
-                    SharedString::new_static("None")
+                    crate::i18n::text("None")
                 } else {
                     SharedString::from(entry.shown.clone())
                 };
