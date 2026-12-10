@@ -838,11 +838,8 @@ impl BrowserWindowView {
             ardia_telemetry::counts::count("tab_switcher_menu_releases");
             self.run_command(crate::sidebar::tab_switcher::COMMIT_ID, window, cx);
         }
-        if topics.contains(HostTopics::MENU_CLOSED)
-            && !self.removed
-            && !self.commit_refocus_after_menu.is_empty()
-        {
-            self.retry_commit_refocus_after_menu(window, cx);
+        if topics.contains(HostTopics::MENU_CLOSED) && !self.removed {
+            self.retry_page_focus_after_menu(window, cx);
         }
         let switcher_only =
             HostTopics::PICTURES | HostTopics::MENU_CLOSED | HostTopics::PAGE_PRESSED;
@@ -1190,7 +1187,14 @@ impl BrowserWindowView {
                 {
                     ardia_telemetry::counts::count("page_focus_returns_after_bar");
                 }
-                self.refocus_page(window, cx);
+                if self.menu_or_prompt_holds_keys() {
+                    self.focus_tab = None;
+                    if self.panel.input.focus_handle(cx).is_focused(window) {
+                        window.focus(&self.focus, cx);
+                    }
+                } else {
+                    self.refocus_page(window, cx);
+                }
             }
         }
         self.sync_hero(window, cx);
@@ -1827,7 +1831,7 @@ impl BrowserWindowView {
                     cx.notify();
                 }
             }
-            Msg::NativeMenuClosed => self.retry_commit_refocus_after_menu(window, cx),
+            Msg::NativeMenuClosed => self.retry_page_focus_after_menu(window, cx),
             Msg::EditPinnedUrl(tab) => {
                 let state = Arc::clone(&self.state);
                 crate::popovers::pin_prompts::edit_pinned_url(
@@ -2088,6 +2092,10 @@ impl BrowserWindowView {
             && self.state.shown_peek(self.window_id.as_str()).is_none()
             && !crate::sidebar::tab_switcher::is_open(self.window_id.as_str())
         {
+            if self.menu_or_prompt_holds_keys() {
+                self.focus_tab = None;
+                return;
+            }
             ardia_telemetry::counts::count("page_focus_returns_to_page");
             self.refocus_page(window, cx);
         }
@@ -3750,6 +3758,18 @@ impl BrowserWindowView {
         }
     }
 
+    fn menu_or_prompt_holds_keys(&self) -> bool {
+        self.menu_blocks_commit_focus() || self.confirm_close
+    }
+
+    fn retry_page_focus_after_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.removed {
+            return;
+        }
+        self.retry_commit_refocus_after_menu(window, cx);
+        self.restore_page_focus(window, cx);
+    }
+
     fn refocus_committed_pages(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         for tab in self.host.take_pages_to_refocus(&self.window_id) {
             self.schedule_commit_refocus(tab, window, cx);
@@ -3990,6 +4010,12 @@ impl BrowserWindowView {
     fn restore_page_focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let active = self.active_tab().map(|tab| tab.id.clone());
         if active == self.focus_tab {
+            return;
+        }
+        if self.menu_or_prompt_holds_keys() {
+            if self.chrome_free_for_page(window, cx) {
+                window.focus(&self.focus, cx);
+            }
             return;
         }
         self.focus_tab = active;
@@ -5953,11 +5979,13 @@ impl BrowserWindowView {
             crate::popovers::context_menu::present_native(&chrome, &target, window, cx);
         }
         self.menu_overlay_active = self.ui.menu.is_some();
-        if !self.commit_refocus_after_menu.is_empty() && !self.menu_blocks_commit_focus() {
+        if (overlay_just_closed || !self.commit_refocus_after_menu.is_empty())
+            && !self.menu_blocks_commit_focus()
+        {
             let view = cx.weak_entity();
             window.defer(cx, move |window, cx| {
                 let _ = view.update(cx, |this, cx| {
-                    this.retry_commit_refocus_after_menu(window, cx);
+                    this.retry_page_focus_after_menu(window, cx);
                 });
             });
         }
