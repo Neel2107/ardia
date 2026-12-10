@@ -2124,7 +2124,7 @@ pub struct ShortcutEntry {
     pub shown: String,
     pub also: Vec<String>,
     pub changed: bool,
-    pub conflicts: Vec<SharedString>,
+    pub conflicts: Vec<(SharedString, SharedString)>,
     pub mouse: Option<String>,
 }
 
@@ -2144,19 +2144,19 @@ pub(crate) fn profile_shortcut_rows(
         .collect()
 }
 
-fn conflict_names(conflicts: &[SharedString]) -> String {
+pub(crate) fn conflict_names(conflicts: &[(SharedString, SharedString)]) -> String {
     conflicts
         .iter()
-        .map(|title| crate::i18n::tr(title))
+        .map(|(id, title)| shortcut_title(id, title).to_string())
         .collect::<Vec<_>>()
         .join(", ")
 }
 
-fn shortcut_title(entry: &ShortcutEntry) -> SharedString {
-    if menu_path_id(&entry.id) == entry.id.as_ref() {
-        crate::i18n::shared(entry.title.clone())
+fn shortcut_title(id: &str, title: &SharedString) -> SharedString {
+    if menu_path_id(id) == id {
+        crate::i18n::shared(title.clone())
     } else {
-        entry.title.clone()
+        title.clone()
     }
 }
 
@@ -2465,7 +2465,7 @@ fn resolve_shortcuts(view: &SettingsWindowView) -> Vec<ResolvedShortcut> {
                             .zip(*primary)
                             .is_some_and(|(theirs, ours)| map.layer().same_press(theirs, ours))
                 })
-                .map(|(_, _, title, _, _)| title.clone())
+                .map(|(_, other, title, _, _)| (other.clone(), title.clone()))
                 .collect();
             ShortcutEntry {
                 id: id.clone(),
@@ -2576,7 +2576,7 @@ fn shortcut_row(view: &SettingsWindowView, entry: &ShortcutEntry) -> AnyElement 
                     div()
                         .text_size(px(crate::primitives::tokens::type_size::body()))
                         .truncate()
-                        .child(shortcut_title(entry)),
+                        .child(shortcut_title(&entry.id, &entry.title)),
                 )
                 .when_some(detail, |this, detail| {
                     this.child(
