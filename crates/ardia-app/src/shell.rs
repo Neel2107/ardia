@@ -401,6 +401,33 @@ impl Shell {
                     None => coordinator.answer_confirm(id, false),
                 }
             }
+            #[cfg(not(target_os = "macos"))]
+            ShellEffect::ConfirmInWindow {
+                id,
+                window,
+                question,
+                cancel,
+            } => {
+                let coordinator = self.coordinator.clone();
+                let prompt = self.coordinator.gpui_window(&window).and_then(|handle| {
+                    handle
+                        .update(cx, |_, window, cx| {
+                            ardia_ui::prompt_confirmation_choice(window, cx, &question, &cancel)
+                        })
+                        .ok()
+                });
+                let carried = crate::counted::carried();
+                match prompt {
+                    Some(prompt) => cx
+                        .spawn(async move |_| {
+                            let shown = prompt.await.ok().map(|choice| choice == 0);
+                            let _counting = carried.enter();
+                            coordinator.answer_in_window(id, shown)
+                        })
+                        .detach(),
+                    None => coordinator.answer_in_window(id, None),
+                }
+            }
             ShellEffect::ConfirmCloseWithDownloads {
                 window,
                 request,
@@ -3635,5 +3662,107 @@ mod tests {
             .unwrap();
         let ok = futures::executor::block_on(same_host.send(req)).unwrap();
         assert_eq!(ok.status(), 200);
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    #[gpui::test]
+    fn a_question_asked_by_window_id_shows_in_that_window_and_answers_with_the_button_chosen(
+        cx: &mut gpui::TestAppContext,
+    ) {
+        use std::sync::Arc;
+
+        use ardia_engine::{BrowserEngine, MockBrowserEngine};
+        use ardia_state::WindowId;
+        use ardia_ui::{Confirmation, UiHost};
+
+        struct Blank;
+        impl gpui::Render for Blank {
+            fn render(
+                &mut self,
+                _: &mut gpui::Window,
+                _: &mut gpui::Context<Self>,
+            ) -> impl gpui::IntoElement {
+                gpui::div()
+            }
+        }
+
+        let store = Arc::new(ardia_state::BrowserStore::in_memory(
+            ardia_state::BrowserState::from_session(
+                ardia_state::persistence::session::SessionData::fresh(
+                    ardia_state::persistence::session::LoadOptions::default(),
+                ),
+                1_795_000_000_000,
+            ),
+            ardia_state::ids::IdGen::with_launch("w7460-confirm"),
+        ));
+        let engine: Arc<dyn BrowserEngine> = Arc::new(MockBrowserEngine::started());
+        let app = crate::AppCoordinator::new(store, engine, crate::CoordinatorConfig::default());
+        let main = WindowId::new("main");
+        let browser: gpui::AnyWindowHandle = cx.add_window(|_, _| Blank).into();
+        app.bridge.lock().gpui.insert(main.clone(), browser);
+        let mut shell = super::Shell::new(app.clone(), super::ShellMode::Standalone);
+        let remove = Confirmation {
+            title: "Remove selected items?".to_owned(),
+            message: "Are you sure you want to delete these pages from your history?".to_owned(),
+            confirm: "Remove".to_owned(),
+            destructive: true,
+        };
+        let mut pump = |cx: &mut gpui::TestAppContext| {
+            cx.update(|cx| {
+                let _ = shell.run_pump(cx);
+            });
+            cx.run_until_parked();
+        };
+
+        let mut confirmed = app.confirm_in_window(main.clone(), remove.clone());
+        pump(cx);
+        assert_eq!(
+            cx.pending_prompt(),
+            Some((remove.title.clone(), remove.message.clone())),
+            "the question shows in the window it was asked in instead of being answered for the person"
+        );
+        assert_eq!(
+            confirmed.try_recv(),
+            Ok(None),
+            "nothing is decided before a click"
+        );
+        cx.simulate_prompt_answer("Remove");
+        pump(cx);
+        assert_eq!(confirmed.try_recv(), Ok(Some(true)));
+
+        let mut declined = app.confirm_in_window(main.clone(), remove.clone());
+        pump(cx);
+        cx.simulate_prompt_answer("Cancel");
+        pump(cx);
+        assert_eq!(declined.try_recv(), Ok(Some(false)));
+
+        let mut seen = app.ask_in_window_seen(&main, remove.clone());
+        pump(cx);
+        cx.simulate_prompt_answer("Remove");
+        pump(cx);
+        assert_eq!(seen.try_recv(), Ok(Some(Some(true))));
+
+        let gone = WindowId::new("closed");
+        let mut unshown_no = app.confirm_in_window(gone.clone(), remove.clone());
+        let mut unshown_yes =
+            app.ask_in_window_unless_unshown(&gone, remove.clone(), "Cancel", true);
+        let mut unseen = app.ask_in_window_seen(&gone, remove);
+        pump(cx);
+        assert_eq!(
+            cx.pending_prompt(),
+            None,
+            "a window that isn't there shows nothing"
+        );
+        assert_eq!(unshown_no.try_recv(), Ok(Some(false)));
+        assert_eq!(
+            unshown_yes.try_recv(),
+            Ok(Some(true)),
+            "an unshown question keeps the default its caller chose"
+        );
+        assert_eq!(
+            unseen.try_recv(),
+            Ok(Some(None)),
+            "nobody saw it, so nobody answered"
+        );
     }
 }

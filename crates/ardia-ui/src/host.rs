@@ -1491,6 +1491,22 @@ pub fn prompt_confirmation(
     cx: &mut App,
     question: &Confirmation,
 ) -> futures::channel::oneshot::Receiver<bool> {
+    let choice = prompt_confirmation_choice(window, cx, question, "Cancel");
+    let (answer, reply) = futures::channel::oneshot::channel();
+    cx.foreground_executor()
+        .spawn(async move {
+            let _ = answer.send(choice.await.is_ok_and(|chosen| chosen == 0));
+        })
+        .detach();
+    reply
+}
+
+pub fn prompt_confirmation_choice(
+    window: &mut gpui::Window,
+    cx: &mut App,
+    question: &Confirmation,
+    cancel: &str,
+) -> futures::channel::oneshot::Receiver<usize> {
     let level = if question.destructive {
         gpui::PromptLevel::Critical
     } else {
@@ -1499,16 +1515,9 @@ pub fn prompt_confirmation(
     let detail = (!question.message.is_empty()).then_some(question.message.as_str());
     let buttons = [
         gpui::PromptButton::ok(question.confirm.clone()),
-        gpui::PromptButton::cancel("Cancel"),
+        gpui::PromptButton::cancel(cancel.to_owned()),
     ];
-    let choice = window.prompt(level, &question.title, detail, &buttons, cx);
-    let (answer, reply) = futures::channel::oneshot::channel();
-    cx.foreground_executor()
-        .spawn(async move {
-            let _ = answer.send(choice.await.is_ok_and(|chosen| chosen == 0));
-        })
-        .detach();
-    reply
+    window.prompt(level, &question.title, detail, &buttons, cx)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

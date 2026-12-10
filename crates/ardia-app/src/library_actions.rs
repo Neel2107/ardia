@@ -852,11 +852,9 @@ impl AppCoordinator {
             });
         }
         #[cfg(not(target_os = "macos"))]
-        {
-            let _ = (window, question, cancel);
-            log::warn!("there's no dialog to ask in on this platform");
-            let _ = answer.send(unshown);
-        }
+        self.ask_in_gpui_window(window, question, cancel, move |shown| {
+            let _ = answer.send(shown.unwrap_or(unshown));
+        });
         reply
     }
 
@@ -893,11 +891,41 @@ impl AppCoordinator {
             });
         }
         #[cfg(not(target_os = "macos"))]
-        {
-            let _ = (window, question);
-            let _ = answer.send(None);
-        }
+        self.ask_in_gpui_window(window, question, "Cancel", move |shown| {
+            let _ = answer.send(shown);
+        });
         reply
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    fn ask_in_gpui_window(
+        &self,
+        window: &WindowId,
+        question: Confirmation,
+        cancel: &str,
+        answer: impl FnOnce(Option<bool>) + Send + 'static,
+    ) {
+        let id = {
+            let mut bridge = self.bridge.lock();
+            let confirms = &mut bridge.window_confirms;
+            confirms.next += 1;
+            confirms.waiting.insert(confirms.next, Box::new(answer));
+            confirms.next
+        };
+        self.effect(crate::ShellEffect::ConfirmInWindow {
+            id,
+            window: window.clone(),
+            question,
+            cancel: cancel.to_owned(),
+        });
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    pub(crate) fn answer_in_window(&self, id: u64, shown: Option<bool>) {
+        let waiting = self.bridge.lock().window_confirms.waiting.remove(&id);
+        if let Some(answer) = waiting {
+            answer(shown);
+        }
     }
 
     #[cfg(target_os = "macos")]
@@ -1259,6 +1287,16 @@ fn note_download_flow(download: &Download) {
         count("downloads_timed");
         count(speed);
     }
+}
+
+#[cfg(not(target_os = "macos"))]
+type WindowConfirmAnswer = Box<dyn FnOnce(Option<bool>) + Send>;
+
+#[cfg(not(target_os = "macos"))]
+#[derive(Default)]
+pub(crate) struct WindowConfirms {
+    next: u64,
+    waiting: HashMap<u64, WindowConfirmAnswer>,
 }
 
 #[cfg(target_os = "macos")]

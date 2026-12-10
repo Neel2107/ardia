@@ -193,6 +193,13 @@ pub enum ShellEffect {
         ask: u64,
     },
     Confirm(crate::webkit::tabs::ConfirmRequest),
+    #[cfg(not(target_os = "macos"))]
+    ConfirmInWindow {
+        id: u64,
+        window: WindowId,
+        question: ardia_ui::Confirmation,
+        cancel: String,
+    },
     SystemContrast(bool),
     SystemReduceMotion(bool),
     #[cfg(not(target_os = "macos"))]
@@ -316,6 +323,8 @@ pub struct Bridge {
     pub(crate) windows_installer: Option<(u64, crate::windows_updates::Held)>,
     pub hidden: crate::hidden_windows::HiddenWindows,
     pub confirm_hold: Option<Vec<futures::channel::oneshot::Sender<bool>>>,
+    #[cfg(not(target_os = "macos"))]
+    pub(crate) window_confirms: crate::library_actions::WindowConfirms,
     pub control_wait_cap: Option<std::time::Duration>,
     pub engine_active: HashMap<WindowId, EngineTabId>,
     pub deferred_activate: HashMap<WindowId, (EngineWindowId, EngineTabId, TabId, u64)>,
