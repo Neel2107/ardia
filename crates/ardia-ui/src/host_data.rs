@@ -686,6 +686,7 @@ pub enum EngineChoice {
 pub struct EngineNotice {
     pub name: String,
     pub offered: bool,
+    pub failed: bool,
     pub choice: EngineChoice,
 }
 
