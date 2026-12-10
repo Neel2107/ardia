@@ -908,7 +908,7 @@ fn popup_sized(
                     )),
             ),
         )
-        .child(menu_trigger(view, popup_menu_id(id)))
+        .child(menu_trigger(view, popup_menu_id(id), open))
         .when(open, |this| {
             let items = items
                 .into_iter()
@@ -999,11 +999,14 @@ pub fn place_menu(
     }
 }
 
-fn menu_trigger(view: &SettingsWindowView, menu: SharedString) -> AnyElement {
+fn menu_trigger(view: &SettingsWindowView, menu: SharedString, open: bool) -> AnyElement {
     let anchors = Rc::clone(&view.menu_anchors);
     gpui::canvas(
-        move |bounds, _, _| {
-            anchors.borrow_mut().insert(menu, bounds);
+        move |bounds, window, _| {
+            let moved = anchors.borrow_mut().insert(menu, bounds) != Some(bounds);
+            if open && moved {
+                window.request_animation_frame();
+            }
         },
         |_, _, _, _| {},
     )
@@ -4268,6 +4271,7 @@ fn interface_size(view: &SettingsWindowView) -> AnyElement {
         .child(menu_trigger(
             view,
             SharedString::new_static("interface-size-menu"),
+            open,
         ))
         .when(open, |this| {
             let items = INTERFACE_STEPS

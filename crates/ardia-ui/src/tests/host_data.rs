@@ -709,6 +709,48 @@ fn the_fallback_menu_takes_the_keyboard_and_gives_it_back(cx: &mut TestAppContex
     back_to_full_size(&browser, cx);
 }
 
+fn deliver_requested_frames(visual: &mut VisualTestContext) {
+    for _ in 0..8 {
+        let delivered = visual.update(|window, cx| window.simulate_next_frame(cx));
+        visual.run_until_parked();
+        if delivered == 0 {
+            return;
+        }
+    }
+}
+
+#[gpui::test]
+fn the_open_fallback_menu_follows_its_control_when_the_window_resizes(cx: &mut TestAppContext) {
+    let (browser, settings, mut visual) = interface_size_menu_in(cx, 640.0);
+    let offset_from_control = |visual: &mut VisualTestContext| {
+        let menu = visual
+            .debug_bounds("interface-size-menu")
+            .expect("the menu shows");
+        let control = visual
+            .debug_bounds("interface-size")
+            .expect("the pop-up shows");
+        (
+            control,
+            menu.origin.x + menu.size.width - (control.origin.x + control.size.width),
+            menu.origin.y - (control.origin.y + control.size.height),
+        )
+    };
+    deliver_requested_frames(&mut visual);
+    let (before, right, below) = offset_from_control(&mut visual);
+    visual.simulate_resize(gpui::size(gpui::px(1000.0), gpui::px(640.0)));
+    visual.run_until_parked();
+    deliver_requested_frames(&mut visual);
+    let (after, moved_right, moved_below) = offset_from_control(&mut visual);
+    assert_ne!(before.origin, after.origin, "the resize moves the control");
+    assert_eq!(
+        (moved_right, moved_below),
+        (right, below),
+        "the open menu keeps its place beside the control at {after:?}"
+    );
+    assert!(menu_state(settings, cx).0, "the menu stays open");
+    back_to_full_size(&browser, cx);
+}
+
 #[gpui::test]
 fn a_click_outside_the_fallback_menu_closes_it_without_acting(cx: &mut TestAppContext) {
     let (browser, settings, mut visual) = interface_size_menu_in(cx, 640.0);
