@@ -176,7 +176,9 @@ impl LittleArdiaWindowView {
         );
         let host_link = crate::host_data::HostLink::new(
             host.host_signal(),
-            crate::host_data::HostTopics::PAGE | crate::host_data::HostTopics::SITE,
+            crate::host_data::HostTopics::PAGE
+                | crate::host_data::HostTopics::SITE
+                | crate::host_data::HostTopics::MENU_CLOSED,
             window,
             cx,
             Self::on_host_data,
@@ -340,11 +342,17 @@ impl LittleArdiaWindowView {
         }
         let state = Arc::clone(&self.state);
         let own = self.window_id.clone();
-        self.natives.retain(
+        let closed_page_held_focus = self.natives.retain_handing_focus_to(
             self.gpui_window,
             |tab| state.tab(tab.as_str()).is_some_and(|t| t.window_id == own),
+            &self.focus,
+            window,
             cx,
         );
+        if closed_page_held_focus {
+            ardia_telemetry::counts::count("page_focus_released_by_closed_page");
+            self.page_focus_parked = true;
+        }
         cx.notify();
     }
 
@@ -432,9 +440,19 @@ impl LittleArdiaWindowView {
             .active_tab(self.window_id.as_str())
             .is_some_and(|tab| !tab.url.is_empty());
         if shown && self.focus.is_focused(window) && !self.panel.is_open() {
+            if self.menu_holds_keys() {
+                self.page_focus_parked = true;
+                return;
+            }
             ardia_telemetry::counts::count("page_focus_returns_to_page");
             self.refocus_page(window, cx);
         }
+    }
+
+    fn menu_holds_keys(&self) -> bool {
+        self.menu.is_some()
+            || crate::window::hover_hold::native_menu_shown_in(self.gpui_window)
+            || self.host.native_menu_open()
     }
 
     fn shows_current_page(&self, tab: &ardia_state::TabId) -> bool {
@@ -771,6 +789,7 @@ impl LittleArdiaWindowView {
                     cx.notify();
                 }
             }
+            Msg::NativeMenuClosed => cx.notify(),
             Msg::Command(id) => self.run_command(&id, window, cx),
             Msg::Find(find) | Msg::FindIn(_, find) => self.find(find, window, cx),
             Msg::Site(msg) => self.site_msg(msg, window, cx),
@@ -1102,6 +1121,9 @@ impl LittleArdiaWindowView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if topics.contains(crate::host_data::HostTopics::MENU_CLOSED) && self.page_focus_parked {
+            cx.notify();
+        }
         if topics.contains(crate::host_data::HostTopics::PAGE) {
             self.on_page_swipes(window, cx);
             self.redraw_for_replace_note(cx);
