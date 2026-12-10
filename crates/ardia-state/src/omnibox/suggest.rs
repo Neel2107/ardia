@@ -2373,8 +2373,12 @@ mod tests {
             .items
             .iter()
             .position(|row| matches!(row, Suggestion::Extension { .. }));
+        let video_at = result.items.iter().position(
+            |row| matches!(row, Suggestion::Page { tab_id: Some(id), .. } if *id == video),
+        );
         assert!(search_at.is_some_and(|at| at > 0), "{:?}", result.items);
         assert!(extension_at.is_some_and(|at| at > 0), "{:?}", result.items);
+        assert!(video_at.is_some_and(|at| at > 0), "{:?}", result.items);
     }
 
     #[test]
