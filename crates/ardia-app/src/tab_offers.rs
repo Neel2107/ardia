@@ -2,9 +2,7 @@ use ardia_engine::{EngineBackend, EngineWindowId, TabOffer};
 use ardia_state::WindowId;
 use ardia_state::windows::WindowKind;
 
-use crate::coordinator::{AppCoordinator, ShellEffect};
-
-const CHROMIUM_NEW_TAB_HOSTS: [&str; 3] = ["newtab", "new-tab-page", "new-tab-page-third-party"];
+use crate::coordinator::AppCoordinator;
 
 fn adopts_engine_offers(backend: EngineBackend) -> bool {
     matches!(backend, EngineBackend::Linux | EngineBackend::Windows)
@@ -15,32 +13,6 @@ fn adopted_count(backend: EngineBackend) -> &'static str {
         EngineBackend::Windows => "windows_engine_tabs_adopted",
         _ => "linux_engine_tabs_adopted",
     }
-}
-
-fn rerouted_count(backend: EngineBackend) -> &'static str {
-    match backend {
-        EngineBackend::Windows => "windows_chromium_new_tabs_rerouted",
-        _ => "linux_chromium_new_tabs_rerouted",
-    }
-}
-
-pub fn is_chromium_new_tab_page(url: &str) -> bool {
-    if ardia_state::tabs::is_new_tab_address(url) {
-        return true;
-    }
-    let url = url.trim();
-    let scheme = "chrome://";
-    let Some(rest) = url
-        .get(..scheme.len())
-        .filter(|given| given.eq_ignore_ascii_case(scheme))
-        .and_then(|_| url.get(scheme.len()..))
-    else {
-        return false;
-    };
-    let host = &rest[..rest.find(['/', '?', '#']).unwrap_or(rest.len())];
-    CHROMIUM_NEW_TAB_HOSTS
-        .iter()
-        .any(|known| host.eq_ignore_ascii_case(known))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -73,25 +45,6 @@ impl AppCoordinator {
                 log::debug!("an offered tab ({why}) couldn't be refused: {problem}");
             }
         };
-        if is_chromium_new_tab_page(&offer.url) {
-            refuse("Chromium's New Tab page");
-            if !offer.foreground {
-                log::info!("Chromium opened its New Tab page behind, so nothing opens");
-                return;
-            }
-            let Some(window) = self.window_for_new_tab_offer(&offer) else {
-                log::info!("Chromium opened its New Tab page while no browser window is open");
-                return;
-            };
-            ardia_telemetry::counts::count(rerouted_count(self.backend()));
-            self.effect(ShellEffect::RunCommand {
-                window,
-                window_number: None,
-                command: "newTab".to_owned(),
-                mouse_flags: None,
-            });
-            return;
-        }
         let Some((engine_window, window)) = self.window_for_offer(&offer) else {
             log::info!("the engine offered a tab while no Ardia window takes tabs");
             refuse("no window");
@@ -107,28 +60,6 @@ impl AppCoordinator {
                 refuse("adoption failed");
             }
         }
-    }
-
-    pub(crate) fn window_for_new_tab_offer(&self, offer: &TabOffer) -> Option<WindowId> {
-        let kind = match self.offer_privacy(offer) {
-            OfferPrivacy::Regular => WindowKind::Main,
-            OfferPrivacy::Private => WindowKind::Incognito,
-            OfferPrivacy::Unknown => return None,
-        };
-        let browser = |engine_window: EngineWindowId| {
-            self.attached_window_of_kind(engine_window, |shown| shown == kind)
-        };
-        offer
-            .window
-            .and_then(browser)
-            .or_else(|| self.window_for_new_tabs(offer.profile_id).and_then(browser))
-            .or_else(|| {
-                (kind == WindowKind::Main)
-                    .then(|| self.window_for_new_tabs(None))
-                    .flatten()
-                    .and_then(browser)
-            })
-            .map(|(_, window)| window)
     }
 
     fn offer_privacy(&self, offer: &TabOffer) -> OfferPrivacy {
@@ -196,32 +127,5 @@ impl AppCoordinator {
                     .by_left(id)
                     .map(|engine| (*engine, id.clone()))
             })
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn every_spelling_of_chromiums_new_tab_page_counts() {
-        for url in [
-            "chrome://newtab/",
-            "chrome://new-tab-page/",
-            "CHROME://New-Tab-Page",
-            "chrome://new-tab-page-third-party/?x=1",
-            "chrome://newtab/#most-visited",
-        ] {
-            assert!(is_chromium_new_tab_page(url), "{url}");
-        }
-        for url in [
-            "https://new-tab-page.example/",
-            "chrome://new-tab-pages/",
-            "chrome://history/",
-            "about:blank",
-            "",
-        ] {
-            assert!(!is_chromium_new_tab_page(url), "{url}");
-        }
     }
 }
