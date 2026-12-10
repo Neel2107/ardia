@@ -8,6 +8,7 @@ use gpui::{
 use crate::look::Look;
 use crate::primitives::a11y::{Accessible, Role};
 use crate::primitives::controls::shadow;
+use crate::primitives::hover_fill::pressed_scale;
 use crate::primitives::icons::{Icon, icon};
 use crate::primitives::theme_bridge::hsla;
 use crate::scale::px;
@@ -280,7 +281,7 @@ pub fn primary_button(
         .when(!disabled, |this| {
             this.cursor_pointer()
                 .hover(move |s| s.bg(ink.primary_hover))
-                .active(|s| s.scale(PRESS_SCALE))
+                .active(|s| pressed_scale(s, PRESS_SCALE))
                 .on_click(on_click)
         })
         .text_size(px(crate::primitives::tokens::type_size::body()))
@@ -335,7 +336,7 @@ pub fn secondary_button(
         } else {
             ink.no_thanks_text
         })
-        .active(|s| s.scale(PRESS_SCALE))
+        .active(|s| pressed_scale(s, PRESS_SCALE))
         .on_click(on_click)
         .child(title)
         .into_any_element()
@@ -373,7 +374,7 @@ pub fn circle_button(
         })
         .cursor_pointer()
         .hover(move |s| s.bg(ink.outlined_hover))
-        .active(|s| s.scale(CIRCLE_PRESS_SCALE))
+        .active(|s| pressed_scale(s, CIRCLE_PRESS_SCALE))
         .on_click(on_click)
         .child(icon(glyph, glyph_size, ink.no_thanks_text))
         .into_any_element()
