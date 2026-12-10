@@ -159,6 +159,7 @@ impl Render for FallbackPromptRenderer {
         let prompt = div()
             .cursor_default()
             .track_focus(&self.focus)
+            .on_any_mouse_down(|_, window, _| window.prevent_default())
             .on_key_down(cx.listener(Self::on_key_down))
             .w_72()
             .bg(white())
@@ -198,6 +199,8 @@ impl Render for FallbackPromptRenderer {
                     .focus(|style| style.border_color(blue()))
                     .child(action.label().clone())
                     .id(ix)
+                    .role(accesskit::Role::Button)
+                    .aria_label(action.label().clone())
                     .on_click(cx.listener(move |_, _, _, cx| {
                         cx.emit(PromptResponse(ix));
                         cx.stop_propagation();
