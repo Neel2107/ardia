@@ -1,3 +1,4 @@
+use crate::host::UiHost;
 use ardia_state::actions::Action;
 use ardia_state::model::TabPin;
 use gpui::TestAppContext;
@@ -104,8 +105,11 @@ fn collapsing_pinned_rows_keeps_only_the_selected_one(cx: &mut TestAppContext) {
         },
     );
     browser.redraw(cx);
-    assert!(browser.bounds(cx, row(&first)).is_none());
-    assert!(browser.bounds(cx, row(&second)).is_none());
+    let kept = [&first, &second]
+        .into_iter()
+        .filter(|tab| browser.bounds(cx, row(tab)).is_some())
+        .count();
+    assert_eq!(kept, 1, "only the last used pinned tab stays");
     assert!(browser.bounds(cx, "clear-divider").is_some());
     browser.act(
         cx,
@@ -116,4 +120,125 @@ fn collapsing_pinned_rows_keeps_only_the_selected_one(cx: &mut TestAppContext) {
     browser.redraw(cx);
     assert!(browser.bounds(cx, row(&first)).is_none());
     assert!(browser.bounds(cx, row(&second)).is_some());
+}
+
+struct FoldedPins {
+    browser: Browser,
+    today: ardia_state::TabId,
+    first: ardia_state::TabId,
+    second: ardia_state::TabId,
+    at: std::cell::Cell<ardia_state::model::Millis>,
+}
+
+impl FoldedPins {
+    fn open(cx: &mut TestAppContext) -> Self {
+        let browser = Browser::open(cx);
+        let today = browser.active();
+        let first = browser.new_tab(cx, "https://first.example/");
+        let second = browser.new_tab(cx, "https://second.example/");
+        for tab in [&first, &second] {
+            browser.act(
+                cx,
+                Action::SetPin {
+                    tab: tab.clone(),
+                    pin: Some(TabPin::Row),
+                },
+            );
+        }
+        let latest = browser
+            .state()
+            .tabs
+            .values()
+            .map(|t| t.last_active_at)
+            .max()
+            .unwrap_or(0);
+        let pins = Self {
+            browser,
+            today,
+            first,
+            second,
+            at: std::cell::Cell::new(latest),
+        };
+        pins.activate(cx, &pins.second.clone());
+        let profile = pins
+            .browser
+            .state()
+            .window(pins.browser.window.as_str())
+            .expect("window")
+            .profile_id
+            .clone();
+        pins.browser.act(
+            cx,
+            Action::UpdateProfile {
+                profile,
+                patch: ardia_state::ProfilePatch {
+                    pinned_collapsed: Some(true),
+                    ..ardia_state::ProfilePatch::default()
+                },
+            },
+        );
+        pins
+    }
+
+    fn activate(&self, cx: &mut TestAppContext, tab: &ardia_state::TabId) {
+        self.at.set(self.at.get() + 1_000);
+        self.browser
+            .host
+            .store()
+            .dispatch_at(Action::ActivateTab { tab: tab.clone() }, self.at.get())
+            .expect("the tab shows");
+        cx.run_until_parked();
+        self.browser.redraw(cx);
+    }
+
+    fn shows(&self, cx: &mut TestAppContext, tab: &ardia_state::TabId) -> bool {
+        let row: &'static str = Box::leak(format!("tab-row:{}", tab.as_str()).into_boxed_str());
+        self.browser.bounds(cx, row).is_some()
+    }
+}
+
+#[gpui::test]
+fn a_folded_pinned_section_keeps_the_last_pinned_tab_after_switching_to_today(
+    cx: &mut TestAppContext,
+) {
+    let pins = FoldedPins::open(cx);
+    assert!(pins.shows(cx, &pins.second));
+    pins.activate(cx, &pins.today.clone());
+    assert!(
+        pins.shows(cx, &pins.second),
+        "the pinned tab you just left stays under the folded section"
+    );
+    assert!(!pins.shows(cx, &pins.first));
+}
+
+#[gpui::test]
+fn a_folded_pinned_section_swaps_its_kept_tab_when_another_pin_is_used(cx: &mut TestAppContext) {
+    let pins = FoldedPins::open(cx);
+    pins.activate(cx, &pins.today.clone());
+    pins.activate(cx, &pins.first.clone());
+    pins.activate(cx, &pins.today.clone());
+    assert!(pins.shows(cx, &pins.first));
+    assert!(
+        !pins.shows(cx, &pins.second),
+        "only the most recently used pinned tab stays"
+    );
+}
+
+#[gpui::test]
+fn a_folded_pinned_section_drops_its_kept_tab_once_that_tab_is_closed(cx: &mut TestAppContext) {
+    let pins = FoldedPins::open(cx);
+    pins.activate(cx, &pins.today.clone());
+    assert!(pins.shows(cx, &pins.second));
+    send(
+        &pins.browser,
+        cx,
+        crate::msg::Msg::PressTabClose(pins.second.clone()),
+    );
+    pins.browser.redraw(cx);
+    assert!(
+        pins.browser.state().tab(pins.second.as_str()).is_some(),
+        "the press closes the pinned tab and keeps its row"
+    );
+    assert!(!pins.shows(cx, &pins.second));
+    assert!(!pins.shows(cx, &pins.first));
 }
