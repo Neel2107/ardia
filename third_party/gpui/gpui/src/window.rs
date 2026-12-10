@@ -11265,6 +11265,94 @@ mod tests {
         assert_eq!(answer.try_recv().unwrap(), Some(0));
     }
 
+    fn fallback_prompt_accessibility_tree(
+        cx: &mut TestAppContext,
+        handle: AnyWindowHandle,
+    ) -> accesskit::TreeUpdate {
+        cx.update_window(handle, |_, window, _| window.a11y_tree_for_tests())
+            .unwrap()
+            .expect("an accessibility tree update")
+    }
+
+    fn fallback_prompt_button_node(tree: &accesskit::TreeUpdate, label: &str) -> accesskit::Node {
+        tree.nodes
+            .iter()
+            .map(|(_, node)| node)
+            .find(|node| node.role() == accesskit::Role::Button && node.label() == Some(label))
+            .unwrap_or_else(|| panic!("no {label} button in the accessibility tree"))
+            .clone()
+    }
+
+    #[gpui::test]
+    fn fallback_prompt_actions_are_buttons_assistive_technology_can_focus(cx: &mut TestAppContext) {
+        cx.update(|cx| cx.set_prompt_builder(crate::fallback_prompt_renderer));
+        let handle: AnyWindowHandle = cx.add_window(|_, _| Empty).into();
+        cx.update_window(handle, |_, window, _| window.activate_a11y_for_tests())
+            .unwrap();
+
+        let _answer = open_fallback_prompt(cx, handle, crate::PromptLevel::Warning);
+        let tree = fallback_prompt_accessibility_tree(cx, handle);
+        for label in ["Save", "Discard", "Cancel"] {
+            fallback_prompt_button_node(&tree, label);
+        }
+        let focused = tree
+            .nodes
+            .iter()
+            .find(|(id, _)| *id == tree.focus)
+            .map(|(_, node)| node)
+            .expect("the focused node in the accessibility tree");
+        assert_eq!(focused.role(), accesskit::Role::Button);
+        assert_eq!(focused.label(), Some("Save"));
+    }
+
+    #[gpui::test]
+    fn clicking_the_fallback_prompt_message_keeps_the_focused_button(cx: &mut TestAppContext) {
+        cx.update(|cx| cx.set_prompt_builder(crate::fallback_prompt_renderer));
+        let handle: AnyWindowHandle = cx.add_window(|_, _| Empty).into();
+        cx.update_window(handle, |_, window, _| window.activate_a11y_for_tests())
+            .unwrap();
+
+        let mut answer = open_fallback_prompt(cx, handle, crate::PromptLevel::Warning);
+        cx.simulate_keystrokes(handle, "tab");
+        let save =
+            fallback_prompt_button_node(&fallback_prompt_accessibility_tree(cx, handle), "Save")
+                .bounds()
+                .expect("Save button bounds");
+        cx.update_window(handle, |_, window, cx| {
+            let scale = window.scale_factor() as f64;
+            let position = point(
+                px(((save.x0 + save.x1) / 2. / scale) as f32),
+                px((save.y0 / scale - 8.) as f32),
+            );
+            window.dispatch_event(
+                MouseDownEvent {
+                    position,
+                    button: MouseButton::Left,
+                    modifiers: Modifiers::default(),
+                    click_count: 1,
+                    first_mouse: false,
+                }
+                .to_platform_input(),
+                cx,
+            );
+            window.dispatch_event(
+                MouseUpEvent {
+                    position,
+                    button: MouseButton::Left,
+                    modifiers: Modifiers::default(),
+                    click_count: 1,
+                }
+                .to_platform_input(),
+                cx,
+            );
+            window.draw(cx).clear(cx);
+        })
+        .unwrap();
+        assert_eq!(answer.try_recv().unwrap(), None);
+        cx.simulate_keystrokes(handle, "enter");
+        assert_eq!(answer.try_recv().unwrap(), Some(1));
+    }
+
     #[gpui::test]
     async fn test_focus_handle_release(cx: &mut TestAppContext) {
         let (handle, survivor) = cx.update(|cx| (cx.focus_handle(), cx.focus_handle()));
