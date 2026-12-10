@@ -132,19 +132,41 @@ struct FoldedPins {
 
 impl FoldedPins {
     fn open(cx: &mut TestAppContext) -> Self {
+        Self::pinned_by(cx, |browser, cx, tabs| {
+            for tab in tabs {
+                browser.act(
+                    cx,
+                    Action::SetPin {
+                        tab,
+                        pin: Some(TabPin::Row),
+                    },
+                );
+            }
+        })
+    }
+
+    fn grouped(cx: &mut TestAppContext) -> Self {
+        Self::pinned_by(cx, |browser, cx, tabs| {
+            browser.act(
+                cx,
+                Action::GroupTabs {
+                    tabs: tabs.to_vec(),
+                    name: "Reading".into(),
+                    pinned: true,
+                },
+            );
+        })
+    }
+
+    fn pinned_by(
+        cx: &mut TestAppContext,
+        pin: impl FnOnce(&Browser, &mut TestAppContext, [ardia_state::TabId; 2]),
+    ) -> Self {
         let browser = Browser::open(cx);
         let today = browser.active();
         let first = browser.new_tab(cx, "https://first.example/");
         let second = browser.new_tab(cx, "https://second.example/");
-        for tab in [&first, &second] {
-            browser.act(
-                cx,
-                Action::SetPin {
-                    tab: tab.clone(),
-                    pin: Some(TabPin::Row),
-                },
-            );
-        }
+        pin(&browser, cx, [first.clone(), second.clone()]);
         let latest = browser
             .state()
             .tabs
@@ -189,6 +211,38 @@ impl FoldedPins {
             .expect("the tab shows");
         cx.run_until_parked();
         self.browser.redraw(cx);
+    }
+
+    fn fold_group(&self, cx: &mut TestAppContext, collapsed: bool) {
+        if !crate::sidebar::motion_clock::stepped() {
+            crate::sidebar::motion_clock::step_by_hand();
+        }
+        let group = self
+            .browser
+            .state()
+            .group_of(self.first.as_str())
+            .map(|g| g.id.clone())
+            .expect("a pinned group");
+        self.browser.act(
+            cx,
+            Action::UpdateGroup {
+                group,
+                patch: ardia_state::GroupPatch {
+                    collapsed: Some(collapsed),
+                    ..ardia_state::GroupPatch::default()
+                },
+            },
+        );
+        self.browser.redraw(cx);
+        crate::sidebar::motion_clock::advance(std::time::Duration::from_millis(
+            crate::sidebar::group_list::motion::FOLD_MS * 2,
+        ));
+        self.browser.redraw(cx);
+        self.browser.settle_rows(cx);
+    }
+
+    fn shown(&self, cx: &mut TestAppContext) -> [bool; 2] {
+        [self.shows(cx, &self.first), self.shows(cx, &self.second)]
     }
 
     fn shows(&self, cx: &mut TestAppContext, tab: &ardia_state::TabId) -> bool {
@@ -241,4 +295,25 @@ fn a_folded_pinned_section_drops_its_kept_tab_once_that_tab_is_closed(cx: &mut T
     );
     assert!(!pins.shows(cx, &pins.second));
     assert!(!pins.shows(cx, &pins.first));
+}
+
+#[gpui::test]
+fn a_folded_pinned_section_keeps_the_active_tab_of_a_pinned_group(cx: &mut TestAppContext) {
+    let pins = FoldedPins::grouped(cx);
+    pins.fold_group(cx, false);
+    assert_eq!(pins.shown(cx), [true, true], "group open");
+    pins.fold_group(cx, true);
+    assert_eq!(pins.shown(cx), [false, true], "group folded");
+}
+
+#[gpui::test]
+fn a_folded_pinned_section_keeps_the_last_used_tab_of_a_pinned_group_after_switching_to_today(
+    cx: &mut TestAppContext,
+) {
+    let pins = FoldedPins::grouped(cx);
+    pins.activate(cx, &pins.today.clone());
+    pins.fold_group(cx, false);
+    assert_eq!(pins.shown(cx), [true, true], "group open");
+    pins.fold_group(cx, true);
+    assert_eq!(pins.shown(cx), [false, true], "group folded");
 }
