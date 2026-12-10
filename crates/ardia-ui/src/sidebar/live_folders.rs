@@ -1363,6 +1363,7 @@ pub fn pinned_list(
         c.active.filter(|tab| in_section(tab)).or_else(last_pinned)
     });
     let kept = |slot: usize| kept_tab.flatten().is_some_and(|tab| holds(tab, slot));
+    let kept_id = kept_tab.flatten().map(|tab| tab.id.clone());
     let (placed, tail_from) = place_live(entries, &shown);
     let trailing: HashSet<usize> = placed[tail_from..].iter().copied().collect();
     let slots: Vec<usize> = placed
@@ -1384,7 +1385,9 @@ pub fn pinned_list(
             if slot < pinned.len() {
                 crate::primitives::virtual_list::VirtualItem::new(
                     crate::sidebar::entry_key(&pinned[slot]),
-                    crate::sidebar::model::entry_height(c.state, window, &pinned[slot]),
+                    crate::sidebar::model::with_folded_pin_kept(kept_id.as_ref(), || {
+                        crate::sidebar::model::entry_height(c.state, window, &pinned[slot])
+                    }),
                 )
             } else {
                 let folder = &folders[usize::MAX - slot].0;
@@ -1414,7 +1417,9 @@ pub fn pinned_list(
         .render(|ix, _| {
             let slot = slots[ix];
             if slot < pinned.len() {
-                crate::sidebar::group_list::entry(c, &pinned[slot])
+                crate::sidebar::model::with_folded_pin_kept(kept_id.as_ref(), || {
+                    crate::sidebar::group_list::entry(c, &pinned[slot])
+                })
             } else {
                 let (folder, data) = &folders[usize::MAX - slot];
                 let folder = folder.clone();
