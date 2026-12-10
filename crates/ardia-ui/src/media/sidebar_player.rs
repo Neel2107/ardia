@@ -68,7 +68,13 @@ pub const STACK_GAP: f32 = space::S;
 pub const MAX_STACK: usize = 3;
 const STACK_ART: f32 = 22.0;
 const CHIP_DRIFT: f32 = space::M;
-const OPENER_HOLD: usize = u8::BITS as usize - 1;
+const BACK_HOLD: usize = MAX_STACK;
+const PLAY_HOLD: usize = BACK_HOLD + 1;
+const AHEAD_HOLD: usize = PLAY_HOLD + 1;
+const PIP_HOLD: usize = AHEAD_HOLD + 1;
+const CLOSE_HOLD: usize = PIP_HOLD + 1;
+const PILL_HOLD: usize = CLOSE_HOLD + 1;
+const OPENER_HOLD: usize = u16::BITS as usize - 1;
 const VOLUME_HOLD: usize = OPENER_HOLD - 1;
 pub const SWITCH_MS: f32 = 160.0;
 const SWITCH_FROM: f32 = 0.4;
@@ -77,7 +83,7 @@ const SWITCH_FROM: f32 = 0.4;
 pub struct Motion {
     hovered: bool,
     trailing_hovered: bool,
-    held_rows: u8,
+    held_rows: u16,
     expanded: bool,
     slot_expanded: bool,
     collapse_from: Option<Instant>,
@@ -269,7 +275,7 @@ impl Motion {
     pub fn hold_row(&mut self, index: usize, focused: bool) -> bool {
         let bit = u32::try_from(index)
             .ok()
-            .and_then(|shift| 1u8.checked_shl(shift))
+            .and_then(|shift| 1u16.checked_shl(shift))
             .unwrap_or(0);
         let before = self.held_rows;
         if focused {
@@ -281,11 +287,22 @@ impl Motion {
     }
 
     pub fn keep_rows(&mut self, rows: usize, opener: bool) {
-        for index in rows..VOLUME_HOLD {
+        for index in rows..MAX_STACK {
             self.hold_row(index, false);
         }
         if !opener {
             self.hold_row(OPENER_HOLD, false);
+        }
+    }
+
+    pub fn keep_controls(&mut self, transport: bool, pip: bool) {
+        if !transport {
+            for index in [BACK_HOLD, PLAY_HOLD, AHEAD_HOLD] {
+                self.hold_row(index, false);
+            }
+        }
+        if !pip {
+            self.hold_row(PIP_HOLD, false);
         }
     }
 
@@ -1070,13 +1087,15 @@ fn icon_button(
     glyph: f32,
     tip: &'static str,
     enabled: bool,
+    holds: Option<(String, usize)>,
     run: impl Fn(&mut Window, &mut App) + 'static,
 ) -> AnyElement {
     let (hover, pressed) = (c.p.toolbar_hover, c.p.toolbar_pressed);
     let selector = id.clone();
     let optical_x = if name == "play.fill" { 1.0 } else { 0.0 };
-    div()
-        .id(gpui::SharedString::from(id))
+    let id = gpui::ElementId::from(SharedString::from(id));
+    let element = div()
+        .id(id.clone())
         .a11y_button(tip)
         .aria_disabled(!enabled)
         .debug_selector(move || selector)
@@ -1103,8 +1122,8 @@ fn icon_button(
             side,
             SymbolWeight::Regular,
             c.p.icon,
-        )))
-        .into_any_element()
+        )));
+    keyboard_switch(c, id, element, enabled, radius::control(), holds)
 }
 
 fn act(c: &Chrome, tab: &TabId, action: MediaAction) -> impl Fn(&mut Window, &mut App) + 'static {
@@ -1120,6 +1139,7 @@ fn play_button(
     playing: bool,
     large: bool,
     enabled: bool,
+    holds: Option<(String, usize)>,
 ) -> AnyElement {
     let (side, glyph) = if large { (26.0, 12.0) } else { (BUTTON, 11.0) };
     icon_button(
@@ -1130,6 +1150,7 @@ fn play_button(
         glyph,
         if playing { "Pause" } else { "Play" },
         enabled,
+        holds,
         act(c, tab, MediaAction::Toggle),
     )
 }
@@ -1156,6 +1177,7 @@ fn mute_button(
         11.0,
         mute_title(c, tab),
         enabled,
+        None,
         move |_, _| {
             if call {
                 ardia_telemetry::counts::count("media_card_call_mutes");
@@ -1165,9 +1187,11 @@ fn mute_button(
     )
 }
 
+#[allow(clippy::too_many_arguments)]
 fn controls(
     c: &Chrome,
     key: &str,
+    motion_key: &str,
     tab: &Tab,
     session: &Session,
     r: Reveal,
@@ -1184,6 +1208,7 @@ fn controls(
     let pip_tab = tab.id.clone();
     let open = pill_openness(key, &tab.id, crate::sidebar::motion_clock::now());
     let live = enabled && !pill_held(key, &tab.id);
+    let hold = |index: usize| Some((motion_key.to_owned(), index));
     div()
         .px(px(ROW_INSET + 2.0))
         .flex()
@@ -1221,9 +1246,18 @@ fn controls(
                                 11.0,
                                 icons.back_tip,
                                 live,
+                                hold(BACK_HOLD),
                                 act(c, &tab.id, MediaAction::Back),
                             ))
-                            .child(play_button(c, key, &tab.id, playing, true, live))
+                            .child(play_button(
+                                c,
+                                key,
+                                &tab.id,
+                                playing,
+                                true,
+                                live,
+                                hold(PLAY_HOLD),
+                            ))
                             .child(icon_button(
                                 c,
                                 format!("{key}:ahead"),
@@ -1232,6 +1266,7 @@ fn controls(
                                 11.0,
                                 icons.ahead_tip,
                                 live,
+                                hold(AHEAD_HOLD),
                                 act(c, &tab.id, MediaAction::Ahead),
                             ))
                         }),
@@ -1247,6 +1282,7 @@ fn controls(
                             11.0,
                             pip_tip,
                             enabled && !pinned,
+                            hold(PIP_HOLD),
                             move |_, _| pip_host.send(HostCommand::ToggleMediaPip(pip_tab.clone())),
                         ))
                     } else {
@@ -1304,7 +1340,15 @@ fn volume_pill(
     .into_any_element()
 }
 
-fn row(c: &Chrome, key: &str, tab: &Tab, session: &Session, r: Reveal, want: bool) -> AnyElement {
+fn row(
+    c: &Chrome,
+    key: &str,
+    tab: &Tab,
+    session: &Session,
+    r: Reveal,
+    want: bool,
+    holds: Option<(String, usize)>,
+) -> AnyElement {
     let tokens = media_tokens(c);
     let title = session_title(tab, session);
     let artist = session_artist(tab, session);
@@ -1312,9 +1356,12 @@ fn row(c: &Chrome, key: &str, tab: &Tab, session: &Session, r: Reveal, want: boo
     let iterations = if want { -1 } else { MARQUEE_PASSES_AT_REST };
     let art = artwork(c, tab, session);
     let has_artist = !artist.is_empty();
-    div()
-        .id(gpui::SharedString::from(format!("{key}:row")))
+    let id = gpui::ElementId::from(SharedString::from(format!("{key}:row")));
+    let element = div()
+        .id(id.clone())
         .debug_selector(|| "sidebar-player-row".into())
+        .a11y_button("Back to Tab")
+        .aria_description(title.clone())
         .flex_1()
         .min_w_0()
         .h_full()
@@ -1408,8 +1455,8 @@ fn row(c: &Chrome, key: &str, tab: &Tab, session: &Session, r: Reveal, want: boo
                         ),
                     )
                 }),
-        )
-        .into_any_element()
+        );
+    keyboard_switch(c, id, element, true, radius::control(), holds)
 }
 
 fn sidebar_tick_ms(
@@ -1451,8 +1498,10 @@ fn time_left(
         session.now.looping,
         show_elapsed,
     );
-    div()
-        .id(gpui::SharedString::from(format!("{key}:left")))
+    let id = gpui::ElementId::from(SharedString::from(format!("{key}:left")));
+    let element = div()
+        .id(id.clone())
+        .debug_selector(|| "sidebar-player-left".into())
         .a11y_button(format!("{left} left"))
         .aria_disabled(!enabled)
         .aria_description("Pause")
@@ -1478,8 +1527,8 @@ fn time_left(
                     cx.stop_propagation();
                     run(window, cx);
                 })
-        })
-        .into_any_element()
+        });
+    keyboard_switch(c, id, element, enabled, radius::control(), None)
 }
 
 fn shown_players(c: &Chrome, profile: &ProfileId) -> Vec<Player> {
@@ -1663,8 +1712,11 @@ fn card(
     });
     let siblings = Siblings::of(others.len(), card_width(c));
     let opens_by_keyboard = visible && siblings.slots() == 0 && siblings.stacked > 0;
+    let call = session.now.is_call(c.host.media_access(&tab_id));
+    let video = session.now.has_video || c.host.media_pip_open(&tab_id);
     with_motion(&motion_key, |m| {
-        m.keep_rows(siblings.stacked, opens_by_keyboard)
+        m.keep_rows(siblings.stacked, opens_by_keyboard);
+        m.keep_controls(!call, video);
     });
     let step = stepped(key, &motion_key, now);
     let Stepped {
@@ -1680,7 +1732,6 @@ fn card(
     let r = reveal(p, pin);
     let settled = expanded && slot_expanded;
     let playing = session.now.is_playing();
-    let call = session.now.is_call(c.host.media_access(&tab_id));
     let below = if docked { 0.0 } else { HOVER_SLOP };
     let height = card_height(p, slot_expanded);
     let unfold = stack_reveal(p, slot_expanded);
@@ -1726,7 +1777,16 @@ fn card(
                         .left_0()
                         .right_0()
                         .top(px(ROW_HEIGHT + r.controls_lift))
-                        .child(controls(c, key, &tab, &session, r, pinned, settled)),
+                        .child(controls(
+                            c,
+                            key,
+                            &motion_key,
+                            &tab,
+                            &session,
+                            r,
+                            pinned,
+                            settled,
+                        )),
                 )
                 .child(
                     div()
@@ -1740,7 +1800,15 @@ fn card(
                         .flex()
                         .flex_row()
                         .items_center()
-                        .child(row(c, key, &tab, &session, r, want))
+                        .child(row(
+                            c,
+                            key,
+                            &tab,
+                            &session,
+                            r,
+                            want,
+                            settled.then(|| (motion_key.clone(), PILL_HOLD)),
+                        ))
                         .child(
                             div()
                                 .debug_selector(|| "sidebar-player-close-slot".into())
@@ -1766,6 +1834,7 @@ fn card(
                                             11.0,
                                             "Close Player",
                                             settled,
+                                            Some((motion_key.clone(), CLOSE_HOLD)),
                                             move |_, _| {
                                                 close_host.send(HostCommand::DismissPlayer(
                                                     close_tab.clone(),
@@ -1799,7 +1868,7 @@ fn card(
                     } else if playing && session.now.duration.is_some() {
                         this.child(time_left(c, key, &tab_id, &session, enabled, r.seek > 0.0))
                     } else {
-                        this.child(play_button(c, key, &tab_id, playing, false, enabled))
+                        this.child(play_button(c, key, &tab_id, playing, false, enabled, None))
                     }
                 }),
         );
@@ -2144,6 +2213,36 @@ mod tests {
         m.keep_rows(0, false);
         assert!(!m.row_focused(), "an opener no longer shown drops its hold");
         assert!(!m.hold_row(usize::MAX, true));
+    }
+
+    #[test]
+    fn a_focused_card_control_is_held_until_it_blurs_or_goes_away() {
+        let mut m = Motion::default();
+        m.hold_row(CLOSE_HOLD, true);
+        m.keep_rows(0, false);
+        m.keep_controls(false, false);
+        assert!(m.row_focused(), "close is always shown and keeps its hold");
+        m.hold_row(CLOSE_HOLD, false);
+        m.hold_row(PLAY_HOLD, true);
+        m.keep_controls(true, false);
+        assert!(m.row_focused(), "a shown play button keeps its hold");
+        m.keep_controls(false, true);
+        assert!(
+            !m.row_focused(),
+            "a call hides the transport and drops its hold"
+        );
+        m.hold_row(PIP_HOLD, true);
+        m.keep_controls(true, false);
+        assert!(
+            !m.row_focused(),
+            "Picture in Picture no longer shown drops its hold"
+        );
+        m.hold_row(VOLUME_HOLD, true);
+        m.hold_row(OPENER_HOLD, true);
+        m.hold_row(OPENER_HOLD, false);
+        m.hold_row(PILL_HOLD, true);
+        m.hold_row(VOLUME_HOLD, false);
+        assert!(m.row_focused(), "every hold has its own bit");
     }
 
     #[test]
