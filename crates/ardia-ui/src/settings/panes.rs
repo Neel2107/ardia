@@ -1061,10 +1061,15 @@ pub fn fitted_menu(
         f32::from(px(MENU_MARGIN)),
     );
     let count = items.len();
-    let checked = items.iter().position(|item| item.checked).unwrap_or(0);
+    let enabled: Vec<bool> = items.iter().map(|item| !item.disabled).collect();
+    let start = items
+        .iter()
+        .position(|item| item.checked && !item.disabled)
+        .or_else(|| enabled.iter().position(|on| *on))
+        .unwrap_or(0);
     let active = view
         .menu_active
-        .unwrap_or(checked)
+        .unwrap_or(start)
         .min(count.saturating_sub(1));
     let picks: Vec<Option<Vec<Msg>>> = items
         .iter()
@@ -1143,12 +1148,19 @@ pub fn fitted_menu(
                             .w(gpui::px(place.width))
                             .track_focus(&view.menu_focus)
                             .on_key_down(move |event: &gpui::KeyDownEvent, window, cx| {
-                                let last = count.saturating_sub(1);
                                 let go = match event.keystroke.key.as_str() {
-                                    "down" => Some((active + 1).min(last)),
-                                    "up" => Some(active.saturating_sub(1)),
-                                    "home" | "pageup" => Some(0),
-                                    "end" | "pagedown" => Some(last),
+                                    "down" => Some(
+                                        (active + 1..count).find(|&i| enabled[i]).unwrap_or(active),
+                                    ),
+                                    "up" => Some(
+                                        (0..active).rev().find(|&i| enabled[i]).unwrap_or(active),
+                                    ),
+                                    "home" | "pageup" => {
+                                        Some(enabled.iter().position(|on| *on).unwrap_or(active))
+                                    }
+                                    "end" | "pagedown" => {
+                                        Some(enabled.iter().rposition(|on| *on).unwrap_or(active))
+                                    }
                                     "enter" | "space" => {
                                         if let Some(Some(msgs)) = picks.get(active) {
                                             pick_menu_item(&keys, msgs, window, cx);
