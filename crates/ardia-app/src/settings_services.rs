@@ -550,31 +550,29 @@ impl AppCoordinator {
 
     fn choose_unpacked_extension(&self) -> CallReply {
         #[cfg(target_os = "macos")]
-        {
+        let chosen = {
             use ardia_engine::macos::dialogs::FilePanel;
-            let chosen = FilePanel::open_folder(None, None).show(None);
-            let (answer, reply) = oneshot::channel();
-            self.spawn(async move {
-                let folder = chosen.await.ok().and_then(|paths| paths.into_iter().next());
-                let Some(folder) = folder else {
-                    let _ = answer.send(Ok(json!({})));
-                    return;
-                };
-                let (found, read) = oneshot::channel();
-                std::thread::spawn(move || {
-                    let _ = found.send(crate::extension_package::inspect_unpacked(&folder));
-                });
-                let info = read
-                    .await
-                    .unwrap_or_else(|_| json!({ "error": "the folder couldn't be read" }));
-                let _ = answer.send(Ok(info));
-            });
-            reply
-        }
+            let panel = FilePanel::open_folder(None, None).show(None);
+            async move { panel.await.ok().and_then(|paths| paths.into_iter().next()) }
+        };
         #[cfg(not(target_os = "macos"))]
-        {
-            refused("loading unpacked extensions isn't supported here yet")
-        }
+        let chosen = self.choose_path(crate::coordinator::PathAsk::Folder);
+        let (answer, reply) = oneshot::channel();
+        self.spawn(async move {
+            let Some(folder) = chosen.await else {
+                let _ = answer.send(Ok(json!({})));
+                return;
+            };
+            let (found, read) = oneshot::channel();
+            std::thread::spawn(move || {
+                let _ = found.send(crate::extension_package::inspect_unpacked(&folder));
+            });
+            let info = read
+                .await
+                .unwrap_or_else(|_| json!({ "error": "the folder couldn't be read" }));
+            let _ = answer.send(Ok(info));
+        });
+        reply
     }
 
     fn fetch_control_approvals(&self) {
@@ -806,7 +804,9 @@ impl AppCoordinator {
                     .allow(&origin)
                     .await
                     .map_err(shown_error),
-                SettingsCall::ImportPasswords(_) => import_passwords_csv(services).await,
+                SettingsCall::ImportPasswords(_) => {
+                    import_passwords_csv(services, chosen_passwords_csv(&me)).await
+                }
                 SettingsCall::ExportPasswords(_) => export_passwords_csv(services).await,
                 SettingsCall::SaveAddress { address, .. } => services
                     .autofill()
@@ -948,28 +948,27 @@ impl AppCoordinator {
             return answered(json!({}));
         };
         #[cfg(target_os = "macos")]
-        {
+        let chosen = {
             use ardia_engine::macos::dialogs::FilePanel;
-            let chosen =
+            let panel =
                 FilePanel::save(crate::bookmark_actions::EXPORT_FILE_NAME, &["html"]).show(None);
-            let (answer, reply) = oneshot::channel();
-            self.spawn(async move {
-                let path = chosen.await.ok().and_then(|paths| paths.into_iter().next());
-                let result = match path {
-                    None => Ok(json!({})),
-                    Some(path) => std::fs::write(&path, html.as_bytes())
-                        .map(|()| json!({ "path": path.to_string_lossy() }))
-                        .map_err(|problem| problem.to_string()),
-                };
-                let _ = answer.send(result);
-            });
-            reply
-        }
+            async move { panel.await.ok().and_then(|paths| paths.into_iter().next()) }
+        };
         #[cfg(not(target_os = "macos"))]
-        {
-            let _ = html;
-            refused("exporting bookmarks isn't supported here yet")
-        }
+        let chosen = self.choose_path(crate::coordinator::PathAsk::NewFile(
+            crate::bookmark_actions::EXPORT_FILE_NAME,
+        ));
+        let (answer, reply) = oneshot::channel();
+        self.spawn(async move {
+            let result = match chosen.await {
+                None => Ok(json!({})),
+                Some(path) => std::fs::write(&path, html.as_bytes())
+                    .map(|()| json!({ "path": path.to_string_lossy() }))
+                    .map_err(|problem| problem.to_string()),
+            };
+            let _ = answer.send(result);
+        });
+        reply
     }
 }
 
@@ -1069,45 +1068,60 @@ pub fn reset_install_id(data_dir: &std::path::Path) -> Result<Value, String> {
     Ok(json!({ "installId": id }))
 }
 
+#[cfg(target_os = "macos")]
+async fn chosen_passwords_csv(
+    _: &std::sync::Weak<AppCoordinator>,
+) -> Result<Option<std::path::PathBuf>, String> {
+    use ardia_engine::macos::dialogs::FilePanel;
+    let panel = FilePanel {
+        extensions: vec!["csv".to_owned()],
+        ..FilePanel::default()
+    };
+    let chosen = panel.show(None).await.map_err(shown_error)?;
+    Ok(chosen.into_iter().next())
+}
+
+#[cfg(not(target_os = "macos"))]
+fn chosen_passwords_csv(
+    me: &std::sync::Weak<AppCoordinator>,
+) -> impl std::future::Future<Output = Result<Option<std::path::PathBuf>, String>> + use<> {
+    let chosen = me
+        .upgrade()
+        .map(|me| me.choose_path(crate::coordinator::PathAsk::File));
+    async move {
+        match chosen {
+            Some(chosen) => Ok(chosen.await),
+            None => Err("Ardia is closing.".to_owned()),
+        }
+    }
+}
+
 async fn import_passwords_csv<E: ardia_engine::BrowserEngine + ?Sized>(
     services: ardia_engine::Services<'_, E>,
+    chosen: impl std::future::Future<Output = Result<Option<std::path::PathBuf>, String>>,
 ) -> Result<Value, String> {
-    #[cfg(target_os = "macos")]
-    {
-        use ardia_engine::macos::dialogs::FilePanel;
-        let panel = FilePanel {
-            extensions: vec!["csv".to_owned()],
-            ..FilePanel::default()
-        };
-        let chosen = panel.show(None).await.map_err(shown_error)?;
-        let Some(path) = chosen.into_iter().next() else {
-            return Ok(json!({ "cancelled": true }));
-        };
-        let text = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
-        let credentials = crate::import_readers::csv::passwords(&text)?;
-        let total = credentials.len();
-        let mut saved = 0usize;
-        for credential in credentials {
-            let origin = origin_of_login(&credential.url);
-            if origin.is_empty() || credential.password.is_empty() {
-                continue;
-            }
-            if services
-                .passwords()
-                .add(&origin, &credential.username, credential.password.clone())
-                .await
-                .is_ok()
-            {
-                saved += 1;
-            }
+    let Some(path) = chosen.await? else {
+        return Ok(json!({ "cancelled": true }));
+    };
+    let text = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
+    let credentials = crate::import_readers::csv::passwords(&text)?;
+    let total = credentials.len();
+    let mut saved = 0usize;
+    for credential in credentials {
+        let origin = origin_of_login(&credential.url);
+        if origin.is_empty() || credential.password.is_empty() {
+            continue;
         }
-        Ok(json!({ "saved": saved, "skipped": total - saved }))
+        if services
+            .passwords()
+            .add(&origin, &credential.username, credential.password.clone())
+            .await
+            .is_ok()
+        {
+            saved += 1;
+        }
     }
-    #[cfg(not(target_os = "macos"))]
-    {
-        let _ = services;
-        Err("importing passwords isn't supported here yet".to_owned())
-    }
+    Ok(json!({ "saved": saved, "skipped": total - saved }))
 }
 
 async fn export_passwords_csv<E: ardia_engine::BrowserEngine + ?Sized>(

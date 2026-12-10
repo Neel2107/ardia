@@ -118,6 +118,14 @@ pub struct HostedWindow {
     pub view: usize,
 }
 
+#[cfg(not(target_os = "macos"))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PathAsk {
+    File,
+    Folder,
+    NewFile(&'static str),
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum ShellEffect {
     OpenBrowserWindow {
@@ -146,6 +154,11 @@ pub enum ShellEffect {
     ChooseSyncFolder {
         id: uuid::Uuid,
         prompt: &'static str,
+    },
+    #[cfg(not(target_os = "macos"))]
+    ChoosePath {
+        id: uuid::Uuid,
+        ask: PathAsk,
     },
     OpenPluginSettings(String),
     #[cfg(target_os = "linux")]
@@ -489,6 +502,8 @@ pub const QUIT_HOLDS_FOR_UPDATES_TIMED_OUT: &str = "quit_holds_for_rejected_upda
 
 #[cfg(not(target_os = "macos"))]
 type SyncFolderReply = crate::counted::Counted<std::sync::mpsc::SyncSender<Option<String>>>;
+#[cfg(not(target_os = "macos"))]
+type PathReply = crate::counted::Counted<futures::channel::oneshot::Sender<Option<PathBuf>>>;
 
 pub struct AppCoordinator {
     me: Weak<AppCoordinator>,
@@ -500,6 +515,8 @@ pub struct AppCoordinator {
     pub(crate) bridge: ardia_profile::strict::Mutex<Bridge>,
     #[cfg(not(target_os = "macos"))]
     sync_pickers: Mutex<HashMap<uuid::Uuid, SyncFolderReply>>,
+    #[cfg(not(target_os = "macos"))]
+    path_pickers: Mutex<HashMap<uuid::Uuid, PathReply>>,
     effects: Mutex<Vec<ShellEffect>>,
     pub(crate) key_history: Mutex<crate::undo_reopen::KeyHistory>,
     jobs: Mutex<VecDeque<Job>>,
@@ -633,6 +650,8 @@ impl AppCoordinator {
             bridge: ardia_profile::strict::Mutex::new(Bridge::default()),
             #[cfg(not(target_os = "macos"))]
             sync_pickers: Mutex::default(),
+            #[cfg(not(target_os = "macos"))]
+            path_pickers: Mutex::default(),
             effects: Mutex::new(Vec::new()),
             key_history: Mutex::default(),
             jobs: Mutex::new(VecDeque::new()),
@@ -1285,6 +1304,30 @@ impl AppCoordinator {
         let waiter = self.sync_pickers.lock().remove(&id);
         if let Some(waiter) = waiter {
             let _ = waiter.run(|sender| sender.try_send(folder));
+        }
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    pub(crate) fn choose_path(
+        &self,
+        ask: PathAsk,
+    ) -> impl Future<Output = Option<PathBuf>> + use<> {
+        let (sender, receiver) = futures::channel::oneshot::channel();
+        if !self.config.background && !self.is_shutting_down() {
+            let id = uuid::Uuid::new_v4();
+            self.path_pickers
+                .lock()
+                .insert(id, crate::counted::Counted::new(sender));
+            self.effect(ShellEffect::ChoosePath { id, ask });
+        }
+        async move { receiver.await.ok().flatten() }
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    pub(crate) fn answer_path_picker(&self, id: uuid::Uuid, path: Option<PathBuf>) {
+        let waiter = self.path_pickers.lock().remove(&id);
+        if let Some(waiter) = waiter {
+            let _ = waiter.run(|sender| sender.send(path));
         }
     }
 

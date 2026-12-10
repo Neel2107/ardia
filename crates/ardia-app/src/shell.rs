@@ -360,6 +360,8 @@ impl Shell {
                         });
                 }
             }
+            #[cfg(not(target_os = "macos"))]
+            ShellEffect::ChoosePath { id, ask } => self.choose_path(id, ask, cx),
             ShellEffect::OpenPluginSettings(name) => {
                 ardia_ui::settings::request_plugin_page(&name, cx);
                 self.open_utility(UtilityWindowKind::Settings, cx);
@@ -757,6 +759,35 @@ impl Shell {
                 })
                 .detach(),
             None => ask_without_a_window(&self.coordinator, question, unanswerable, answer),
+        }
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    fn choose_path(&self, id: uuid::Uuid, ask: crate::coordinator::PathAsk, cx: &mut App) {
+        use crate::coordinator::PathAsk;
+        let coordinator = self.coordinator.clone();
+        let token = crate::counted::token();
+        match ask {
+            PathAsk::NewFile(name) => {
+                let folder = crate::plugins::folders::home_dir().unwrap_or_default();
+                let chosen = cx.prompt_for_new_path(&folder, Some(name));
+                self.coordinator.spawn_under(token, async move {
+                    let path = ardia_ui::file_prompt::chosen_new_path(chosen, "save").await;
+                    coordinator.answer_path_picker(id, path);
+                });
+            }
+            PathAsk::File | PathAsk::Folder => {
+                let chosen = cx.prompt_for_paths(gpui::PathPromptOptions {
+                    files: ask == PathAsk::File,
+                    directories: ask == PathAsk::Folder,
+                    multiple: false,
+                    prompt: None,
+                });
+                self.coordinator.spawn_under(token, async move {
+                    let path = ardia_ui::file_prompt::chosen_path(chosen, "open").await;
+                    coordinator.answer_path_picker(id, path);
+                });
+            }
         }
     }
 
@@ -2123,6 +2154,9 @@ fn app_window_surface(
 ) -> Option<(ardia_engine::NativeWindowHandle, ardia_engine::Rect)> {
     None
 }
+
+#[cfg(all(test, not(target_os = "macos")))]
+mod path_prompt_tests;
 
 #[cfg(test)]
 mod tests {

@@ -12,6 +12,18 @@ pub async fn chosen_path<E: Display>(
     })
 }
 
+pub async fn chosen_new_path<E: Display>(
+    answer: impl Future<Output = Result<anyhow::Result<Option<PathBuf>>, E>>,
+    picker: &str,
+) -> Option<PathBuf> {
+    let answer = async {
+        answer
+            .await
+            .map(|chosen| chosen.map(|path| path.map(|path| vec![path])))
+    };
+    chosen_path(answer, picker).await
+}
+
 fn single_path<E: Display>(
     answer: Result<anyhow::Result<Option<Vec<PathBuf>>>, E>,
 ) -> Result<Option<PathBuf>, String> {
