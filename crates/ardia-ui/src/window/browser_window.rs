@@ -1052,6 +1052,11 @@ impl BrowserWindowView {
             window.remove_window();
             return;
         };
+        if self.ui.menu.as_ref().is_some_and(|(target, _)| {
+            !crate::popovers::context_menu::target_exists(&self.state, target)
+        }) {
+            self.ui.menu = None;
+        }
         self.settle_picture(cx);
         crate::sidebar::tab_switcher::note_closed_after_asking(
             &self.state,
