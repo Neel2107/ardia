@@ -17,6 +17,9 @@ const DOCK_APPS: [&str; 6] = [
 
 const WIDTH: f32 = 760.0;
 const HEIGHT: f32 = WIDTH / MOCK_ASPECT;
+const DOCK_MOVE: Duration = Duration::from_millis(420);
+const ICON: f32 = 50.0;
+const DOCK_PAD: f32 = 7.0;
 const OPEN: Duration = Duration::from_millis(220);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,7 +40,6 @@ struct Choices {
 enum Action {
     Start,
     Link,
-    Quit,
     Launch,
     Login,
 }
@@ -50,6 +52,7 @@ pub(super) struct Desktop {
     window: Motion,
     pin: Motion,
     signing_in: Option<Instant>,
+    dock_caption: bool,
 }
 
 impl Default for Desktop {
@@ -61,6 +64,7 @@ impl Default for Desktop {
             window: Motion::rest(1.0),
             pin: Motion::rest(0.0),
             signing_in: None,
+            dock_caption: false,
         }
     }
 }
@@ -74,6 +78,7 @@ pub(super) struct Frame {
     action: Action,
     choices: Choices,
     signing_in: bool,
+    dock_caption: bool,
 }
 
 impl Frame {
@@ -92,6 +97,13 @@ impl Frame {
     }
 
     fn caption(self) -> &'static str {
+        if self.dock_caption {
+            return if self.choices.dock {
+                "Ardia stays in the Dock after you quit."
+            } else {
+                "Ardia appears in the Dock only while it’s running."
+            };
+        }
         match self.action {
             Action::Start => "Click Maya’s link to see where it opens.",
             Action::Link => match self.choices.links {
@@ -99,10 +111,6 @@ impl Frame {
                 Destination::Trial => "Links open in Ardia during your seven-day trial.",
                 Destination::Current => "Maya’s link opens in your current browser.",
             },
-            Action::Quit if self.choices.dock => {
-                "Ardia stays in the Dock after you quit. Click it to reopen."
-            }
-            Action::Quit => "After you quit, Ardia leaves the Dock.",
             Action::Launch => "Ardia opens from the Dock.",
             Action::Login if self.signing_in => "Signing in…",
             Action::Login if self.choices.login => "Ardia opens automatically when you sign in.",
@@ -123,6 +131,7 @@ fn aim(motion: &mut Motion, show: bool, duration: Duration, still: bool, now: In
 impl Desktop {
     fn show(&mut self, action: Action, now: Instant) {
         self.action = action;
+        self.dock_caption = false;
         self.signing_in = (action == Action::Login).then_some(now);
     }
 
@@ -136,7 +145,7 @@ impl Desktop {
                     self.pin.snap(if choices.dock { 1.0 } else { 0.0 });
                 }
                 Some(old) if old.login != choices.login => self.show(Action::Login, now),
-                Some(old) if old.dock != choices.dock => self.show(Action::Quit, now),
+                Some(old) if old.dock != choices.dock => self.dock_caption = true,
                 Some(old) if old.links != choices.links => self.show(Action::Link, now),
                 _ => {}
             }
@@ -154,12 +163,11 @@ impl Desktop {
             self.signing_in = None;
         }
         let open = match self.action {
-            Action::Quit => false,
             Action::Login => choices.login && self.signing_in.is_none(),
             _ => true,
         };
         aim(&mut self.window, !home || open, OPEN, still, now);
-        aim(&mut self.pin, choices.dock, OPEN, still, now);
+        aim(&mut self.pin, choices.dock, DOCK_MOVE, still, now);
         Frame {
             progress,
             open: self.window.value(now),
@@ -167,11 +175,52 @@ impl Desktop {
             action: self.action,
             choices,
             signing_in: self.signing_in.is_some(),
+            dock_caption: self.dock_caption,
             running: self.signing_in.is_some()
                 || [self.window, self.reveal, self.pin]
                     .iter()
                     .any(|m| m.running(now)),
         }
+    }
+}
+
+struct DockLayout {
+    width: f32,
+    visibility: f32,
+    separator: f32,
+    position: f32,
+}
+
+impl DockLayout {
+    fn new(pinned: f32, running: f32) -> Self {
+        let temporary = (1.0 - pinned) * running;
+        let visibility = pinned + temporary;
+        let separator = temporary * 10.0;
+        Self {
+            width: 2.0 * DOCK_PAD + (1.0 + DOCK_APPS.len() as f32 + visibility) * ICON + separator,
+            visibility,
+            separator,
+            position: if visibility > 0.0 {
+                temporary / visibility
+            } else {
+                0.0
+            },
+        }
+    }
+
+    fn ardia(&self) -> (f32, f32) {
+        let travel = self.position * DOCK_APPS.len() as f32 * ICON + self.separator;
+        let lift = (self.position.min(1.0 - self.position) * 5.0).clamp(0.0, 1.0);
+        (
+            DOCK_PAD + ICON + travel,
+            8.0 - 46.0 * Curve::EaseInOutQuad.apply(lift),
+        )
+    }
+
+    fn app_x(&self, index: usize) -> f32 {
+        let slot = index as f32 + 1.0;
+        let shift = Curve::EaseInOutQuad.apply(slot - self.position * DOCK_APPS.len() as f32);
+        DOCK_PAD + (slot + shift * self.visibility) * ICON
     }
 }
 
@@ -284,54 +333,45 @@ impl OnboardingWindowView {
     }
 
     fn preview_dock(&self, frame: Frame, cx: &mut Context<Self>) -> Div {
-        let running = frame.open > 0.5 && !frame.other_browser();
-        let temporary = !frame.choices.dock && running && frame.action != Action::Quit;
-        let width = 14.0
-            + (1 + DOCK_APPS.len()) as f32 * 50.0
-            + if temporary { 60. } else { 50.0 * frame.pinned };
-        let mut icon = || {
-            div()
-                .id("onboarding-preview-launch")
-                .a11y_button("Preview opening Ardia from the Dock")
-                .debug_selector(|| "onboarding-preview-launch".into())
-                .relative()
-                .size(px(50.))
-                .cursor_pointer()
-                .on_click(self.demo_click(Action::Launch, cx))
-                .child(img(source::app_icon()).size(px(50.)))
-                .when(running, |el| {
-                    el.child(at(23., 49., 4., 4.).rounded_full().bg(self.ink().title))
-                })
+        let running = if frame.other_browser() {
+            0.0
+        } else {
+            frame.open
         };
-        at((WIDTH - width) * 0.5, HEIGHT - 79., width, 66.)
+        let dock = DockLayout::new(frame.pinned, running);
+        let (x, y) = dock.ardia();
+        at((WIDTH - dock.width) * 0.5, HEIGHT - 79., dock.width, 66.)
             .rounded(px(20.))
             .bg(gpui::rgba(0xeeeeee47))
             .border(px(1.))
             .border_color(gpui::rgba(0xffffff60))
             .shadow(vec![shadow(gpui::rgba(0x00000035).into(), 5., 16.)])
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(self.desktop_icon(FINDER, 50.))
-            .when(!temporary && frame.pinned > 0., |el| {
+            .child(at(DOCK_PAD, 8., ICON, ICON).child(self.desktop_icon(FINDER, ICON)))
+            .children(DOCK_APPS.iter().enumerate().map(|(index, path)| {
+                at(dock.app_x(index), 8., ICON, ICON).child(self.desktop_icon(path, ICON))
+            }))
+            .when(dock.separator > 0., |el| {
+                let end = dock.app_x(DOCK_APPS.len() - 1) + ICON;
                 el.child(
-                    div()
-                        .w(px(50. * frame.pinned))
-                        .h(px(50.))
-                        .opacity(frame.pinned)
-                        .child(icon()),
-                )
-            })
-            .children(DOCK_APPS.map(|path| self.desktop_icon(path, 50.)))
-            .when(temporary, |el| {
-                el.child(
-                    div()
-                        .w(px(1.))
-                        .h(px(34.))
-                        .mx(px(4.))
+                    at(end + dock.separator * 0.5, 16., 1., 34.)
+                        .opacity(dock.separator / 10.0)
                         .bg(gpui::rgba(0xffffff55)),
                 )
-                .child(icon())
+            })
+            .when(dock.visibility > 0., |el| {
+                el.child(
+                    at(x, y, ICON, ICON)
+                        .id("onboarding-preview-launch")
+                        .a11y_button("Preview opening Ardia from the Dock")
+                        .debug_selector(|| "onboarding-preview-launch".into())
+                        .opacity(dock.visibility)
+                        .cursor_pointer()
+                        .on_click(self.demo_click(Action::Launch, cx))
+                        .child(img(source::app_icon()).size(px(ICON)))
+                        .when(running > 0.5, |el| {
+                            el.child(at(23., 49., 4., 4.).rounded_full().bg(self.ink().title))
+                        }),
+                )
             })
     }
 
@@ -478,21 +518,69 @@ mod tests {
     }
 
     #[test]
-    fn quitting_and_signing_in_show_the_dock_and_login_choices_independently() {
+    fn the_running_icon_crosses_the_dock_once_and_can_reverse_in_place() {
         let mut desktop = Desktop::default();
         let now = Instant::now();
-        desktop.update(true, CHOICES, now, true);
         let unpinned = Choices {
             dock: false,
             ..CHOICES
         };
-        desktop.update(true, unpinned, now, false);
-        let closed = desktop.update(true, unpinned, now + OPEN, false);
+        desktop.update(true, unpinned, now, true);
+        desktop.show(Action::Link, now);
+        let mut previous = f32::INFINITY;
+        let mut last_slots = [0.0; DOCK_APPS.len()];
+        for step in 0..=60 {
+            let frame = desktop.update(true, CHOICES, now + DOCK_MOVE * step / 60, false);
+            assert_eq!(frame.open, 1.0);
+            assert!(frame.article().is_some());
+            let dock = DockLayout::new(frame.pinned, frame.open);
+            let (x, y) = dock.ardia();
+            assert_eq!(dock.visibility, 1.0);
+            assert!(x < previous);
+            if step == 0 {
+                assert!(x > dock.app_x(DOCK_APPS.len() - 1) + ICON);
+            } else if step == 30 {
+                assert!(y < -30.0);
+            } else if step == 60 {
+                assert_eq!((x, y), (DOCK_PAD + ICON, 8.0));
+            }
+            for (index, last) in last_slots.iter_mut().enumerate() {
+                let next = dock.app_x(index);
+                assert!(next >= *last);
+                *last = next;
+            }
+            previous = x;
+        }
+        let start = now + DOCK_MOVE;
+        desktop.update(true, unpinned, start, false);
+        let turn = start + DOCK_MOVE / 2;
+        let outgoing = desktop.update(true, unpinned, turn, false);
+        let incoming = desktop.update(true, CHOICES, turn, false);
+        assert_eq!(outgoing.pinned, incoming.pinned);
+        assert_eq!(incoming.pinned, 0.5);
+        let still = desktop.update(true, unpinned, turn, true);
+        assert_eq!(still.pinned, 0.0);
+        assert!(!still.running);
+    }
+
+    #[test]
+    fn the_dock_and_login_choices_are_independent_while_ardia_is_closed() {
+        let mut desktop = Desktop::default();
+        let now = Instant::now();
+        desktop.update(true, CHOICES, now, true);
+        desktop.show(Action::Login, now);
+        let unpinned = Choices {
+            dock: false,
+            ..CHOICES
+        };
+        desktop.update(true, unpinned, now, true);
+        let start = now + DOCK_MOVE;
+        let closed = desktop.update(true, unpinned, start, false);
         assert_eq!((closed.open, closed.pinned), (0.0, 0.0));
-        let pinned = desktop.update(true, CHOICES, now + OPEN, true);
+        let pinned = desktop.update(true, CHOICES, start, true);
         assert_eq!((pinned.open, pinned.pinned), (0.0, 1.0));
-        desktop.show(Action::Launch, now + OPEN);
-        assert_eq!(desktop.update(true, CHOICES, now + OPEN, true).open, 1.0);
+        desktop.show(Action::Launch, start);
+        assert_eq!(desktop.update(true, CHOICES, start, true).open, 1.0);
         let login = Choices {
             login: true,
             ..CHOICES
