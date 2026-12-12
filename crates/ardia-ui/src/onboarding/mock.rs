@@ -1083,7 +1083,7 @@ impl MockWindow {
                 || self.layers.is_empty(),
             look: &look,
             host,
-            page_radius: card_radius(shape.frame),
+            page_corners: preview_frame::page_corners(shape.frame, motion.lay),
             toolbar_height: TOOLBAR_H * (1.0 - motion.addr),
         };
         if viewport.diagnostics.is_some_and(|(_, alpha)| alpha == 1.0) {
@@ -1146,7 +1146,7 @@ struct Kit<'a> {
     controls: appearance::Controls,
     g: Geo,
     external_lights: bool,
-    page_radius: f32,
+    page_corners: gpui::Corners<f32>,
     toolbar_height: f32,
     look: &'a MockLook,
     host: &'a dyn UiHost,
@@ -1167,26 +1167,10 @@ impl<'a> Kit<'a> {
     fn mini_page(self, width: f32) -> Self {
         Self {
             g: Geo { w: width, ..self.g },
-            page_radius: radius::chrome(),
+            page_corners: gpui::Corners::all(radius::chrome()),
             toolbar_height: TOOLBAR_H,
             ..self
         }
-    }
-
-    fn inner_radius(self) -> f32 {
-        (self.page_radius * self.g.s - FRAME_BORDER).max(0.)
-    }
-
-    fn page_top_radius(self) -> f32 {
-        (self.inner_radius() - self.toolbar_height * self.g.s).max(0.)
-    }
-
-    fn page_fill(self, top: f32, color: RgbaColor) -> Div {
-        fill()
-            .top(px(top * self.g.s))
-            .rounded_t(px(self.page_top_radius()))
-            .rounded_b(px(self.inner_radius()))
-            .bg(c(color))
     }
 
     fn glyph(
@@ -1750,7 +1734,7 @@ fn page(k: Kit, a: &Article, top: f32, width: f32, extra: Option<AnyElement>) ->
         .child(
             div()
                 .h(px(58.0 * s))
-                .rounded_t(px(k.page_top_radius()))
+                .map(|el| k.page_header(el))
                 .bg(look.pick(a.band))
                 .flex()
                 .flex_row()
@@ -1962,7 +1946,7 @@ fn window_state(k: Kit, v: &Values, frame: f32, slots: Slots) -> AnyElement {
         )
         .child(
             at(g, card.x, card.y, card.w, card.h)
-                .rounded(px(k.page_radius * s))
+                .map(|el| k.page_border(el))
                 .bg(c(look.page))
                 .border(px(FRAME_BORDER))
                 .border_color(c(look.t.card_edge))
@@ -1979,9 +1963,9 @@ fn window_state(k: Kit, v: &Values, frame: f32, slots: Slots) -> AnyElement {
                         Some(look.card),
                         Some((look.plain.divider, 1.0 - v.site)),
                     )
-                    .rounded_t(px(k.inner_radius()))
+                    .map(|el| k.toolbar_corners(el))
                     .opacity(1.0 - v.addr)
-                    .child(site_band(look, v.site, k.inner_radius()))
+                    .child(k.toolbar_corners(site_band(look, v.site, 0.)))
                     .child(
                         nav_icons(
                             ck,
@@ -3901,7 +3885,7 @@ fn links(k: Kit, phase: f32, opts: &SceneOpts, little: bool) -> AnyElement {
         let fh = float.h * scale;
         let fk = k.scaled(scale);
         let fck = Kit {
-            page_radius: radius::panel(),
+            page_corners: gpui::Corners::all(radius::panel()),
             toolbar_height: 38.,
             g: Geo {
                 w: float.w,
@@ -3923,12 +3907,12 @@ fn links(k: Kit, phase: f32, opts: &SceneOpts, little: bool) -> AnyElement {
                 Rect::new(0.0, 0.0, float.w, float.h),
                 vec![
                     fill()
-                        .rounded(px(fck.inner_radius()))
+                        .rounded(px(fck.inner_corners().top_left))
                         .bg(c(l.page))
                         .into_any_element(),
                     page(fck, &NOTES, 38.0, float.w, None),
                     toolbar_band(fck, 38.0, Some(l.card), Some((l.t.divider, 1.0)))
-                        .rounded_t(px(fck.inner_radius()))
+                        .rounded_t(px(fck.inner_corners().top_left))
                         .child(lights(fck, 19.0, 19.0))
                         .child(at(fck.g, 84.0, 10.0, float.w - 100.0, 18.0).child(crumb(
                             fck,
