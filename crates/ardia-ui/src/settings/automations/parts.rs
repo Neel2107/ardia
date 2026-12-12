@@ -8,8 +8,8 @@ use crate::primitives::controls::PopUp;
 use crate::scale::px;
 use crate::settings::SettingsWindowView;
 use crate::settings::panes::{
-    FittedItem, GROUP_RADIUS, ROW_MIN_HEIGHT, ROW_PAD_X, ROW_PAD_Y, SECTION_TOP, fitted_menu,
-    fitted_menu_command, menu_trigger,
+    FittedItem, GROUP_RADIUS, ItemState, ROW_MIN_HEIGHT, ROW_PAD_X, ROW_PAD_Y, SECTION_TOP,
+    fitted_menu, fitted_menu_command, menu_trigger,
 };
 
 use super::COMMAND;
@@ -266,8 +266,10 @@ pub fn menu_list(
             msgs: vec![item.msg],
             icon: item.icon,
             separated: item.separator_before,
-            disabled: !item.enabled,
-            destructive: item.destructive,
+            state: ItemState {
+                disabled: !item.enabled,
+                destructive: item.destructive,
+            },
         })
         .collect();
     fitted_menu(view, menu_id(id), width, items)
