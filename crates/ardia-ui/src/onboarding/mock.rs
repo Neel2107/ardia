@@ -4194,8 +4194,22 @@ mod tests {
         let command = Some(PreviewId::CmdlCentred);
         frame(1900, command, blue);
         assert!(frame(2000, command, blue), "command bar");
+        for (index, (id, settled, mid)) in [
+            (PreviewId::WindowsShared, 950, 1240),
+            (PreviewId::WindowsSeparate, 950, 1240),
+            (PreviewId::SitecolorOn, 450, 600),
+            (PreviewId::SitecolorOff, 450, 600),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let at = 2200 + index as u64 * 1600;
+            frame(at, Some(id), blue);
+            assert!(!frame(at + settled, Some(id), blue), "settled {id:?}");
+            assert!(frame(at + mid, Some(id), blue), "inner page fade {id:?}");
+        }
         for (index, id) in PreviewId::ALL.into_iter().enumerate() {
-            let at = 2200 + index as u64 * 400;
+            let at = 8600 + index as u64 * 400;
             frame(at, Some(id), blue);
             assert!(frame(at + 100, Some(id), blue), "{id:?}");
             frame(at + 120, None, blue);
@@ -4327,8 +4341,8 @@ mod tests {
                         self.host.as_ref(),
                         &inputs,
                         Some(PreviewId::AppearanceAuto),
-                        DESIGN_W,
-                        DESIGN_H,
+                        PreviewFrame::new(DESIGN_W, DESIGN_H, 0.0),
+                        None,
                         self.now,
                     )
                     .0

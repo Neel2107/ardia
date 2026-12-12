@@ -236,23 +236,24 @@ impl OnboardingWindowView {
             );
             let diagnostics = self.stage.diagnostics.value(now);
             viewport.diagnostics = (diagnostics > 0.0).then(|| (self.share(), diagnostics));
-            if current == Some(QuestionId::Pins)
-                || home
-                    && self
-                        .flow
-                        .extras
-                        .pins
-                        .as_ref()
-                        .is_some_and(|pins| !pins.is_empty())
+            if cfg!(target_os = "macos")
+                && current == Some(QuestionId::Pins)
+                && self.stage.pins.is_none()
             {
-                self.stage.pins = Some(super::mock::Pins::new(
-                    &self.chosen_pins(),
-                    shown.balanced_top_apps,
-                ));
-            } else if diagnostics == 0.0 && overlay.is_none() {
-                self.stage.pins = None;
+                self.warm_desktop_icons();
             }
-            viewport.pins = self.stage.pins;
+            if current == Some(QuestionId::Pins) || home && self.stage.pins.is_none() {
+                let selected = self.chosen_pins();
+                self.stage.pins = Some(super::mock::Pins::new(&selected, shown.balanced_top_apps));
+            }
+            if home {
+                viewport.pins = self.stage.pins.filter(|pins| !pins.is_empty());
+            } else {
+                if current != Some(QuestionId::Pins) && diagnostics == 0.0 && overlay.is_none() {
+                    self.stage.pins = None;
+                }
+                viewport.pins = self.stage.pins;
+            }
             viewport.desktop = desktop.article();
             let style = (viewport.style_opacity() > 0.0)
                 .then(|| self.style_preview(flow_cx, window, viewport, accent));

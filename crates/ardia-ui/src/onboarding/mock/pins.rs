@@ -18,6 +18,10 @@ impl Pins {
         }
     }
 
+    pub(in crate::onboarding) fn is_empty(self) -> bool {
+        !self.selected.contains(&true)
+    }
+
     fn urls(self) -> impl Iterator<Item = &'static str> {
         PINNABLE_SITES
             .into_iter()

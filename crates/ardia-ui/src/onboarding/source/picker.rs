@@ -1,4 +1,7 @@
-use super::{FLOW_ARROW, FLOW_ICON, FLOW_TEXT_WIDTH, PICK_MARK, ROW_WIDTH, space};
+use super::{
+    Curve, FLOW_ARROW, FLOW_ICON, FLOW_TEXT_WIDTH, Instant, PICK_MARK, ROW_WIDTH, Source,
+    SourceMotion, space,
+};
 
 const PICK_ROW: f32 = PICK_MARK + space::S + 14.0;
 
@@ -25,6 +28,29 @@ pub(super) fn pick_position(index: usize, count: usize) -> (f32, f32) {
     (x, row as f32 * (PICK_ROW + space::XL))
 }
 
+impl SourceMotion {
+    pub(super) fn update_mark(
+        &mut self,
+        selected: Option<Source>,
+        origin: Option<(f32, f32)>,
+        now: Instant,
+    ) {
+        if let Some(source) = selected {
+            if self.marks.key.as_deref() == Some(source.key())
+                || self.marks.key.is_some() && self.list_opacity.running(now)
+            {
+                return;
+            }
+            self.mark_origin = origin;
+        }
+        self.marks.show_with_exit(
+            selected.map(|source| (source.key().to_owned(), source)),
+            now,
+            Curve::EaseInQuad,
+        );
+    }
+}
+
 pub(super) fn mark_frame(
     origin: Option<(f32, f32)>,
     list: f32,
@@ -47,6 +73,26 @@ pub(super) fn mark_frame(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn discovery_and_fast_switches_do_not_redirect_a_moving_icon() {
+        let now = Instant::now();
+        let mut motion = SourceMotion::default();
+        motion.list_opacity.snap(1.0);
+        super::super::glide(&mut motion.list_opacity, 0.0, now);
+        let midway = now + super::super::LAYOUT_SHIFT / 3;
+        motion.update_mark(Some(Source::Chrome), None, now);
+        motion.update_mark(Some(Source::Chrome), Some(pick_position(0, 4)), midway);
+        assert_eq!(motion.mark_origin, None);
+        motion.update_mark(Some(Source::Dia), None, midway);
+        assert_eq!(motion.marks.layers.len(), 1);
+        assert_eq!(motion.marks.layers[0].item, Source::Chrome);
+        let settled = now + super::super::LAYOUT_SHIFT;
+        motion.update_mark(Some(Source::Dia), None, settled);
+        assert_eq!(motion.list_opacity.value(settled), 0.0);
+        assert_eq!(motion.marks.layers.len(), 2);
+        assert_eq!(motion.marks.layers[1].item, Source::Dia);
+    }
 
     #[test]
     fn the_last_row_stays_centered_when_the_picker_wraps() {

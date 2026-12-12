@@ -32,5 +32,6 @@
     <path fill="url(#shade)" d="M0 490 Q92 385 300 535 H0Z"/>
     <rect width="760" height="535" fill="#0f1120" opacity=".28"/>
     <rect width="760" height="30" fill="#08091c" opacity=".24"/>
+    <rect x=".65" y=".65" width="758.7" height="533.7" rx="20" fill="none" stroke="#ffffff" stroke-opacity=".27" stroke-width="1.3"/>
   </g>
 </svg>

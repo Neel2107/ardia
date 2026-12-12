@@ -4,6 +4,17 @@ use crate::primitives::a11y::Accessible;
 use gpui::{Div, Image, ImageFormat};
 use std::sync::{Arc, OnceLock};
 
+const FINDER: &str = "/System/Library/CoreServices/Finder.app";
+const MESSAGES: &str = "/System/Applications/Messages.app";
+const DOCK_APPS: [&str; 6] = [
+    "/System/Applications/Mail.app",
+    MESSAGES,
+    "/System/Applications/Maps.app",
+    "/System/Applications/Photos.app",
+    "/System/Applications/Music.app",
+    "/System/Applications/Notes.app",
+];
+
 const WIDTH: f32 = 760.0;
 const HEIGHT: f32 = WIDTH / MOCK_ASPECT;
 const OPEN: Duration = Duration::from_millis(220);
@@ -71,7 +82,7 @@ impl Frame {
     }
 
     pub(super) fn article(self) -> Option<mock::Article> {
-        (self.progress > 0.0 && self.action != Action::Link).then_some(mock::Article {
+        (self.progress > 0.0 && self.action == Action::Link).then_some(mock::Article {
             title: "A weekend in the hills",
             byline: "Mara Lindqvist · 4 min read",
             body: "We followed the old footpath past the last few houses. By noon the whole valley was spread out below us.",
@@ -214,6 +225,12 @@ impl OnboardingWindowView {
         })
     }
 
+    pub(super) fn warm_desktop_icons(&self) {
+        for path in std::iter::once(FINDER).chain(DOCK_APPS) {
+            self.host.file_icon(path, 64.0);
+        }
+    }
+
     fn desktop_icon(&self, path: &'static str, size: f32) -> AnyElement {
         if let Some(image) = self.host.file_icon(path, 64.0) {
             img(image).size(px(size)).into_any_element()
@@ -239,7 +256,7 @@ impl OnboardingWindowView {
             .cursor_pointer()
             .hover(|this| this.bg(gpui::rgb(0x383741)))
             .on_click(self.demo_click(Action::Link, cx))
-            .child(self.desktop_icon("/System/Applications/Messages.app", 44.))
+            .child(self.desktop_icon(MESSAGES, 44.))
             .child(
                 div()
                     .flex_1()
@@ -259,7 +276,7 @@ impl OnboardingWindowView {
                     )
                     .child(text("Saturday’s hike?", 14., FontWeight::NORMAL))
                     .child(
-                        text("fieldnotes.blog/coast", 14., FontWeight::MEDIUM)
+                        text("fieldnotes.blog/hills", 14., FontWeight::MEDIUM)
                             .text_color(gpui::rgb(0x98caff))
                             .underline(),
                     ),
@@ -269,19 +286,23 @@ impl OnboardingWindowView {
     fn preview_dock(&self, frame: Frame, cx: &mut Context<Self>) -> Div {
         let running = frame.open > 0.5 && !frame.other_browser();
         let temporary = !frame.choices.dock && running && frame.action != Action::Quit;
-        let width = 14.0 + 7.0 * 50.0 + if temporary { 60. } else { 50.0 * frame.pinned };
-        let icon = div()
-            .id("onboarding-preview-launch")
-            .a11y_button("Preview opening Ardia from the Dock")
-            .debug_selector(|| "onboarding-preview-launch".into())
-            .relative()
-            .size(px(50.))
-            .cursor_pointer()
-            .on_click(self.demo_click(Action::Launch, cx))
-            .child(img(source::app_icon()).size(px(50.)))
-            .when(running, |el| {
-                el.child(at(23., 49., 4., 4.).rounded_full().bg(gpui::white()))
-            });
+        let width = 14.0
+            + (1 + DOCK_APPS.len()) as f32 * 50.0
+            + if temporary { 60. } else { 50.0 * frame.pinned };
+        let mut icon = || {
+            div()
+                .id("onboarding-preview-launch")
+                .a11y_button("Preview opening Ardia from the Dock")
+                .debug_selector(|| "onboarding-preview-launch".into())
+                .relative()
+                .size(px(50.))
+                .cursor_pointer()
+                .on_click(self.demo_click(Action::Launch, cx))
+                .child(img(source::app_icon()).size(px(50.)))
+                .when(running, |el| {
+                    el.child(at(23., 49., 4., 4.).rounded_full().bg(self.ink().title))
+                })
+        };
         at((WIDTH - width) * 0.5, HEIGHT - 79., width, 66.)
             .rounded(px(20.))
             .bg(gpui::rgba(0xeeeeee47))
@@ -291,27 +312,17 @@ impl OnboardingWindowView {
             .flex()
             .items_center()
             .justify_center()
-            .child(self.desktop_icon("/System/Library/CoreServices/Finder.app", 50.))
+            .child(self.desktop_icon(FINDER, 50.))
             .when(!temporary && frame.pinned > 0., |el| {
                 el.child(
                     div()
                         .w(px(50. * frame.pinned))
                         .h(px(50.))
                         .opacity(frame.pinned)
-                        .child(icon),
+                        .child(icon()),
                 )
             })
-            .children(
-                [
-                    "/System/Applications/Mail.app",
-                    "/System/Applications/Messages.app",
-                    "/System/Applications/Maps.app",
-                    "/System/Applications/Photos.app",
-                    "/System/Applications/Music.app",
-                    "/System/Applications/Notes.app",
-                ]
-                .map(|path| self.desktop_icon(path, 50.)),
-            )
+            .children(DOCK_APPS.map(|path| self.desktop_icon(path, 50.)))
             .when(temporary, |el| {
                 el.child(
                     div()
@@ -320,13 +331,7 @@ impl OnboardingWindowView {
                         .mx(px(4.))
                         .bg(gpui::rgba(0xffffff55)),
                 )
-                .child(
-                    div()
-                        .id("onboarding-preview-running")
-                        .cursor_pointer()
-                        .on_click(self.demo_click(Action::Launch, cx))
-                        .child(img(source::app_icon()).size(px(50.))),
-                )
+                .child(icon())
             })
     }
 
@@ -365,7 +370,7 @@ impl OnboardingWindowView {
                 ["File", "Edit", "View", "Window"].map(|name| text(name, 12., FontWeight::MEDIUM)),
             )
             .child(div().flex_1())
-            .child(text("Sun 13 Dec   9:00 AM", 12., FontWeight::MEDIUM));
+            .child(text("9:00 AM", 12., FontWeight::MEDIUM));
         div()
             .relative()
             .flex_none()
@@ -378,7 +383,7 @@ impl OnboardingWindowView {
                     WIDTH,
                     HEIGHT,
                 )
-                .scale(scale)
+                .scale(scale * (0.9 + 0.1 * t))
                 .child(layer().child(img(wallpaper()).size_full()).child(menu)),
             )
             .child(
@@ -403,7 +408,7 @@ impl OnboardingWindowView {
                     WIDTH,
                     HEIGHT,
                 )
-                .scale(scale)
+                .scale(scale * (0.9 + 0.1 * t))
                 .child(
                     layer()
                         .child(self.preview_message(cx))
@@ -429,5 +434,82 @@ impl OnboardingWindowView {
                 ),
             )
             .into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const CHOICES: Choices = Choices {
+        links: Destination::Ardia,
+        dock: true,
+        login: false,
+    };
+
+    #[test]
+    fn the_desktop_reverses_in_place_and_preserves_the_page_until_a_link_opens() {
+        let mut desktop = Desktop::default();
+        let start = Instant::now();
+        desktop.update(true, CHOICES, start, false);
+        let turn = start + PREVIEW_SWAP / 2;
+        let entering = desktop.update(true, CHOICES, turn, false);
+        assert_eq!(entering.progress, 0.5);
+        assert!(entering.article().is_none());
+        let leaving = desktop.update(false, CHOICES, turn, false);
+        assert_eq!(leaving.progress, entering.progress);
+        let returned = desktop.update(false, CHOICES, turn + PREVIEW_SWAP, false);
+        assert_eq!(returned.progress, 0.0);
+        assert!(!returned.running);
+    }
+
+    #[test]
+    fn simulated_links_respect_the_default_and_trial_with_reduced_motion() {
+        let mut desktop = Desktop::default();
+        let now = Instant::now();
+        desktop.update(true, CHOICES, now, true);
+        desktop.show(Action::Link, now);
+        for links in [Destination::Ardia, Destination::Trial, Destination::Current] {
+            let frame = desktop.update(true, Choices { links, ..CHOICES }, now, true);
+            assert_eq!(frame.other_browser(), links == Destination::Current);
+            assert!(frame.article().is_some());
+            assert!(!frame.running);
+        }
+    }
+
+    #[test]
+    fn quitting_and_signing_in_show_the_dock_and_login_choices_independently() {
+        let mut desktop = Desktop::default();
+        let now = Instant::now();
+        desktop.update(true, CHOICES, now, true);
+        let unpinned = Choices {
+            dock: false,
+            ..CHOICES
+        };
+        desktop.update(true, unpinned, now, false);
+        let closed = desktop.update(true, unpinned, now + OPEN, false);
+        assert_eq!((closed.open, closed.pinned), (0.0, 0.0));
+        let pinned = desktop.update(true, CHOICES, now + OPEN, true);
+        assert_eq!((pinned.open, pinned.pinned), (0.0, 1.0));
+        desktop.show(Action::Launch, now + OPEN);
+        assert_eq!(desktop.update(true, CHOICES, now + OPEN, true).open, 1.0);
+        let login = Choices {
+            login: true,
+            ..CHOICES
+        };
+        let start = now + OPEN * 2;
+        desktop.update(true, login, start, false);
+        let waiting = desktop.update(true, login, start + OPEN, false);
+        assert!(waiting.signing_in && waiting.running);
+        assert_eq!(waiting.open, 0.0);
+        let signed_in = start + Duration::from_millis(460);
+        desktop.update(true, login, signed_in, false);
+        let ready = desktop.update(true, login, signed_in + OPEN, false);
+        assert_eq!(ready.open, 1.0);
+        assert!(!ready.running);
+        assert_eq!(
+            desktop.update(true, CHOICES, signed_in + OPEN, true).open,
+            0.0
+        );
     }
 }
