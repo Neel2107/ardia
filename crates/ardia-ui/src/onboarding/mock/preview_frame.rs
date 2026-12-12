@@ -132,9 +132,94 @@ pub(super) fn light_origin(motion: &Values, inset: f32) -> (f32, f32) {
     )
 }
 
+pub(super) fn page_corners(inset: f32, layout: f32) -> gpui::Corners<f32> {
+    if inset > 0.0 {
+        return gpui::Corners::all(card_radius(inset));
+    }
+    let radius = DEFAULT_WINDOW_CORNER_RADIUS;
+    gpui::Corners {
+        top_left: 0.,
+        top_right: (radius - layout * STRIP_H).max(0.),
+        bottom_right: radius,
+        bottom_left: (radius - (1. - layout) * SIDEBAR_W).max(0.),
+    }
+}
+
+impl Kit<'_> {
+    pub(super) fn page_border(self, el: Div) -> Div {
+        let r = self.page_corners.map(|radius| px(radius * self.g.s));
+        el.rounded_tl(r.top_left)
+            .rounded_tr(r.top_right)
+            .rounded_bl(r.bottom_left)
+            .rounded_br(r.bottom_right)
+    }
+
+    pub(super) fn inner_corners(self) -> gpui::Corners<f32> {
+        self.page_corners
+            .map(|radius| (radius * self.g.s - FRAME_BORDER).max(0.))
+    }
+
+    pub(super) fn toolbar_corners(self, el: Div) -> Div {
+        let r = self.inner_corners();
+        el.rounded_tl(px(r.top_left)).rounded_tr(px(r.top_right))
+    }
+
+    pub(super) fn page_header(self, el: Div) -> Div {
+        let r = self.inner_corners();
+        let top = self.toolbar_height * self.g.s;
+        el.rounded_tl(px((r.top_left - top).max(0.)))
+            .rounded_tr(px((r.top_right - top).max(0.)))
+    }
+
+    pub(super) fn page_fill(self, top: f32, color: RgbaColor) -> Div {
+        let r = self.inner_corners();
+        self.page_header(fill())
+            .top(px(top * self.g.s))
+            .rounded_bl(px(r.bottom_left))
+            .rounded_br(px(r.bottom_right))
+            .bg(c(color))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn flush_pages_follow_only_the_window_corners_they_touch() {
+        let radius = DEFAULT_WINDOW_CORNER_RADIUS;
+        let top = page_corners(0., 1.);
+        assert_eq!(
+            (
+                top.top_left,
+                top.top_right,
+                top.bottom_left,
+                top.bottom_right
+            ),
+            (0., 0., radius, radius)
+        );
+        let side = page_corners(0., 0.);
+        assert_eq!(
+            (
+                side.top_left,
+                side.top_right,
+                side.bottom_left,
+                side.bottom_right
+            ),
+            (0., radius, 0., radius)
+        );
+        for step in 0..=100 {
+            let t = step as f32 / 100.;
+            let corners = page_corners(0., t);
+            assert_eq!(corners.bottom_right, radius);
+            assert!(corners.bottom_left + (1. - t) * SIDEBAR_W >= radius);
+            assert!(corners.top_right + t * STRIP_H >= radius);
+            assert_eq!(
+                page_corners(CARD_INSET, t),
+                gpui::Corners::all(card_radius(CARD_INSET))
+            );
+        }
+    }
 
     #[test]
     fn appearance_controls_never_resize_or_move_the_browser() {
