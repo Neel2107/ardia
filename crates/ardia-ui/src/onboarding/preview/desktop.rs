@@ -1,18 +1,20 @@
-use super::super::{mock, source};
+mod surface;
+
+use super::super::source;
 use super::*;
 use crate::primitives::a11y::Accessible;
 use gpui::{Div, Image, ImageFormat};
 use std::sync::{Arc, OnceLock};
 
 const FINDER: &str = "/System/Library/CoreServices/Finder.app";
-const MESSAGES: &str = "/System/Applications/Messages.app";
+const TERMINAL: &str = "/System/Applications/Utilities/Terminal.app";
 const DOCK_APPS: [&str; 6] = [
     "/System/Applications/Mail.app",
-    MESSAGES,
+    "/System/Applications/Messages.app",
     "/System/Applications/Maps.app",
     "/System/Applications/Photos.app",
     "/System/Applications/Music.app",
-    "/System/Applications/Notes.app",
+    TERMINAL,
 ];
 
 const WIDTH: f32 = 760.0;
@@ -21,7 +23,8 @@ const DOCK_MOVE: Duration = Duration::from_millis(560);
 const MAGNIFY: Duration = Duration::from_millis(145);
 const ICON: f32 = 50.0;
 const DOCK_PAD: f32 = 7.0;
-const LOAD_LINK: Duration = Duration::from_millis(650);
+const LAST_SLOT: f32 = DOCK_APPS.len() as f32;
+const DIVIDER: f32 = 10.0;
 const OPEN: Duration = Duration::from_millis(220);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -41,7 +44,6 @@ struct Choices {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Action {
     Start,
-    Link,
     Launch,
     Login,
 }
@@ -51,9 +53,12 @@ pub(super) struct Desktop {
     choices: Option<Choices>,
     action: Action,
     reveal: Motion,
+    terminal: Motion,
+    drag_x: Option<f32>,
     window: Motion,
-    link: Motion,
     pin: Motion,
+    slot: Motion,
+    pinned_slot: usize,
     pointer: Motion,
     zoom: Motion,
     signing_in: Option<Instant>,
@@ -66,9 +71,12 @@ impl Default for Desktop {
             choices: None,
             action: Action::Start,
             reveal: Motion::rest(0.0),
+            terminal: Motion::rest(0.0),
+            drag_x: None,
             window: Motion::rest(1.0),
-            link: Motion::rest(1.0),
             pin: Motion::rest(0.0),
+            slot: Motion::rest(LAST_SLOT),
+            pinned_slot: 0,
             pointer: Motion::rest(0.0),
             zoom: Motion::rest(0.0),
             signing_in: None,
@@ -82,8 +90,10 @@ pub(super) struct Frame {
     pub progress: f32,
     pub running: bool,
     open: f32,
-    loaded: f32,
+    terminal: f32,
+    drag_x: Option<f32>,
     pinned: f32,
+    slot: f32,
     pointer: f32,
     zoom: f32,
     action: Action,
@@ -93,23 +103,6 @@ pub(super) struct Frame {
 }
 
 impl Frame {
-    fn other_browser(self) -> bool {
-        self.action == Action::Link && self.choices.links == Destination::Current
-    }
-
-    pub(super) fn navigation(self) -> Option<mock::Navigation> {
-        (self.progress > 0.0 && self.action == Action::Link).then_some(mock::Navigation {
-            progress: self.loaded,
-            article: mock::Article {
-                title: "A weekend in the hills",
-                byline: "Mara Lindqvist · 4 min read",
-                body: "We followed the old footpath past the last few houses. By noon the whole valley was spread out below us.",
-                hero: mock::TRIP.hero,
-                ..mock::NOTES
-            },
-        })
-    }
-
     fn caption(self) -> &'static str {
         if self.dock_caption {
             return if self.choices.dock {
@@ -120,18 +113,9 @@ impl Frame {
         }
         match self.action {
             Action::Start => match self.choices.links {
-                Destination::Ardia => "Click Maya’s link to open it in Ardia.",
-                Destination::Trial => "During the trial, Maya’s link will open in Ardia.",
-                Destination::Current => "Click Maya’s link to open it in your current browser.",
-            },
-            Action::Link if self.loaded < 1.0 && self.other_browser() => {
-                "Opening in your current browser…"
-            }
-            Action::Link if self.loaded < 1.0 => "Opening in Ardia…",
-            Action::Link => match self.choices.links {
-                Destination::Ardia => "Maya’s link opened in Ardia.",
-                Destination::Trial => "Maya’s link opened in Ardia during your trial.",
-                Destination::Current => "Maya’s link opened in your current browser.",
+                Destination::Ardia => "Links from other apps open in Ardia.",
+                Destination::Trial => "Links open in Ardia during your seven-day trial.",
+                Destination::Current => "Links from other apps open in your current browser.",
             },
             Action::Launch => "Ardia opens from the Dock.",
             Action::Login if self.signing_in => "Signing in…",
@@ -163,14 +147,29 @@ impl Desktop {
 
     fn show(&mut self, action: Action, now: Instant) {
         self.action = action;
-        if action == Action::Link {
-            self.link.snap(0.0);
-            self.link.go(1.0, LOAD_LINK, Curve::Linear, now);
-        } else {
-            self.link.snap(1.0);
-        }
         self.dock_caption = false;
         self.signing_in = (action == Action::Login).then_some(now);
+    }
+
+    fn target_slot(&self, pinned: bool) -> f32 {
+        if pinned {
+            self.pinned_slot as f32
+        } else {
+            LAST_SLOT
+        }
+    }
+
+    fn drop_at(&mut self, x: f32) -> bool {
+        if x >= DockLayout::DIVIDER_X {
+            return false;
+        }
+        let slot = ((x - DockLayout::FIRST_X) / ICON).max(0.0);
+        self.pinned_slot = if x > DockLayout::DIVIDER_X - ICON * 0.4 {
+            DOCK_APPS.len()
+        } else {
+            slot.round() as usize
+        };
+        true
     }
 
     fn update(&mut self, home: bool, choices: Choices, now: Instant, still: bool) -> Frame {
@@ -181,6 +180,7 @@ impl Desktop {
                 None => {
                     self.show(Action::Start, now);
                     self.pin.snap(if choices.dock { 1.0 } else { 0.0 });
+                    self.slot.snap(self.target_slot(choices.dock));
                 }
                 Some(old) if old.login != choices.login => self.show(Action::Login, now),
                 Some(old) if old.dock != choices.dock => self.dock_caption = true,
@@ -206,39 +206,49 @@ impl Desktop {
         };
         aim(&mut self.window, !home || open, OPEN, still, now);
         if !home || still {
-            self.link.snap(1.0);
             self.zoom.snap(0.0);
             self.pointer.snap(0.0);
         }
         let target = if choices.dock { 1.0 } else { 0.0 };
-        if still {
+        let slot = self.target_slot(choices.dock);
+        if let Some(x) = self.drag_x {
+            let pinned = ((DockLayout::RUNNING_X - x) / ICON).clamp(0.0, 1.0);
+            let offset = x - DockLayout::FIRST_X - (1.0 - pinned) * DIVIDER * 0.5;
+            self.pin.snap(pinned);
+            self.slot.snap((offset / ICON).clamp(0.0, LAST_SLOT));
+            if !still {
+                self.pointer.snap(x);
+                self.zoom.snap(1.0);
+            }
+        } else if still {
             self.pin.snap(target);
-        } else if self.pin.target() != target {
-            let remaining = (target - self.pin.value(now)).abs();
-            self.pin.go(
-                target,
-                DOCK_MOVE.mul_f32(remaining.sqrt()),
-                Curve::DockSlide,
-                now,
-            );
+            self.slot.snap(slot);
+        } else if self.pin.target() != target || self.slot.target() != slot {
+            let remaining = (slot - self.slot.value(now)).abs() / LAST_SLOT;
+            let duration = DOCK_MOVE.mul_f32(remaining.sqrt()).max(MAGNIFY);
+            self.pin.go(target, duration, Curve::DockSlide, now);
+            self.slot.go(slot, duration, Curve::DockSlide, now);
         }
         Frame {
             progress,
             open: self.window.value(now),
-            loaded: self.link.value(now),
+            terminal: self.terminal.value(now),
+            drag_x: self.drag_x,
             pinned: self.pin.value(now),
+            slot: self.slot.value(now),
             pointer: self.pointer.value(now),
             zoom: self.zoom.value(now),
             action: self.action,
             choices,
             signing_in: self.signing_in.is_some(),
             dock_caption: self.dock_caption,
-            running: self.signing_in.is_some()
+            running: self.terminal.running(now)
+                || self.signing_in.is_some()
                 || [
                     self.window,
-                    self.link,
                     self.reveal,
                     self.pin,
+                    self.slot,
                     self.pointer,
                     self.zoom,
                 ]
@@ -260,47 +270,72 @@ impl DockIcon {
     }
 }
 
+struct DockDrag {
+    scale: f32,
+}
+
+fn dock_x(window: &Window, scale: f32) -> f32 {
+    let center =
+        (crate::scale::points(window.viewport_size().width) + parts::COLUMN - PANE_MARGIN) * 0.5;
+    (crate::scale::points(window.mouse_position().x) - center) / scale
+}
+
 struct DockLayout {
     width: f32,
     visibility: f32,
     separator: f32,
     position: f32,
+    lift: f32,
     pointer: f32,
     zoom: f32,
 }
 
 impl DockLayout {
+    const FIRST_X: f32 = (1.0 - LAST_SLOT) * ICON * 0.5;
+    const RUNNING_X: f32 = Self::FIRST_X + LAST_SLOT * ICON + DIVIDER * 0.5;
+    const DIVIDER_X: f32 = LAST_SLOT * ICON * 0.5;
+
     fn new(frame: Frame) -> Self {
         let pinned = frame.pinned;
-        let running = if frame.other_browser() {
-            0.0
+        let running = if frame.drag_x.is_some() {
+            1.0
         } else {
             frame.open
         };
         let temporary = (1.0 - pinned) * running;
         let visibility = pinned + temporary;
-        let separator = temporary * 10.0;
+        let separator = temporary * DIVIDER;
+        let position = frame.slot;
+        let lift = if frame.drag_x.is_some() {
+            frame.zoom
+        } else {
+            Curve::EaseInOutQuad.apply(pinned.min(1.0 - pinned) * 6.0) * visibility
+        };
         Self {
             width: 2.0 * DOCK_PAD + (1.0 + DOCK_APPS.len() as f32 + visibility) * ICON + separator,
             visibility,
             separator,
             pointer: frame.pointer,
             zoom: frame.zoom,
-            position: if visibility > 0.0 {
-                temporary / visibility
-            } else {
-                0.0
-            },
+            position,
+            lift,
         }
+    }
+
+    fn ardia_x(&self) -> f32 {
+        DOCK_PAD + ICON + self.position * ICON + self.separator
     }
 
     fn edge(&self, x: f32) -> f32 {
         let radius = 2.25 * ICON;
         let limit = self.width * 0.5 - DOCK_PAD - ICON * 0.5;
-        let offset = x - self.width * 0.5 - self.pointer.clamp(-limit, limit);
-        let t = (offset / radius).clamp(-1.0, 1.0);
-        let wave = t + (std::f32::consts::PI * t).sin() / std::f32::consts::PI;
-        x + 0.26 * self.zoom * radius * wave
+        let wave = |center: f32| {
+            let t = ((x - center) / radius).clamp(-1.0, 1.0);
+            t + (std::f32::consts::PI * t).sin() / std::f32::consts::PI
+        };
+        let hover = self.zoom * wave(self.width * 0.5 + self.pointer.clamp(-limit, limit));
+        let moving = wave(self.ardia_x() + ICON * 0.5);
+        x + 0.26 * radius * (hover + (moving - hover) * self.lift)
     }
 
     fn icon(&self, x: f32) -> DockIcon {
@@ -310,24 +345,12 @@ impl DockLayout {
         }
     }
 
-    fn drag(&self) -> f32 {
-        let progress = self.position.min(1.0 - self.position) * 6.0;
-        Curve::EaseInOutQuad.apply(progress) * self.visibility
-    }
-
     fn ardia(&self) -> DockIcon {
-        let travel = self.position * DOCK_APPS.len() as f32 * ICON + self.separator;
-        let mut icon = self.icon(DOCK_PAD + ICON + travel);
-        let extra = 0.16 * ICON * self.drag();
-        icon.x -= extra * 0.5;
-        icon.side += extra;
-        icon
+        self.icon(self.ardia_x())
     }
 
     fn app(&self, index: usize) -> DockIcon {
-        let span = 2.5;
-        let travel = self.position * (DOCK_APPS.len() as f32 + span - 1.0);
-        let shift = Curve::EaseInOutQuad.apply((index as f32 + span - travel) / span);
+        let shift = Curve::EaseInOutQuad.apply(index as f32 + 1.0 - self.position);
         self.icon(DOCK_PAD + (index as f32 + 1.0 + shift * self.visibility) * ICON)
     }
 }
@@ -357,7 +380,14 @@ fn text(label: &'static str, size: f32, weight: FontWeight) -> Div {
 }
 
 impl OnboardingWindowView {
-    pub(super) fn desktop_state(&mut self, home: bool, now: Instant, still: bool) -> Frame {
+    pub(super) fn desktop_state(
+        &mut self,
+        home: bool,
+        terminal: bool,
+        now: Instant,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> Frame {
         let extras = &self.flow.extras;
         let system = self.system;
         let links = if system.is_default || extras.set_default.unwrap_or(true) {
@@ -372,7 +402,18 @@ impl OnboardingWindowView {
             dock: system.in_dock || (system.dock_available && extras.dock.unwrap_or(true)),
             login: extras.login.unwrap_or(system.login_enabled),
         };
-        self.stage.desktop.update(home, choices, now, still)
+        let desktop = &mut self.stage.desktop;
+        let still = cx.reduce_motion();
+        aim(&mut desktop.terminal, terminal, PREVIEW_SWAP, still, now);
+        let drag_x = cx
+            .active_drag_value::<DockDrag>()
+            .filter(|_| home && !terminal)
+            .map(|drag| dock_x(window, drag.scale));
+        if desktop.drag_x.is_some() && drag_x.is_none() {
+            aim(&mut desktop.zoom, false, MAGNIFY, still, now);
+        }
+        desktop.drag_x = drag_x;
+        desktop.update(home, choices, now, still)
     }
 
     fn demo_click(&self, action: Action, cx: &mut Context<Self>) -> parts::Click {
@@ -396,62 +437,16 @@ impl OnboardingWindowView {
         }
     }
 
-    fn preview_message(&self, frame: Frame, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let message = match frame.choices.links {
-            _ if frame.loaded >= 1.0 => "Saturday’s hike?",
-            Destination::Current => "Opening link…",
-            Destination::Ardia | Destination::Trial => "Opening in Ardia…",
-        };
-        at(500., 74., 240., 88.)
-            .id("onboarding-preview-link")
-            .a11y_button("Preview opening Maya’s link")
-            .debug_selector(|| "onboarding-preview-link".into())
-            .rounded(px(19.))
-            .bg(gpui::rgba(0x22222AF5))
-            .border(px(1.))
-            .border_color(gpui::rgba(0xffffff37))
-            .shadow(vec![shadow(gpui::rgba(0x00000040).into(), 7., 22.)])
-            .flex()
-            .items_center()
-            .gap(px(9.))
-            .px(px(12.))
-            .cursor_pointer()
-            .hover(|this| this.bg(gpui::rgb(0x383741)))
-            .active(|this| this.bg(gpui::rgb(0x494956)))
-            .on_click(self.demo_click(Action::Link, cx))
-            .child(self.desktop_icon(MESSAGES, 44.))
-            .child(
-                div()
-                    .flex_1()
-                    .flex()
-                    .flex_col()
-                    .gap(px(2.))
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .justify_between()
-                            .child(text("Maya", 15., FontWeight::SEMIBOLD))
-                            .child(
-                                text("now", 12., FontWeight::NORMAL)
-                                    .text_color(gpui::rgb(0xbabac1)),
-                            ),
-                    )
-                    .child(text(message, 14., FontWeight::NORMAL))
-                    .child(
-                        text("fieldnotes.blog/hills", 14., FontWeight::MEDIUM)
-                            .text_color(gpui::rgb(0x98caff))
-                            .underline(),
-                    ),
-            )
-    }
-
     fn preview_dock(
         &self,
         frame: Frame,
         scale: f32,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
+        let editable = self.system.dock_available
+            && !self.system.in_dock
+            && frame.terminal == 0.0
+            && scale > 0.0;
         let dock = DockLayout::new(frame);
         let left = dock.edge(0.0);
         let width = dock.edge(dock.width) - left;
@@ -459,15 +454,11 @@ impl OnboardingWindowView {
         at((WIDTH - dock.width) * 0.5 + left, HEIGHT - 79., width, 66.)
             .id("onboarding-preview-dock")
             .on_mouse_move(
-                cx.listener(move |this, event: &gpui::MouseMoveEvent, window, cx| {
-                    if cx.reduce_motion() || scale <= 0.0 {
+                cx.listener(move |this, _: &gpui::MouseMoveEvent, window, cx| {
+                    if cx.reduce_motion() || scale <= 0.0 || cx.has_active_drag() {
                         return;
                     }
-                    let center = (crate::scale::points(window.viewport_size().width)
-                        + parts::COLUMN
-                        - PANE_MARGIN)
-                        * 0.5;
-                    let x = (crate::scale::points(event.position.x) - center) / scale;
+                    let x = dock_x(window, scale);
                     this.stage.desktop.point_at(x, motion_clock::now());
                     cx.notify();
                 }),
@@ -484,23 +475,40 @@ impl OnboardingWindowView {
                     cx.notify();
                 }
             }))
-            .rounded(px(20.))
-            .bg(gpui::rgba(0xeeeeee47))
-            .border(px(1.))
-            .border_color(gpui::rgba(0xffffff60))
-            .shadow(vec![shadow(gpui::rgba(0x00000035).into(), 5., 16.)])
-            .child(app(dock.icon(DOCK_PAD), FINDER))
-            .children(
-                DOCK_APPS
-                    .into_iter()
-                    .enumerate()
-                    .map(|(index, path)| app(dock.app(index), path)),
+            .when(editable, |el| {
+                el.on_drop(cx.listener(move |this, drag: &DockDrag, window, cx| {
+                    let pinned = this.stage.desktop.drop_at(dock_x(window, drag.scale));
+                    this.flow.extras.dock = Some(pinned);
+                    cx.notify();
+                }))
+            })
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .rounded(px(20.))
+                    .bg(gpui::rgba(0xeeeeee47))
+                    .border(px(1.))
+                    .border_color(gpui::rgba(0xffffff60))
+                    .shadow(vec![shadow(gpui::rgba(0x00000035).into(), 5., 16.)]),
             )
+            .child(app(dock.icon(DOCK_PAD), FINDER))
+            .children(DOCK_APPS.into_iter().enumerate().map(|(index, path)| {
+                let icon = dock.app(index);
+                app(icon, path).when(path == TERMINAL && frame.terminal > 0.0, |el| {
+                    el.child(
+                        at(icon.side * 0.5 - 2., icon.side - 1., 4., 4.)
+                            .rounded_full()
+                            .opacity(frame.terminal)
+                            .bg(self.ink().title),
+                    )
+                })
+            }))
             .when(dock.separator > 0., |el| {
                 let end = dock.app(DOCK_APPS.len() - 1);
                 el.child(
                     at(end.x + end.side + dock.separator * 0.5, 16., 1., 34.)
-                        .opacity(dock.separator / 10.0)
+                        .opacity(dock.separator / DIVIDER)
                         .bg(gpui::rgba(0xffffff55)),
                 )
             })
@@ -512,14 +520,21 @@ impl OnboardingWindowView {
                         .a11y_button("Preview opening Ardia from the Dock")
                         .debug_selector(|| "onboarding-preview-launch".into())
                         .opacity(dock.visibility)
-                        .cursor_pointer()
-                        .on_click(self.demo_click(Action::Launch, cx))
+                        .when(frame.terminal == 0.0, |el| {
+                            el.cursor_pointer()
+                                .on_click(self.demo_click(Action::Launch, cx))
+                        })
+                        .when(editable, |el| {
+                            el.on_drag(DockDrag { scale }, |_, _, _, cx| {
+                                cx.new(|_| crate::primitives::controls::EmptyDrag)
+                            })
+                        })
                         .child(img(source::app_icon()).size(px(icon.side)))
-                        .when(frame.open > 0.0 && !frame.other_browser(), |el| {
+                        .when(frame.open > 0.0, |el| {
                             el.child(
                                 at(icon.side * 0.5 - 2., icon.side - 1., 4., 4.)
                                     .rounded_full()
-                                    .opacity(frame.open * (1.0 - dock.drag()))
+                                    .opacity(frame.open * (1.0 - dock.lift))
                                     .bg(self.ink().title),
                             )
                         }),
@@ -527,106 +542,17 @@ impl OnboardingWindowView {
             })
     }
 
-    pub(super) fn desktop_preview(
-        &self,
-        browser: AnyElement,
-        width: f32,
-        frame: Frame,
+    pub(in crate::onboarding) fn dismiss_preview(
+        &mut self,
+        window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let t = frame.progress;
-        let scale = width / WIDTH;
-        let desktop_scale = scale * (0.9 + 0.1 * t);
-        let ink = self.ink();
-        let app = if frame.open < 0.5 {
-            "Finder"
-        } else if frame.other_browser() {
-            "Current browser"
+    ) {
+        if cx.active_drag_value::<DockDrag>().is_some() {
+            cx.stop_active_drag(window);
+            cx.notify();
         } else {
-            "Ardia"
-        };
-        let layer = || {
-            div()
-                .absolute()
-                .inset_0()
-                .opacity_group()
-                .opacity(t)
-                .text_color(gpui::white())
-        };
-        let menu = at(16., 0., WIDTH - 32., 30.)
-            .flex()
-            .items_center()
-            .gap(px(18.))
-            .child(text("", 16., FontWeight::MEDIUM))
-            .child(text(app, 13., FontWeight::BOLD))
-            .children(
-                ["File", "Edit", "View", "Window"].map(|name| text(name, 12., FontWeight::MEDIUM)),
-            )
-            .child(div().flex_1())
-            .child(text("9:00 AM", 12., FontWeight::MEDIUM));
-        div()
-            .relative()
-            .flex_none()
-            .w(px(width))
-            .h(px(width / MOCK_ASPECT))
-            .child(
-                at(
-                    (width - WIDTH) * 0.5,
-                    (width / MOCK_ASPECT - HEIGHT) * 0.5,
-                    WIDTH,
-                    HEIGHT,
-                )
-                .scale(desktop_scale)
-                .child(layer().child(img(wallpaper()).size_full()).child(menu)),
-            )
-            .child(
-                at(
-                    -75. * scale * t,
-                    (-10. * t + 20. * (1. - frame.open)) * scale,
-                    width,
-                    width / MOCK_ASPECT,
-                )
-                .flex()
-                .items_center()
-                .justify_center()
-                .scale(1.0 - 0.29 * t)
-                .opacity_group()
-                .opacity(frame.open)
-                .child(browser),
-            )
-            .child(
-                at(
-                    (width - WIDTH) * 0.5,
-                    (width / MOCK_ASPECT - HEIGHT) * 0.5,
-                    WIDTH,
-                    HEIGHT,
-                )
-                .scale(desktop_scale)
-                .child(
-                    layer()
-                        .child(self.preview_message(frame, cx))
-                        .child(self.preview_dock(frame, desktop_scale, cx))
-                        .child(
-                            at(4., HEIGHT + 13., WIDTH - 8., 22.)
-                                .text_color(ink.subtitle)
-                                .flex()
-                                .items_center()
-                                .justify_between()
-                                .child(text(frame.caption(), 14., FontWeight::NORMAL))
-                                .child(
-                                    div()
-                                        .id("onboarding-replay-login")
-                                        .a11y_button("Replay sign-in")
-                                        .debug_selector(|| "onboarding-replay-login".into())
-                                        .cursor_pointer()
-                                        .on_click(self.demo_click(Action::Login, cx))
-                                        .hover(|el| el.text_color(ink.title))
-                                        .child(text("↻  Replay sign-in", 14., FontWeight::MEDIUM)),
-                                ),
-                        ),
-                ),
-            )
-            .into_any_element()
+            self.skip_intro(cx);
+        }
     }
 }
 
@@ -641,14 +567,13 @@ mod tests {
     };
 
     #[test]
-    fn the_desktop_reverses_in_place_and_preserves_the_page_until_a_link_opens() {
+    fn the_desktop_reverses_in_place_and_preserves_the_page() {
         let mut desktop = Desktop::default();
         let start = Instant::now();
         desktop.update(true, CHOICES, start, false);
         let turn = start + PREVIEW_SWAP / 2;
         let entering = desktop.update(true, CHOICES, turn, false);
         assert_eq!(entering.progress, 0.5);
-        assert!(entering.navigation().is_none());
         let leaving = desktop.update(false, CHOICES, turn, false);
         assert_eq!(leaving.progress, entering.progress);
         let returned = desktop.update(false, CHOICES, turn + PREVIEW_SWAP, false);
@@ -657,50 +582,16 @@ mod tests {
     }
 
     #[test]
-    fn clicking_the_message_restarts_navigation_during_and_after_loading() {
-        let mut desktop = Desktop::default();
-        let start = Instant::now();
-        desktop.update(true, CHOICES, start, true);
-        for now in [start, start + LOAD_LINK / 2, start + LOAD_LINK * 2] {
-            desktop.show(Action::Link, now);
-            let clicked = desktop.update(true, CHOICES, now, false);
-            assert_eq!(clicked.navigation().unwrap().progress, 0.0);
-            assert_eq!(clicked.caption(), "Opening in Ardia…");
-            let loading = desktop.update(true, CHOICES, now + LOAD_LINK / 2, false);
-            assert!(loading.running);
-            assert_eq!(loading.navigation().unwrap().progress, 0.5);
-        }
-        let end = start + LOAD_LINK * 3;
-        let opened = desktop.update(true, CHOICES, end, false);
-        assert!(!opened.running);
-        assert_eq!(opened.navigation().unwrap().progress, 1.0);
-        assert_eq!(opened.caption(), "Maya’s link opened in Ardia.");
-        let changed = desktop.update(
-            true,
-            Choices {
-                links: Destination::Current,
-                ..CHOICES
-            },
-            end,
-            false,
-        );
-        assert!(changed.navigation().is_none());
-        assert!(!changed.running);
-    }
-
-    #[test]
-    fn simulated_links_respect_the_default_and_trial_with_reduced_motion() {
+    fn changing_the_default_only_updates_the_destination_caption() {
         let mut desktop = Desktop::default();
         let now = Instant::now();
-        desktop.update(true, CHOICES, now, true);
         for links in [Destination::Ardia, Destination::Trial, Destination::Current] {
-            let choices = Choices { links, ..CHOICES };
-            let ready = desktop.update(true, choices, now, true);
-            assert!(ready.navigation().is_none());
-            desktop.show(Action::Link, now);
-            let frame = desktop.update(true, choices, now, true);
-            assert_eq!(frame.other_browser(), links == Destination::Current);
-            assert!(frame.navigation().is_some());
+            let frame = desktop.update(true, Choices { links, ..CHOICES }, now, true);
+            assert_eq!(frame.action, Action::Start);
+            assert_eq!(
+                frame.caption().contains("current browser"),
+                links == Destination::Current
+            );
             assert!(!frame.running);
         }
     }
@@ -714,30 +605,31 @@ mod tests {
             ..CHOICES
         };
         desktop.update(true, unpinned, now, true);
-        desktop.show(Action::Link, now);
         let mut previous = f32::INFINITY;
-        let mut last_slots = [0.0; DOCK_APPS.len()];
         for step in 0..=60 {
             let frame = desktop.update(true, CHOICES, now + DOCK_MOVE * step / 60, false);
             assert_eq!(frame.open, 1.0);
-            assert!(frame.navigation().is_some());
             let dock = DockLayout::new(frame);
             let DockIcon { x, side } = dock.ardia();
             assert_eq!(dock.visibility, 1.0);
-            assert!(x < previous);
+            let center = x + side * 0.5 + dock.edge(0.0) - dock.width * 0.5;
+            assert!(center < previous);
             if step == 0 {
                 assert!(x > dock.app(DOCK_APPS.len() - 1).x + ICON);
             } else if step == 30 {
-                assert!(side > ICON && side < ICON * 1.2);
+                assert!(side > ICON * 1.4 && side < ICON * 1.6);
+                assert!(dock.app(2).side > dock.app(0).side);
+                assert!(dock.app(3).side > dock.app(5).side);
             } else if step == 60 {
                 assert_eq!((x, side), (DOCK_PAD + ICON, ICON));
             }
-            for (index, last) in last_slots.iter_mut().enumerate() {
-                let next = dock.app(index).x;
-                assert!(next >= *last);
-                *last = next;
+            let mut prior = dock.icon(DOCK_PAD);
+            for index in 0..DOCK_APPS.len() {
+                let next = dock.app(index);
+                assert!(next.x + 0.001 >= prior.x + prior.side);
+                prior = next;
             }
-            previous = x;
+            previous = center;
         }
         let start = now + DOCK_MOVE;
         desktop.update(true, unpinned, start, false);
@@ -748,6 +640,107 @@ mod tests {
         assert!((incoming.pinned - 0.5).abs() < 0.001);
         let still = desktop.update(true, unpinned, turn, true);
         assert_eq!(still.pinned, 0.0);
+        assert!(!still.running);
+    }
+
+    #[test]
+    fn dragging_tracks_the_pointer_and_cancellation_returns_to_the_original_slot() {
+        let mut desktop = Desktop::default();
+        let now = Instant::now();
+        let unpinned = Choices {
+            dock: false,
+            ..CHOICES
+        };
+        desktop.update(true, unpinned, now, true);
+        for x in (-125..=180).rev() {
+            desktop.drag_x = Some(x as f32);
+            let frame = desktop.update(true, unpinned, now, false);
+            let dock = DockLayout::new(frame);
+            let icon = dock.ardia();
+            let center = icon.x + icon.side * 0.5 + dock.edge(0.0) - dock.width * 0.5;
+            assert!((center - x as f32).abs() < 0.001);
+            assert!(!frame.choices.dock);
+        }
+        desktop.drag_x = None;
+        let released = desktop.update(true, unpinned, now, false);
+        assert_eq!(released.pinned, 1.0);
+        assert_eq!(
+            desktop
+                .update(true, unpinned, now + DOCK_MOVE, false)
+                .pinned,
+            0.0
+        );
+        desktop.drag_x = Some(-125.0);
+        desktop.update(true, unpinned, now + DOCK_MOVE, false);
+        desktop.drag_x = None;
+        let dropped = desktop.update(true, CHOICES, now + DOCK_MOVE, false);
+        assert_eq!(dropped.pinned, 1.0);
+        assert!(!dropped.running);
+    }
+
+    #[test]
+    fn every_dock_gap_accepts_a_drop_and_preserves_the_other_apps() {
+        for index in 0..=DOCK_APPS.len() {
+            let mut desktop = Desktop::default();
+            let now = Instant::now();
+            let unpinned = Choices {
+                dock: false,
+                ..CHOICES
+            };
+            desktop.update(true, unpinned, now, true);
+            let x = (DockLayout::FIRST_X + index as f32 * ICON).min(DockLayout::DIVIDER_X - 5.);
+            desktop.drag_x = Some(x);
+            desktop.update(true, unpinned, now, false);
+            assert!(desktop.drop_at(x));
+            desktop.drag_x = None;
+            desktop.update(true, CHOICES, now, false);
+            let dropped = desktop.update(true, CHOICES, now + DOCK_MOVE, false);
+            assert_eq!(dropped.slot, index as f32);
+            let dock = DockLayout::new(Frame {
+                zoom: 0.,
+                ..dropped
+            });
+            let mut items: Vec<_> = (0..DOCK_APPS.len()).map(|i| dock.app(i)).collect();
+            items.insert(index, dock.ardia());
+            for (i, icon) in items.iter().enumerate() {
+                assert_eq!(icon.x, DOCK_PAD + (i + 1) as f32 * ICON);
+            }
+            assert!(!desktop.drop_at(DockLayout::RUNNING_X));
+            let right = desktop.update(true, unpinned, now + DOCK_MOVE, true);
+            assert_eq!(right.pinned, 0.);
+            assert_eq!(right.slot, LAST_SLOT);
+            let restored = desktop.update(true, CHOICES, now + DOCK_MOVE, true);
+            assert_eq!(restored.slot, index as f32);
+        }
+    }
+
+    #[test]
+    fn terminal_reverses_without_moving_the_desktop_or_the_dock() {
+        let mut desktop = Desktop::default();
+        let start = Instant::now();
+        desktop.update(true, CHOICES, start, true);
+        aim(&mut desktop.terminal, true, PREVIEW_SWAP, false, start);
+        let turn = start + PREVIEW_SWAP / 2;
+        let entering = desktop.update(true, CHOICES, turn, false);
+        assert_eq!(entering.terminal, 0.5);
+        assert!(entering.running);
+        aim(&mut desktop.terminal, false, PREVIEW_SWAP, false, turn);
+        let leaving = desktop.update(true, CHOICES, turn, false);
+        assert_eq!(leaving.terminal, entering.terminal);
+        let returned = desktop.update(true, CHOICES, turn + PREVIEW_SWAP, false);
+        assert_eq!(returned.terminal, 0.0);
+        for frame in [entering, leaving, returned] {
+            assert_eq!((frame.progress, frame.open, frame.pinned), (1.0, 1.0, 1.0));
+        }
+        aim(
+            &mut desktop.terminal,
+            true,
+            PREVIEW_SWAP,
+            true,
+            turn + PREVIEW_SWAP,
+        );
+        let still = desktop.update(true, CHOICES, turn + PREVIEW_SWAP, true);
+        assert_eq!(still.terminal, 1.0);
         assert!(!still.running);
     }
 

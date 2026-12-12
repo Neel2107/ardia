@@ -1,4 +1,5 @@
 mod picker;
+mod transfer;
 
 pub use picker::list_height;
 use picker::{mark_frame, pick_position};
@@ -934,63 +935,14 @@ impl OnboardingWindowView {
                 .child(self.browser_mark(tile, side, &ink))
                 .into_any_element()
         });
-        let glyph_flow = div()
-            .absolute()
-            .left(px(FLOW_ICON + space::L))
-            .top(px(destination_y + (FLOW_ICON - FLOW_GLYPH) / 2.0))
-            .w(px(FLOW_PATH))
-            .h(px(FLOW_GLYPH))
-            .opacity(path_opacity * reveal)
-            .flex()
-            .items_center()
-            .child(
-                div()
-                    .w_full()
-                    .px(px(space::XS))
-                    .flex()
-                    .flex_row()
-                    .justify_between()
-                    .children((0..FLOW_DOTS).map(|_| {
-                        div()
-                            .size(px(FLOW_DOT))
-                            .rounded_full()
-                            .bg(ink.progress_track)
-                    })),
-            )
-            .children(
-                flow_t
-                    .into_iter()
-                    .flat_map(|t| {
-                        GLYPHS
-                            .iter()
-                            .enumerate()
-                            .map(move |(i, name)| (t, i, *name))
-                    })
-                    .map(|(t, i, name)| {
-                        let (x, lift, opacity) = flow_point(t, i as f32 / GLYPHS.len() as f32);
-                        div()
-                            .absolute()
-                            .left(px(x))
-                            .top(px(lift))
-                            .opacity(opacity * flow_fade)
-                            .child(
-                                parts::choice_card(FLOW_GLYPH / 2.0, false, false, &ink)
-                                    .size(px(FLOW_GLYPH))
-                                    .flex()
-                                    .items_center()
-                                    .justify_center()
-                                    .child(symbol(
-                                        self.host.as_ref(),
-                                        name,
-                                        FLOW_GLYPH_SYMBOL,
-                                        FLOW_GLYPH / 2.0,
-                                        SymbolWeight::Medium,
-                                        ink.flow_glyph,
-                                    )),
-                            )
-                            .into_any_element()
-                    }),
-            );
+        let glyph_flow = transfer::path(
+            self.host.as_ref(),
+            &ink,
+            destination_y,
+            path_opacity * reveal,
+            flow_t,
+            flow_fade,
+        );
         let ardia = div()
             .absolute()
             .left(px(ardia_x))

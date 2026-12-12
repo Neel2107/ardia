@@ -302,3 +302,51 @@ fn a_swipe_over_a_dimmed_neighbour_still_moves_the_sections(cx: &mut TestAppCont
     }
     assert!((rest - onboarding.top("onboarding-active") - 20.0 * PROFILE_RATE).abs() < 0.6);
 }
+
+#[gpui::test]
+fn growing_the_glass_section_keeps_the_gap_on_the_first_frame(cx: &mut TestAppContext) {
+    use crate::onboarding::flow::QuestionId;
+
+    let mut onboarding = Onboarding::on_layout(cx);
+    let previous = crate::look::liquid_glass_available();
+    crate::look::note_liquid_glass_available(true);
+    onboarding
+        .handle
+        .update(&mut onboarding.visual, |view, _, _| {
+            let style = view
+                .flow
+                .questions_for(Step::Layout, &view.context())
+                .iter()
+                .position(|question| question.id == QuestionId::Style)
+                .unwrap();
+            view.flow.go_to(Step::Layout, style);
+            view.flow
+                .draft
+                .insert("interfaceStyle".into(), "classic".into());
+            view.flow
+                .draft
+                .insert("glassTintWithTheme".into(), false.into());
+        })
+        .unwrap();
+    onboarding.settle();
+    let mut height = onboarding.bounds("onboarding-active").size.height;
+    for (key, value) in [
+        ("interfaceStyle", serde_json::json!("glass")),
+        ("glassTintWithTheme", serde_json::json!(true)),
+    ] {
+        onboarding
+            .handle
+            .update(&mut onboarding.visual, |view, _, _| {
+                view.flow.draft.insert(key.into(), value);
+            })
+            .unwrap();
+        onboarding.frame();
+        let active = onboarding.bounds("onboarding-active");
+        assert!(active.size.height > height);
+        height = active.size.height;
+        let gap = onboarding.bounds("onboarding-peek-after").top() - active.bottom();
+        assert!((f32::from(gap) - GAP).abs() < 1.1, "{key}: {gap:?}");
+        onboarding.settle();
+    }
+    crate::look::note_liquid_glass_available(previous);
+}

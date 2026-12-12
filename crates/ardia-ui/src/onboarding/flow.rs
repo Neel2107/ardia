@@ -172,33 +172,6 @@ pub fn all_questions(step: Step) -> &'static [Question] {
     }
 }
 
-pub const QUESTION_ORDER: [QuestionId; 24] = [
-    QuestionId::Source,
-    QuestionId::Tabs,
-    QuestionId::Color,
-    QuestionId::Style,
-    QuestionId::Address,
-    QuestionId::Cmdl,
-    QuestionId::NewTab,
-    QuestionId::NewTabPosition,
-    QuestionId::CtrlTab,
-    QuestionId::Tidy,
-    QuestionId::Quit,
-    QuestionId::Windows,
-    QuestionId::TabsMore,
-    QuestionId::Appearance,
-    QuestionId::Frame,
-    QuestionId::SiteColor,
-    QuestionId::LookMore,
-    QuestionId::Engine,
-    QuestionId::Crash,
-    QuestionId::Pins,
-    QuestionId::Default,
-    QuestionId::Links,
-    QuestionId::Plugins,
-    QuestionId::Outro,
-];
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Source {
     Arc,
@@ -814,18 +787,6 @@ impl Flow {
         let keys: Vec<String> = self.baseline.keys().cloned().collect();
         let keys: Vec<&str> = keys.iter().map(String::as_str).collect();
         (self.revert(&keys), self.color_baseline.take())
-    }
-
-    pub fn picked_lines(&self) -> Vec<String> {
-        QUESTION_ORDER
-            .iter()
-            .flat_map(|q| {
-                self.picked
-                    .iter()
-                    .filter(move |(id, _)| id == q)
-                    .flat_map(|(_, lines)| lines.iter().cloned())
-            })
-            .collect()
     }
 }
 

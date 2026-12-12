@@ -109,7 +109,6 @@ pub struct OnboardingWindowView {
     pub(crate) mock: mock::MockWindow,
     pub(crate) director: mock::SceneDirector,
     pub(crate) stage: preview::Stage,
-    pub(crate) style_started: Option<Instant>,
     pub(crate) setup_code: Option<setup_screen::SetupCode>,
     pub(crate) leaving: Option<(Instant, bool)>,
     pub(crate) overlay: overlay_motion::OverlayMotion,
@@ -134,7 +133,6 @@ pub struct OnboardingWindowView {
     after_height: Rc<std::cell::Cell<f32>>,
     arriving: Option<i32>,
     placed_section: Option<usize>,
-    measure_frames: u8,
     focus: FocusHandle,
     backdrop: BackdropDriver,
     _store: StoreLink,
@@ -211,7 +209,6 @@ impl OnboardingWindowView {
             mock: mock::MockWindow::new(),
             director: mock::SceneDirector::new(None),
             stage: preview::Stage::default(),
-            style_started: None,
             setup_code: None,
             leaving: None,
             overlay: overlay_motion::OverlayMotion::new(crate::sidebar::motion_clock::now()),
@@ -237,7 +234,6 @@ impl OnboardingWindowView {
             after_height: Rc::new(std::cell::Cell::new(0.0)),
             arriving: None,
             placed_section: None,
-            measure_frames: 3,
             focus: cx.focus_handle(),
             backdrop: BackdropDriver::default(),
             _store: store,
@@ -933,8 +929,8 @@ impl OnboardingWindowView {
         }
     }
 
-    fn on_dismiss(&mut self, _: &Dismiss, _: &mut Window, cx: &mut Context<Self>) {
-        self.skip_intro(cx);
+    fn on_dismiss(&mut self, _: &Dismiss, window: &mut Window, cx: &mut Context<Self>) {
+        self.dismiss_preview(window, cx);
     }
 
     fn on_wheel(&mut self, event: &ScrollEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -1023,7 +1019,7 @@ impl OnboardingWindowView {
             return;
         }
         match keystroke.key.as_str() {
-            "escape" => self.skip_intro(cx),
+            "escape" => self.dismiss_preview(window, cx),
             "down" | "pagedown" if self.flow.step != Step::Intro => {
                 self.counted_move("onboarding_key_moves", true, window, cx)
             }
@@ -1235,7 +1231,6 @@ impl OnboardingWindowView {
 
     fn reanchor(&mut self, active: usize, viewport: f32, now: Instant) {
         let placed = self.placed_section.replace(active);
-        self.measure_frames = 3;
         if self.pager.engaged() {
             let at = self.pager.position(now);
             self.pager.place(at);
@@ -1299,10 +1294,6 @@ impl OnboardingWindowView {
                 None => self.pager.keep_in(stops, now),
             }
         }
-        if self.measure_frames > 0 {
-            self.measure_frames -= 1;
-            window.request_animation_frame();
-        }
         let y = self.pager.position(now);
         if self.pager.running() {
             window.request_animation_frame();
@@ -1311,11 +1302,13 @@ impl OnboardingWindowView {
         let lift = (1.0 - PEEK_OPACITY) * progress;
         let lit = |direction: i32| PEEK_OPACITY + if toward == direction { lift } else { 0.0 };
         let active_top = -y;
-        let active_height = self.active_height.get();
         let probe = |cell: Rc<std::cell::Cell<f32>>| {
             gpui::canvas(
-                move |bounds, _, _| {
-                    cell.set(f32::from(bounds.size.height) / crate::scale::current());
+                move |bounds, window, _| {
+                    let height = f32::from(bounds.size.height) / crate::scale::current();
+                    if cell.replace(height) != height {
+                        window.request_animation_frame();
+                    }
                 },
                 |_, _, _, _| {},
             )
@@ -1339,6 +1332,7 @@ impl OnboardingWindowView {
                 div()
                     .id(SharedString::from(format!("onboarding-peek-{index}")))
                     .relative()
+                    .flex_none()
                     .opacity(opacity)
                     .debug_selector(move || label.into())
                     .child(probe(cell))
@@ -1388,19 +1382,20 @@ impl OnboardingWindowView {
                     .left(px(COLUMN_PAD))
                     .right(px(COLUMN_PAD))
                     .top(px(active_top))
-                    .opacity(active_opacity)
-                    .debug_selector(|| "onboarding-active".into())
-                    .child(probe(self.active_height.clone()))
-                    .children(current),
+                    .flex()
+                    .flex_col()
+                    .gap(px(SECTION_GAP))
+                    .child(
+                        div()
+                            .relative()
+                            .flex_none()
+                            .opacity(active_opacity)
+                            .debug_selector(|| "onboarding-active".into())
+                            .child(probe(self.active_height.clone()))
+                            .children(current),
+                    )
+                    .children(after),
             )
-            .children(after.map(|after| {
-                div()
-                    .absolute()
-                    .left(px(COLUMN_PAD))
-                    .right(px(COLUMN_PAD))
-                    .top(px(active_top + active_height + SECTION_GAP))
-                    .child(after)
-            }))
             .into_any_element()
     }
 

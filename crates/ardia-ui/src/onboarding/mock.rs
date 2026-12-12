@@ -3,8 +3,10 @@
     reason = "every onboarding scene takes its Tracker and Shape by reference; changing all scene signatures is its own change"
 )]
 
+mod appearance;
 mod diagnostics;
 mod pins;
+mod welcome;
 pub(super) use pins::Pins;
 mod preview_frame;
 pub(super) use preview_frame::PreviewFrame;
@@ -43,7 +45,12 @@ pub const ROW_TOP: f32 = 62.0;
 pub const ROW_TOP_WITH_FIELD: f32 = 94.0;
 pub const FIELD: Rect = Rect::new(6.0, 46.0, 178.0, 34.0);
 pub const TOOLBAR_H: f32 = 41.0;
-pub const CRUMB_X: f32 = 153.0;
+const NAV_RADIUS: f32 = 15.0;
+const NAV_GAP: f32 = 6.0;
+const NAV_CENTER: f32 = TOOLBAR_H / 2.0;
+const ADDRESS_INSET: f32 = NAV_RADIUS + NAV_GAP + FIELD_CRUMB.x;
+const TOP_CRUMB_X: f32 = TOOLBAR_ICONS[2] + ADDRESS_INSET;
+pub const CRUMB_X: f32 = TOOLBAR_ICONS[3] + ADDRESS_INSET;
 pub const CRUMB_TRAILING: f32 = 20.0;
 pub const FIELD_CRUMB: Rect = Rect::new(12.0, 8.0, FIELD.w - 24.0, 18.0);
 pub const STRIP_H: f32 = 42.0;
@@ -55,7 +62,7 @@ pub const CHIP_STEP: f32 = CHIP_W + CHIP_GAP;
 pub const LIGHTS_TOOLBAR: f32 = CARD_INSET + 21.0;
 pub const LIGHTS_FIELD: f32 = 24.0;
 pub const LIGHTS_STRIP: f32 = 20.75;
-pub const TOOLBAR_ICONS: [f32; 4] = [21.0, 56.0, 92.0, 127.0];
+pub const TOOLBAR_ICONS: [f32; 4] = [21.0, 57.0, 93.0, 129.0];
 pub const SIDEBAR_ICONS: [f32; 3] = [98.0, 133.0, 168.0];
 pub const INSET_X: f32 = 8.0;
 pub const INSET_TOP: f32 = 5.0;
@@ -259,21 +266,6 @@ pub struct Article {
     pub byline: &'static str,
     pub body: &'static str,
     pub hero: Hero,
-}
-
-#[derive(Clone, Copy)]
-pub(super) struct Navigation {
-    pub article: Article,
-    pub progress: f32,
-}
-
-impl Navigation {
-    fn tab(self) -> Tab {
-        Tab {
-            title: self.article.title,
-            ..tab(0)
-        }
-    }
 }
 
 pub const NOTES: Article = Article {
@@ -1062,7 +1054,6 @@ impl MockWindow {
         inputs: &MockInputs,
         focus: Option<PreviewId>,
         viewport: PreviewFrame,
-        style: Option<AnyElement>,
         now: Instant,
     ) -> (AnyElement, bool) {
         let shape = Shape::of(inputs.settings);
@@ -1086,7 +1077,8 @@ impl MockWindow {
             || self.accent_fade.is_some();
         let frame = Kit {
             g,
-            external_lights: viewport.style > 0.0
+            controls: appearance::Controls::new(inputs.settings, viewport.style),
+            external_lights: viewport.new_tab > 0.0
                 || viewport.diagnostics.is_some()
                 || self.layers.is_empty(),
             look: &look,
@@ -1094,24 +1086,12 @@ impl MockWindow {
             page_radius: card_radius(shape.frame),
             toolbar_height: TOOLBAR_H * (1.0 - motion.addr),
         };
-        if viewport.browser_opacity() == 0.0
-            || viewport.diagnostics.is_some_and(|(_, alpha)| alpha == 1.0)
-        {
-            return (
-                viewport.compose(frame, &motion, shape.frame, None, style),
-                running,
-            );
+        if viewport.diagnostics.is_some_and(|(_, alpha)| alpha == 1.0) {
+            return (viewport.compose(frame, &motion, shape.frame, None), running);
         }
         let base = |look: &MockLook| {
             let k = frame.with_look(look);
-            let mut slots = viewport
-                .pins
-                .map(|pins| {
-                    pins.slots(k, &motion, viewport.desktop.map_or(tab(0), Navigation::tab))
-                })
-                .unwrap_or_default();
-            slots.navigation = viewport.desktop;
-            window_state(k, &motion, shape.frame, slots)
+            viewport.browser_content(k, &motion, shape.frame, inputs.accent)
         };
         let previous = if let Some((dark, at)) = self.dark_fade {
             Some((self.look(dark, inputs), at))
@@ -1156,13 +1136,14 @@ impl MockWindow {
                 fading_layer(layer.opacity.value(now)).child(scene(layer.id, k, phase, &opts)),
             );
         }
-        let element = viewport.compose(frame, &motion, shape.frame, Some(window), style);
+        let element = viewport.compose(frame, &motion, shape.frame, Some(window));
         (element, running)
     }
 }
 
 #[derive(Clone, Copy)]
 struct Kit<'a> {
+    controls: appearance::Controls,
     g: Geo,
     external_lights: bool,
     page_radius: f32,
@@ -1328,7 +1309,7 @@ impl SceneOpts<'_> {
 #[derive(Default)]
 struct Slots {
     sharing: Option<bool>,
-    navigation: Option<Navigation>,
+    welcome: Option<ProfileColor>,
     rows: Option<AnyElement>,
     chips: Option<AnyElement>,
     page: Option<AnyElement>,
@@ -1520,6 +1501,9 @@ fn tab_row(
         .when(selected, |this| {
             this.child(highlight(rk, 0.0, 0.0, w, ROW_H))
         })
+        .when(selected || t.icon == "plus", |el| {
+            el.children(rk.control(radius::chrome()))
+        })
         .child(
             fill()
                 .flex()
@@ -1582,17 +1566,24 @@ fn rows(k: Kit, active: Tab, n: usize, sel: Option<usize>, top: f32) -> AnyEleme
 fn nav_icons(k: Kit, color: RgbaColor, xs: &[f32], y: f32, names: &[&str]) -> Div {
     let g = k.g;
     fill().children(xs.iter().enumerate().map(|(i, x)| {
-        at(g, x - 10.0, y - 10.0, 20.0, 20.0)
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(k.glyph(
-                names.get(i).copied().unwrap_or("circle"),
-                14.0,
-                color,
-                SymbolWeight::Medium,
-                20.0,
-            ))
+        at(
+            g,
+            x - NAV_RADIUS,
+            y - NAV_RADIUS,
+            NAV_RADIUS * 2.,
+            NAV_RADIUS * 2.,
+        )
+        .children(k.control(NAV_RADIUS))
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(k.glyph(
+            names.get(i).copied().unwrap_or("circle"),
+            14.0,
+            color,
+            SymbolWeight::Medium,
+            20.0,
+        ))
     }))
 }
 
@@ -1604,15 +1595,19 @@ fn crumb(k: Kit, t: Tab, palette: &ToolbarInk) -> Div {
         .items_center()
         .overflow_hidden()
         .child(k.label(BODY, palette.text, FontWeight::MEDIUM, host))
-        .child(
-            k.label(
-                BODY,
-                palette.secondary,
-                FontWeight::NORMAL,
-                format!("  /  {}", t.title),
+        .when(k.toolbar_height > 0., |el| {
+            el.child(
+                k.label(
+                    BODY,
+                    palette.secondary,
+                    FontWeight::NORMAL,
+                    format!("  /  {}", t.title),
+                )
+                .opacity(k.toolbar_height / TOOLBAR_H)
+                .min_w_0()
+                .flex_shrink(1.),
             )
-            .flex_shrink(1.),
-        )
+        })
 }
 
 fn toolbar_band(
@@ -1651,12 +1646,21 @@ fn site_band(look: &MockLook, site: f32, corner: f32) -> Div {
 
 fn top_tab_plate(k: Kit, x: f32, site: f32, fx: Fx) -> AnyElement {
     let s = k.g.s;
+    let x = x + fx.dx / s;
+    let y = fx.dy / s;
+    let radius = radius::chrome() * s;
     fx.apply(
-        at(k.g, x + fx.dx / s, 3.0 + fx.dy / s, CHIP_W, STRIP_H - 2.0)
-            .rounded_t(px(radius::chrome() * s))
-            .overflow_hidden()
-            .bg(c(k.look.card))
-            .child(site_band(k.look, site, radius::chrome() * s)),
+        fill()
+            .child(
+                at(k.g, x, 3.0 + y, CHIP_W, STRIP_H - 2.0)
+                    .rounded_t(px(radius))
+                    .bg(c(k.look.card))
+                    .opacity(1.0 - k.controls.opacity)
+                    .child(site_band(k.look, site, radius)),
+            )
+            .when_some(k.control(radius::chrome()), |el, surface| {
+                el.child(at(k.g, x, CHIP_TOP - 1.0 + y, CHIP_W, ROW_H).child(surface))
+            }),
     )
     .into_any_element()
 }
@@ -1877,30 +1881,27 @@ fn window_state(k: Kit, v: &Values, frame: f32, slots: Slots) -> AnyElement {
     let side_card_x = SIDEBAR_W + (frame - ROW_X).max(0.0);
     let lerp = |t: f32, a: f32, b: f32| a + (b - a) * t;
     let side_card_w = g.w - side_card_x - frame;
-    let crumb_left = lerp(v.lay, side_card_x + CRUMB_X, frame + 118.0)
-        + lerp(
-            v.addr,
-            0.0,
-            FIELD.x + FIELD_CRUMB.x - (side_card_x + CRUMB_X),
-        );
-    let crumb_top = lerp(v.lay, frame + 12.0, STRIP_H + 12.0)
-        + lerp(v.addr, 0.0, FIELD.y + FIELD_CRUMB.y - (frame + 12.0));
     let card = Rect::new(
         lerp(v.lay, side_card_x, frame),
         lerp(v.lay, frame, STRIP_H),
         lerp(v.lay, side_card_w, g.w - 2.0 * frame),
         lerp(v.lay, g.h - 2.0 * frame, g.h - STRIP_H - frame),
     );
+    let address = appearance::address_frame(card, v, s);
+    let crumb_left = address.x + FIELD_CRUMB.x;
+    let crumb_top = address.y + (address.h - FIELD_CRUMB.h) * 0.5;
     let cg = Geo {
         s,
         w: card.w,
         h: card.h,
     };
     let ck = Kit { g: cg, ..k };
-    let active = if slots.sharing.is_some() {
+    let active = if slots.welcome.is_some() {
+        BLANK
+    } else if slots.sharing.is_some() {
         diagnostics::TAB
     } else {
-        slots.navigation.map_or(tab(0), Navigation::tab)
+        tab(0)
     };
     let rows_el = slots
         .rows
@@ -1908,13 +1909,10 @@ fn window_state(k: Kit, v: &Values, frame: f32, slots: Slots) -> AnyElement {
     let chips_el = slots.chips.unwrap_or_else(|| rest_chips(k, v.site, active));
     let page_el = slots.page.unwrap_or_else(|| match slots.sharing {
         Some(on) => diagnostics::page(ck, on),
-        None => page(
-            ck,
-            slots.navigation.as_ref().map_or(&NOTES, |nav| &nav.article),
-            TOOLBAR_H,
-            card.w,
-            None,
-        ),
+        None => match slots.welcome {
+            Some(color) => welcome::page(ck, color),
+            None => page(ck, &NOTES, TOOLBAR_H, card.w, None),
+        },
     });
     let crumb_el = slots
         .crumb
@@ -1947,10 +1945,10 @@ fn window_state(k: Kit, v: &Values, frame: f32, slots: Slots) -> AnyElement {
                 .child(
                     div()
                         .absolute()
-                        .left(px((crumb_left - FIELD_CRUMB.x) * s))
-                        .top(px((crumb_top - FIELD_CRUMB.y) * s))
-                        .w(px(lerp(v.addr, 320.0, FIELD.w) * s))
-                        .h(px(FIELD.h * s))
+                        .left(px(address.x * s))
+                        .top(px(address.y * s))
+                        .w(px(address.w * s))
+                        .h(px(address.h * s))
                         .rounded(px(radius::chrome() * s))
                         .bg(c(look.t.pinned_resting))
                         .opacity(v.addr),
@@ -1989,7 +1987,7 @@ fn window_state(k: Kit, v: &Values, frame: f32, slots: Slots) -> AnyElement {
                             ck,
                             look.plain.icon,
                             &TOOLBAR_ICONS,
-                            21.2,
+                            NAV_CENTER,
                             &[
                                 "sidebar.left",
                                 "chevron.left",
@@ -2003,40 +2001,24 @@ fn window_state(k: Kit, v: &Values, frame: f32, slots: Slots) -> AnyElement {
                         nav_icons(
                             ck,
                             look.plain.icon,
-                            &[21.0, 56.0, 92.0],
-                            21.2,
+                            &TOOLBAR_ICONS[..3],
+                            NAV_CENTER,
                             &["chevron.left", "chevron.right", "arrow.clockwise"],
                         )
                         .opacity(v.lay),
                     ),
                 )
-                .when_some(
-                    slots.navigation.filter(|nav| nav.progress < 1.0),
-                    |el, nav| {
-                        let inset = k.page_radius;
-                        let width = (card.w - inset * 2.0).max(0.0);
-                        el.child(
-                            at(
-                                cg,
-                                inset,
-                                TOOLBAR_H * (1.0 - v.addr),
-                                width * nav.progress,
-                                4.0,
-                            )
-                            .rounded_full()
-                            .bg(c(look.t.accent))
-                            .opacity(((1.0 - nav.progress) * 10.0).min(1.0)),
-                        )
-                    },
-                )
                 .children(slots.card),
         )
+        .when_some(k.control(radius::chrome()), |el, surface| {
+            el.child(at(g, address.x, address.y, address.w, address.h).child(surface))
+        })
         .child(
             div()
                 .absolute()
                 .left(px(crumb_left * s))
                 .top(px(crumb_top * s))
-                .w(px(lerp(v.addr, 300.0, FIELD_CRUMB.w) * s))
+                .w(px(address.w - FIELD_CRUMB.x * 2. * s))
                 .h(px(FIELD_CRUMB.h * s))
                 .overflow_hidden()
                 .children(crumb_el),
@@ -2581,7 +2563,7 @@ fn field_panel(g: Geo, opts: &SceneOpts) -> (Rect, Rect) {
         );
     }
     let card = card_of(g, opts);
-    let crumb_x = if opts.top { 118.0 } else { CRUMB_X };
+    let crumb_x = if opts.top { TOP_CRUMB_X } else { CRUMB_X };
     let top = if opts.top { STRIP_H } else { card.y };
     (
         Rect::new(card.x + crumb_x - 8.0, top + 6.0, 300.0, 30.0),
@@ -3282,7 +3264,7 @@ fn mini_ardia(
             ck,
             k.look.plain.icon,
             &[21.0, 56.0],
-            21.2,
+            NAV_CENTER,
             &["chevron.left", "chevron.right", "arrow.clockwise"],
         ))
         .child(
@@ -4174,7 +4156,6 @@ mod tests {
                         &inputs,
                         self.focus,
                         PreviewFrame::new(DESIGN_W, DESIGN_H, 0.0),
-                        None,
                         self.now,
                     )
                     .0
@@ -4276,7 +4257,6 @@ mod tests {
                         &inputs,
                         Some(self.focus),
                         PreviewFrame::new(DESIGN_W, DESIGN_H, 0.0),
-                        None,
                         self.now,
                     )
                     .0
@@ -4358,7 +4338,6 @@ mod tests {
                             &inputs,
                             None,
                             PreviewFrame::new(DESIGN_W, DESIGN_H, 0.0),
-                            None,
                             Instant::now(),
                         )
                         .0,
@@ -4464,7 +4443,6 @@ mod tests {
                         &inputs,
                         Some(PreviewId::AppearanceAuto),
                         PreviewFrame::new(DESIGN_W, DESIGN_H, 0.0),
-                        None,
                         self.now,
                     )
                     .0
