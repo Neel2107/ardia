@@ -13,11 +13,12 @@ use gpui::{
 
 use crate::content::load_fill::{LoadFill, LoadFrame};
 use crate::host::{HostCommand, UiHost};
+use crate::icon_picker::symbols::SymbolWeight;
 use crate::msg::{Emit, Msg};
 use crate::pages::links::{OpenMode, open_mode_for, open_url};
 use crate::primitives::a11y::{Accessible, Role};
 use crate::primitives::controls::{
-    ButtonKind, MenuRow, PillButton, PushButton, glass_panel, popover, separator, shadow,
+    ButtonKind, MenuRow, PillButton, PushButton, glass_panel, popover, separator, shadow, tooltip,
 };
 use crate::primitives::favicon::{favicon_of, render_favicon};
 use crate::primitives::glass_states::{
@@ -26,6 +27,7 @@ use crate::primitives::glass_states::{
 use crate::primitives::icons::{Icon, icon};
 use crate::primitives::tokens::capsule;
 use crate::scale::px;
+use crate::window::agent_mark::agent_mark;
 use crate::window::chrome::Chrome;
 use crate::window::layout::{ChromeLayout, Rect};
 use crate::window::motion::{Curve, Motion};
@@ -86,6 +88,7 @@ pub const CONTROL_HOLD: Duration = Duration::from_millis(3000);
 pub const CONTROL_PILL_MOTION: Duration = Duration::from_millis(150);
 pub const CONTROL_PILL_HEIGHT: f32 = 32.0;
 pub const CONTROL_PILL_BOTTOM: f32 = 12.0;
+pub const CONTROL_DOT: f32 = 20.0;
 pub const CONTROL_STOP_HEIGHT: f32 = 24.0;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1661,6 +1664,55 @@ fn loading_glow(c: &Chrome, page: Rect, frame: LoadFrame) -> AnyElement {
         .into_any_element()
 }
 
+fn control_pill_badge(c: &Chrome, control: &ProgramControl, line: &str) -> AnyElement {
+    let p = *c.p;
+    let caller = control.caller.as_ref();
+    let app_icon = caller
+        .and_then(|caller| caller.app.as_deref())
+        .and_then(|app| c.host.file_icon(app, CONTROL_DOT));
+    let badge: AnyElement = if let Some(image) = app_icon {
+        div()
+            .debug_selector(|| "control-pill-app-icon".into())
+            .size(px(CONTROL_DOT))
+            .rounded(px(4.0))
+            .overflow_hidden()
+            .child(
+                gpui::img(image)
+                    .size(px(CONTROL_DOT))
+                    .object_fit(gpui::ObjectFit::Contain),
+            )
+            .into_any_element()
+    } else if let Some(mark) = caller.and_then(|caller| agent_mark(&caller.name, p.text)) {
+        mark
+    } else {
+        div()
+            .size(px(CONTROL_DOT))
+            .rounded_full()
+            .bg(p.text)
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(
+                icon(Icon::Terminal, 10.5, p.on_go)
+                    .weight(SymbolWeight::Bold)
+                    .centres_ink(),
+            )
+            .into_any_element()
+    };
+    div()
+        .id("control-pill-icon")
+        .debug_selector(|| "control-pill-icon".into())
+        .relative()
+        .size(px(CONTROL_DOT))
+        .flex_none()
+        .flex()
+        .items_center()
+        .justify_center()
+        .tooltip(tooltip(line.to_owned().into(), &p))
+        .child(badge)
+        .into_any_element()
+}
+
 fn control_pill(
     c: &Chrome,
     page: Rect,
@@ -1718,9 +1770,7 @@ fn control_pill(
         .gap(px(space::S))
         .pl(px(space::S))
         .pr(px(space::XS))
-        .child(crate::window::control_pill_badge::control_pill_badge(
-            c, control, &line,
-        ))
+        .child(control_pill_badge(c, control, &line))
         .child(
             div()
                 .flex_none()

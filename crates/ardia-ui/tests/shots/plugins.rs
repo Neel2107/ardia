@@ -128,38 +128,26 @@ pub(super) fn shoot_the_plugins_settings() {
 }
 
 pub(super) fn shoot_the_control_pill() {
-    const CALLERS: [(&str, &str); 7] = [
-        ("claude", "Claude Code"),
-        ("codex", "Codex"),
-        ("cursor", "Cursor Agent"),
-        ("gemini", "Gemini CLI"),
-        ("opencode", "OpenCode"),
-        ("copilot", "Copilot CLI"),
-        ("unknown", "Some Script"),
-    ];
     for look in ["light", "dark"] {
-        for (slug, name) in CALLERS {
-            let mut shot = Shot::open(|host, _| {
-                host.dispatch(Action::UpdateSettings {
-                    patch: SettingsPatch::new().set("appearance", look),
-                    from_sync: false,
-                });
-                host.stage(|staged| {
-                    staged.program_control =
-                        Some(ardia_ui::window::page_overlays::ProgramControl {
-                            connected: true,
-                            runs: 1,
-                            caller: Some(ardia_ui::window::page_overlays::ControlCaller {
-                                name: name.into(),
-                                app: None,
-                            }),
-                            hidden: false,
-                        });
+        let mut shot = Shot::open(|host, _| {
+            host.dispatch(Action::UpdateSettings {
+                patch: SettingsPatch::new().set("appearance", look),
+                from_sync: false,
+            });
+            host.stage(|staged| {
+                staged.program_control = Some(ardia_ui::window::page_overlays::ProgramControl {
+                    connected: true,
+                    runs: 1,
+                    caller: Some(ardia_ui::window::page_overlays::ControlCaller {
+                        name: "Claude Code".into(),
+                        app: None,
+                    }),
+                    hidden: false,
                 });
             });
-            shot.settle();
-            shot.save(&format!("control-pill-{slug}-{look}"), 0, 2000);
-        }
+        });
+        shot.settle();
+        shot.save(&format!("control-pill-{look}"), 0, 2000);
     }
 }
 
