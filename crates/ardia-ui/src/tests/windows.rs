@@ -1147,6 +1147,30 @@ fn import_walks_the_old_choose_and_profiles_steps(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn onboarding_switching_browsers_replaces_the_previous_live_layout(cx: &mut TestAppContext) {
+    let mut o = Win::onboarding(cx, |_| {});
+    o.update(|v, w, cx| {
+        v.flow.go_to(Step::Source, 0);
+        for (source, layout) in [
+            (Source::Arc, TabLayout::Sidebar),
+            (Source::Chrome, TabLayout::Top),
+            (Source::Arc, TabLayout::Sidebar),
+        ] {
+            v.flow.choose_source(Some(source));
+            v.forward(w, cx);
+            let context = v.context();
+            assert_eq!(v.step(), Step::Layout);
+            assert_eq!(context.window_layout, Some(layout));
+            for key in ["tabLayout", "addressBar", "commandBarPlacement"] {
+                assert_eq!(v.flow.resolve(key, &context), source.preset()[key]);
+            }
+            v.back(w, cx);
+            assert_eq!(v.step(), Step::Source);
+        }
+    });
+}
+
+#[gpui::test]
 fn onboarding_intro_privacy_and_theme_fade_work_end_to_end(cx: &mut TestAppContext) {
     let mut o = Win::onboarding(cx, |_| {});
     let intro_w = o.bounds("onboarding-intro").map(|b| b.size.width);

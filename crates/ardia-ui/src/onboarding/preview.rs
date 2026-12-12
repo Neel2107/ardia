@@ -1,3 +1,5 @@
+mod desktop;
+
 use std::time::{Duration, Instant};
 
 use crate::sidebar::motion_clock;
@@ -10,34 +12,19 @@ use gpui::{
 };
 
 use super::OnboardingWindowView;
-use super::copy;
 use super::flow::QuestionId;
 use super::parts::{self, MOCK_ASPECT, MOCK_MAX_WIDTH, PANE_MARGIN, PANE_PAD};
-use super::screens::site_logo;
 use crate::ntp::mark_image;
 use crate::primitives::controls::shadow;
 use crate::primitives::icons::{Icon, icon};
 use crate::primitives::theme_bridge::hsla;
 use crate::scale::px;
 
-const TRAFFIC_LIGHTS: [u32; 3] = [0xFF5F57, 0xFEBC2E, 0x28C840];
-
-fn light(color: u32, side: f32) -> AnyElement {
-    div()
-        .size(px(side))
-        .rounded_full()
-        .bg(hsla(ardia_theme::RgbaColor::hex(color)))
-        .into_any_element()
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Overlay {
     Source,
     SetupBrings,
     SetupApplied,
-    Style,
-    Crash,
-    Pins,
     Default,
     Plugins,
     Outro,
@@ -47,10 +34,7 @@ impl Overlay {
     pub fn of(question: Option<QuestionId>) -> Option<Overlay> {
         Some(match question? {
             QuestionId::Source => Overlay::Source,
-            QuestionId::Style => Overlay::Style,
-            QuestionId::Crash => Overlay::Crash,
-            QuestionId::Pins => Overlay::Pins,
-            QuestionId::Default => Overlay::Default,
+            QuestionId::Default if !cfg!(target_os = "macos") => Overlay::Default,
             QuestionId::Plugins => Overlay::Plugins,
             QuestionId::Outro => Overlay::Outro,
             _ => return None,
@@ -64,6 +48,10 @@ pub const PREVIEW_SWAP: Duration = Duration::from_millis(400);
 #[derive(Clone, Debug)]
 pub struct Stage {
     mock_shown: Motion,
+    desktop: desktop::Desktop,
+    style: Motion,
+    diagnostics: Motion,
+    pins: Option<super::mock::Pins>,
     layers: Vec<(Overlay, bool, Motion)>,
     placed: bool,
 }
@@ -72,6 +60,10 @@ impl Default for Stage {
     fn default() -> Self {
         Stage {
             mock_shown: Motion::rest(1.0),
+            desktop: desktop::Desktop::default(),
+            style: Motion::rest(0.0),
+            diagnostics: Motion::rest(0.0),
+            pins: None,
             layers: Vec::new(),
             placed: false,
         }
@@ -79,9 +71,26 @@ impl Default for Stage {
 }
 
 impl Stage {
-    pub fn aim(&mut self, overlay: Option<Overlay>, now: Instant) -> bool {
+    fn aim(
+        &mut self,
+        overlay: Option<Overlay>,
+        question: Option<QuestionId>,
+        still: bool,
+        now: Instant,
+    ) -> bool {
         let first = !self.placed;
         self.placed = true;
+        for (motion, id, curve) in [
+            (&mut self.style, QuestionId::Style, Curve::EaseInOutQuad),
+            (&mut self.diagnostics, QuestionId::Crash, Curve::EaseOut),
+        ] {
+            let target = if question == Some(id) { 1.0 } else { 0.0 };
+            if first || still || self.mock_shown.value(now) == 0.0 {
+                motion.snap(target);
+            } else if overlay.is_none() && motion.target() != target {
+                motion.go(target, PREVIEW_SWAP, curve, now);
+            }
+        }
         let mock = if overlay.is_some() { 0.0 } else { 1.0 };
         if first {
             self.mock_shown.snap(mock);
@@ -111,7 +120,10 @@ impl Stage {
         }
         self.layers
             .retain(|(_, live, motion)| *live || motion.running(now) || motion.value(now) > 0.0);
-        self.mock_shown.running(now) || self.layers.iter().any(|(_, _, m)| m.running(now))
+        self.style.running(now)
+            || self.diagnostics.running(now)
+            || self.mock_shown.running(now)
+            || self.layers.iter().any(|(_, _, m)| m.running(now))
     }
 }
 
@@ -138,7 +150,6 @@ impl OnboardingWindowView {
     fn overlay_body(
         &mut self,
         overlay: Overlay,
-        flow_cx: &super::flow::Context,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -147,9 +158,6 @@ impl OnboardingWindowView {
             Overlay::SetupBrings | Overlay::SetupApplied => self
                 .setup_code_preview()
                 .unwrap_or_else(|| div().into_any_element()),
-            Overlay::Style => self.style_preview(flow_cx, window),
-            Overlay::Crash => self.anon_card(window),
-            Overlay::Pins => self.pinned_preview(),
             Overlay::Default => self.system_preview(),
             Overlay::Plugins => self.terminal_preview(),
             Overlay::Outro => self.postcard(),
@@ -174,7 +182,14 @@ impl OnboardingWindowView {
             }
             _ => Overlay::of(current),
         };
-        let mut running = self.stage.aim(overlay, now);
+        let special = matches!(
+            current,
+            Some(QuestionId::Style | QuestionId::Crash | QuestionId::Pins)
+        );
+        let mut running = self.stage.aim(overlay, current, cx.reduce_motion(), now);
+        let home = current == Some(QuestionId::Default) && overlay.is_none();
+        let desktop = self.desktop_state(home, now, cx.reduce_motion());
+        running |= desktop.running;
         let mock_opacity = self.stage.mock_shown.value(now);
         let mock_layer = (mock_opacity > 0.0 || self.stage.mock_shown.running(now)).then(|| {
             let size = window.viewport_size();
@@ -189,14 +204,10 @@ impl OnboardingWindowView {
                 .min(room_w)
                 .min(room_h * MOCK_ASPECT)
                 .max(0.0);
-            let covered = overlay.is_some();
+            let covered = overlay.is_some() || special || home;
             let settings = self.mock_inputs_settings_in(flow_cx);
             let group = format!("{}.{}", self.flow.step.key(), self.flow.sub);
-            let want = if covered {
-                None
-            } else {
-                self.mock_focus.current()
-            };
+            let want = self.mock_focus.current().filter(|_| !covered);
             let (shown, scene, waiting) = self.director.update(
                 want,
                 &settings,
@@ -218,15 +229,42 @@ impl OnboardingWindowView {
                 system_dark: crate::look::system_dark(window.appearance()),
             };
             let host = self.host.clone();
-            let (mock, mock_running) = self.mock.render(
-                host.as_ref(),
-                &inputs,
-                scene,
+            let mut viewport = super::mock::PreviewFrame::new(
                 width,
                 width / MOCK_ASPECT,
-                now,
+                self.stage.style.value(now),
             );
+            let diagnostics = self.stage.diagnostics.value(now);
+            viewport.diagnostics = (diagnostics > 0.0).then(|| (self.share(), diagnostics));
+            if current == Some(QuestionId::Pins)
+                || home
+                    && self
+                        .flow
+                        .extras
+                        .pins
+                        .as_ref()
+                        .is_some_and(|pins| !pins.is_empty())
+            {
+                self.stage.pins = Some(super::mock::Pins::new(
+                    &self.chosen_pins(),
+                    shown.balanced_top_apps,
+                ));
+            } else if diagnostics == 0.0 && overlay.is_none() {
+                self.stage.pins = None;
+            }
+            viewport.pins = self.stage.pins;
+            viewport.desktop = desktop.article();
+            let style = (viewport.style_opacity() > 0.0)
+                .then(|| self.style_preview(flow_cx, window, viewport, accent));
+            let (mock, mock_running) =
+                self.mock
+                    .render(host.as_ref(), &inputs, scene, viewport, style, now);
             running |= mock_running;
+            let mock = if desktop.progress > 0.0 {
+                self.desktop_preview(mock, width, desktop, cx)
+            } else {
+                mock
+            };
             super::mock::fading_layer(mock_opacity)
                 .flex()
                 .items_center()
@@ -246,7 +284,7 @@ impl OnboardingWindowView {
         let overlays: Vec<AnyElement> = layers
             .into_iter()
             .map(|(key, live, t)| {
-                let body = self.overlay_body(key, flow_cx, window, cx);
+                let body = self.overlay_body(key, window, cx);
                 let scale = LAYER_RISE + (1.0 - LAYER_RISE) * t;
                 super::mock::fading_layer(t)
                     .p(px(PANE_PAD))
@@ -283,89 +321,6 @@ impl OnboardingWindowView {
                     .children(mock_layer)
                     .children(overlays),
             )
-            .into_any_element()
-    }
-
-    fn pinned_preview(&self) -> AnyElement {
-        let ink = self.ink();
-        let scale = 0.75;
-        let selected = self.chosen_pins();
-        let sites: Vec<&copy::PinnableSite> = copy::PINNABLE_SITES
-            .iter()
-            .filter(|s| selected.iter().any(|id| id == s.id))
-            .collect();
-        let rows = sites.len().div_ceil(3).max(2);
-        let dark = self.look.dark;
-        div()
-            .w(px(236.))
-            .p(px(space::XL))
-            .rounded(px(radius::sheet()))
-            .bg(ink.row)
-            .border(px(1.))
-            .border_color(ink.tile_border)
-            .flex()
-            .flex_col()
-            .gap(px(space::L))
-            .child(
-                div()
-                    .flex()
-                    .flex_row()
-                    .gap(px(space::M * scale))
-                    .children(TRAFFIC_LIGHTS.map(|c| light(c, 12. * scale))),
-            )
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(space::S))
-                    .children((0..rows).map(|row| {
-                        div()
-                            .flex()
-                            .flex_row()
-                            .gap(px(space::S))
-                            .children((0..3).map(|column| {
-                                let index = row * 3 + column;
-                                let cell = div()
-                                    .flex_1()
-                                    .h(px(40.))
-                                    .rounded(px(radius::chrome() * scale))
-                                    .flex()
-                                    .items_center()
-                                    .justify_center();
-                                match sites.get(index) {
-                                    Some(site) => cell
-                                        .bg(ink.button)
-                                        .child(site_logo(site.url, 18., dark, &ink)),
-                                    None => cell
-                                        .border(px(1.))
-                                        .border_dashed()
-                                        .border_color(ink.tile_border),
-                                }
-                            }))
-                    })),
-            )
-            .child(div().h(px(1.)).bg(ink.separator))
-            .children([0.7f32, 0.5, 0.6].map(|share| {
-                div()
-                    .h(px(22.))
-                    .flex()
-                    .flex_row()
-                    .items_center()
-                    .gap(px(space::M))
-                    .child(
-                        div()
-                            .size(px(12.))
-                            .rounded(px(radius::HAIR))
-                            .bg(ink.progress_track),
-                    )
-                    .child(
-                        div()
-                            .h(px(6.))
-                            .w(gpui::relative(share))
-                            .rounded(px(3.))
-                            .bg(ink.progress_track),
-                    )
-            }))
             .into_any_element()
     }
 
@@ -571,7 +526,13 @@ pub fn sun_travel(elapsed_ms: f32) -> f32 {
 }
 
 impl OnboardingWindowView {
-    fn style_preview(&mut self, fcx: &super::flow::Context, window: &mut Window) -> AnyElement {
+    fn style_preview(
+        &mut self,
+        fcx: &super::flow::Context,
+        window: &mut Window,
+        viewport: super::mock::PreviewFrame,
+        accent: ardia_theme::RgbaColor,
+    ) -> AnyElement {
         use ardia_theme::RgbaColor;
         let style = self.flow.resolve_str("interfaceStyle", fcx);
         let hovered = match self.mock_focus.current() {
@@ -592,16 +553,14 @@ impl OnboardingWindowView {
             "light" => false,
             _ => crate::look::system_dark(window.appearance()),
         };
-        let profile = self.state.profile(self.profile().as_str()).cloned();
-        let accent = profile
-            .as_ref()
-            .map_or(ardia_theme::ProfileColor::Plum.spec().swatch, |p| {
-                ardia_theme::profile_accent(p.look())
-            });
         let look = super::mock::MockLook::new(dark, accent);
         let started = *self.style_started.get_or_insert_with(motion_clock::now);
-        window.request_animation_frame();
-        let travel = sun_travel(motion_clock::since(started).as_secs_f32() * 1000.0);
+        let travel = if motion_clock::still() {
+            0.5
+        } else {
+            window.request_animation_frame();
+            sun_travel(motion_clock::since(started).as_secs_f32() * 1000.0)
+        };
         let ink = if dark {
             (
                 [0x0F1A2C, 0x34506E],
@@ -699,7 +658,7 @@ impl OnboardingWindowView {
             div().absolute().left(px(x)).top(px(y)).w(px(w)).h(px(h))
         };
         let pill_x = STYLE_PAD + 3.0 * (STYLE_BUTTON + STYLE_BUTTON_GAP);
-        let corner = ardia_theme::layout::DEFAULT_WINDOW_CORNER_RADIUS;
+        let corner = ardia_theme::layout::DEFAULT_WINDOW_CORNER_RADIUS * viewport.scale;
         let border = 0.5;
         let inner_corner = px(corner - border);
         let sky = div()
@@ -716,7 +675,7 @@ impl OnboardingWindowView {
                     .right_0()
                     .bottom_0()
                     .top(px(
-                        (i + 1) as f32 / STYLE_SKY_BANDS as f32 * (STYLE_STAGE_H - STYLE_SEA_H)
+                        (i + 1) as f32 / STYLE_SKY_BANDS as f32 * (viewport.height - STYLE_SEA_H)
                     ))
                     .bg(hsla(sky_top.mix(
                         sky_bottom,
@@ -768,108 +727,91 @@ impl OnboardingWindowView {
                     .rounded(px(1.5))
                     .bg(col(ink.5))
             }));
-        let lights = div()
-            .absolute()
-            .left(px(STYLE_PAD + 1.0))
-            .top(px(18.))
-            .flex()
-            .flex_row()
-            .gap(px(8.))
-            .children(TRAFFIC_LIGHTS.map(|color| light(color, 12.)));
-        let surfaces = div()
-            .absolute()
-            .inset_0()
-            .child(lights)
-            .children((0..3).map(|i| {
-                at(
-                    STYLE_PAD + i as f32 * (tile_w + STYLE_TILES_GAP),
-                    STYLE_TILES_TOP,
-                    tile_w,
-                    STYLE_TILES_H,
-                )
-                .child(face(STYLE_TILES_RADIUS, fav(i + 1, STYLE_TILES_ICON)))
-            }))
-            .child(
-                at(
-                    STYLE_PAD,
-                    STYLE_FIELD_TOP,
-                    STYLE_STAGE_W - STYLE_PAD * 2.0,
-                    STYLE_FIELD_H,
-                )
-                .child(face(
-                    STYLE_FIELD_RADIUS,
-                    div()
-                        .flex_1()
-                        .flex()
-                        .flex_row()
-                        .items_center()
-                        .gap(px(space::M))
-                        .px(px(space::L))
-                        .child(fav(0, 20.))
-                        .child(
-                            div()
-                                .text_size(px(crate::primitives::tokens::type_size::large()))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(hsla(t.text_primary))
-                                .child(super::mock::tab(0).host),
-                        )
-                        .into_any_element(),
-                )),
+        let surfaces = at(
+            (viewport.width - STYLE_STAGE_W) * 0.5,
+            (viewport.height - STYLE_STAGE_H) * 0.5,
+            STYLE_STAGE_W,
+            STYLE_STAGE_H,
+        )
+        .children((0..3).map(|i| {
+            at(
+                STYLE_PAD + i as f32 * (tile_w + STYLE_TILES_GAP),
+                STYLE_TILES_TOP,
+                tile_w,
+                STYLE_TILES_H,
             )
-            .children(
-                ["chevron.left", "chevron.right", "arrow.clockwise"]
-                    .into_iter()
-                    .enumerate()
-                    .map(|(i, name)| {
-                        at(
-                            STYLE_PAD + i as f32 * (STYLE_BUTTON + STYLE_BUTTON_GAP),
-                            STYLE_BUTTONS_TOP,
-                            STYLE_BUTTON,
-                            STYLE_BUTTON,
-                        )
-                        .child(face(STYLE_BUTTON / 2.0, sym(name, 17., 22.)))
-                    }),
+            .child(face(STYLE_TILES_RADIUS, fav(i + 1, STYLE_TILES_ICON)))
+        }))
+        .child(
+            at(
+                STYLE_PAD,
+                STYLE_FIELD_TOP,
+                STYLE_STAGE_W - STYLE_PAD * 2.0,
+                STYLE_FIELD_H,
             )
-            .child(
-                at(
-                    pill_x,
-                    STYLE_BUTTONS_TOP,
-                    STYLE_STAGE_W - STYLE_PAD - pill_x,
-                    STYLE_BUTTON,
-                )
-                .child(face(
-                    STYLE_BUTTON / 2.0,
-                    div()
-                        .flex()
-                        .flex_row()
-                        .items_center()
-                        .gap(px(space::S))
-                        .child(sym("plus", 15., 20.))
-                        .child(
-                            div()
-                                .text_size(px(crate::primitives::tokens::type_size::large()))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(hsla(t.text_primary))
-                                .child(crate::i18n::t("New Tab")),
-                        )
-                        .into_any_element(),
-                )),
-            );
-        let edge = RgbaColor::hexa(if dark { 0xFFFFFF2E } else { 0x0000002A });
+            .child(face(
+                STYLE_FIELD_RADIUS,
+                div()
+                    .flex_1()
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .gap(px(space::M))
+                    .px(px(space::L))
+                    .child(fav(0, 20.))
+                    .child(
+                        div()
+                            .text_size(px(crate::primitives::tokens::type_size::large()))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(hsla(t.text_primary))
+                            .child(super::mock::tab(0).host),
+                    )
+                    .into_any_element(),
+            )),
+        )
+        .children(
+            ["chevron.left", "chevron.right", "arrow.clockwise"]
+                .into_iter()
+                .enumerate()
+                .map(|(i, name)| {
+                    at(
+                        STYLE_PAD + i as f32 * (STYLE_BUTTON + STYLE_BUTTON_GAP),
+                        STYLE_BUTTONS_TOP,
+                        STYLE_BUTTON,
+                        STYLE_BUTTON,
+                    )
+                    .child(face(STYLE_BUTTON / 2.0, sym(name, 17., 22.)))
+                }),
+        )
+        .child(
+            at(
+                pill_x,
+                STYLE_BUTTONS_TOP,
+                STYLE_STAGE_W - STYLE_PAD - pill_x,
+                STYLE_BUTTON,
+            )
+            .child(face(
+                STYLE_BUTTON / 2.0,
+                div()
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .gap(px(space::S))
+                    .child(sym("plus", 15., 20.))
+                    .child(
+                        div()
+                            .text_size(px(crate::primitives::tokens::type_size::large()))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(hsla(t.text_primary))
+                            .child(crate::i18n::t("New Tab")),
+                    )
+                    .into_any_element(),
+            )),
+        );
         div()
             .id("onboarding-style-preview")
-            .relative()
-            .w(px(STYLE_STAGE_W))
-            .h(px(STYLE_STAGE_H))
-            .rounded(px(corner))
-            .border(px(border))
-            .border_color(hsla(edge))
-            .shadow(vec![shadow(
-                hsla(RgbaColor::black(if dark { 0.55 } else { 0.22 })),
-                10.,
-                22.,
-            )])
-            .overflow_hidden()
+            .absolute()
+            .inset_0()
             .child(sky)
             .child(sea)
             .child(surfaces)
@@ -934,5 +876,87 @@ impl OnboardingWindowView {
                     })),
             )
             .into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod frame_tests {
+    use super::*;
+
+    #[test]
+    fn color_style_and_the_next_section_share_an_opaque_frame() {
+        let start = Instant::now();
+        let mut stage = Stage::default();
+        for (i, id) in [
+            QuestionId::Color,
+            QuestionId::Style,
+            QuestionId::Address,
+            QuestionId::Style,
+            QuestionId::Color,
+            QuestionId::Style,
+            QuestionId::Cmdl,
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let now = start + PREVIEW_SWAP * i as u32;
+            let style = id == QuestionId::Style;
+            stage.aim(Overlay::of(Some(id)), Some(id), false, now);
+            assert!(stage.layers.is_empty());
+            for t in [now, now + PREVIEW_SWAP / 2, now + PREVIEW_SWAP] {
+                assert_eq!(stage.mock_shown.value(t), 1.0);
+            }
+            if i > 0 {
+                assert_eq!(stage.style.value(now + PREVIEW_SWAP / 2), 0.5);
+            }
+            assert_eq!(
+                stage.style.value(now + PREVIEW_SWAP),
+                if style { 1.0 } else { 0.0 }
+            );
+        }
+    }
+
+    #[test]
+    fn diagnostics_fades_inside_the_frame_in_both_directions() {
+        let start = Instant::now();
+        let mut stage = Stage::default();
+        for (i, id) in [
+            QuestionId::Frame,
+            QuestionId::Crash,
+            QuestionId::Pins,
+            QuestionId::Crash,
+            QuestionId::Frame,
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let now = start + PREVIEW_SWAP * i as u32;
+            stage.aim(Overlay::of(Some(id)), Some(id), false, now);
+            assert!(stage.layers.is_empty());
+            assert_eq!(stage.mock_shown.value(now + PREVIEW_SWAP / 2), 1.0);
+            if i > 0 {
+                let mid = stage.diagnostics.value(now + PREVIEW_SWAP / 2);
+                assert!(mid > 0.0 && mid < 1.0);
+            }
+            assert_eq!(
+                stage.diagnostics.value(now + PREVIEW_SWAP),
+                if id == QuestionId::Crash { 1.0 } else { 0.0 }
+            );
+        }
+    }
+
+    #[test]
+    fn reversing_keeps_the_current_size_and_reduced_motion_settles_immediately() {
+        let mut stage = Stage::default();
+        let start = Instant::now();
+        stage.aim(None, Some(QuestionId::Color), false, start);
+        stage.aim(None, Some(QuestionId::Style), false, start);
+        let turn = start + PREVIEW_SWAP / 3;
+        let current = stage.style.value(turn);
+        assert!(current > 0.0 && current < 1.0);
+        stage.aim(None, Some(QuestionId::Color), false, turn);
+        assert_eq!(stage.style.value(turn), current);
+        assert!(!stage.aim(None, Some(QuestionId::Style), true, turn));
+        assert_eq!(stage.style.value(turn), 1.0);
     }
 }

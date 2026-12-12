@@ -732,9 +732,7 @@ impl Flow {
     }
 
     pub fn change(&mut self, patch: Map<String, Value>) {
-        for (key, value) in patch {
-            self.draft.insert(key, value);
-        }
+        self.draft.extend(patch);
     }
 
     pub fn live(&mut self, patch: Map<String, Value>, cx: &Context) -> Vec<Effect> {
@@ -760,8 +758,9 @@ impl Flow {
         picked: Vec<String>,
         cx: &Context,
     ) -> Vec<Effect> {
-        for key in patch.keys() {
-            self.baseline.remove(key);
+        self.baseline.retain(|key, _| !patch.contains_key(key));
+        if question == QuestionId::Source {
+            self.draft.retain(|key, _| !patch.contains_key(key));
         }
         if question == QuestionId::Color {
             self.color_baseline = None;
