@@ -158,6 +158,10 @@ fn fill() -> Div {
     div().absolute().inset_0()
 }
 
+pub(super) fn fading_layer(opacity: f32) -> Div {
+    fill().opacity_group().opacity(opacity)
+}
+
 fn c(color: RgbaColor) -> Hsla {
     hsla(color)
 }
@@ -919,7 +923,17 @@ impl MockWindow {
         }
     }
 
-    fn look(&mut self, dark: bool, accent: RgbaColor) -> MockLook {
+    fn look(&mut self, dark: bool, inputs: &MockInputs) -> MockLook {
+        let mut look = self.preset_look(dark, inputs.accent);
+        if let Some(theme) = &inputs.custom {
+            let colors = theme.dark.as_ref().filter(|_| dark).unwrap_or(&theme.look);
+            look.tint = colors.opaque_tint(dark);
+            look.card = opaque_card(look.t.card, look.tint);
+        }
+        look
+    }
+
+    fn preset_look(&mut self, dark: bool, accent: RgbaColor) -> MockLook {
         if let Some((_, _, look)) = self
             .looks
             .iter()
@@ -1026,7 +1040,11 @@ impl MockWindow {
         let inner_w = (width - INSET_X * 2.0).max(1.0);
         let inner_h = (height - INSET_TOP - INSET_BOTTOM).max(1.0);
         let g = Geo::of(inner_w, inner_h);
-        let look = self.look(dark, inputs.accent);
+        let look = self.look(dark, inputs);
+        if inputs.custom.is_some() {
+            self.accent = None;
+            self.accent_fade = None;
+        }
         let motion = Values {
             lay: self.lay.value(now),
             addr: self.addr.value(now),
@@ -1037,35 +1055,30 @@ impl MockWindow {
             || self.site.running(now)
             || self.dark_fade.is_some()
             || self.accent_fade.is_some();
-        let custom = inputs.custom.clone();
-        let base = |this: &mut MockWindow, d: bool, accent: RgbaColor| {
-            let l = this.look(d, accent);
+        let base = |look: &MockLook| {
             window_state(
-                Kit { g, look: &l, host },
+                Kit { g, look, host },
                 &motion,
                 shape.frame,
                 Slots::default(),
-                custom.is_some(),
             )
         };
-        let mut window = fill();
-        if let Some((previous, at)) = self.dark_fade {
-            let t = ease_out_cubic(
-                (now.duration_since(at).as_secs_f32() / FADE.as_secs_f32()).min(1.0),
-            );
-            let accent = inputs.accent;
-            window = window
-                .child(base(self, previous, accent))
-                .child(fill().opacity(t).child(base(self, dark, accent)));
-        } else if let Some((previous, at)) = self.accent_fade {
-            let t = ease_out_cubic(
-                (now.duration_since(at).as_secs_f32() / FADE.as_secs_f32()).min(1.0),
-            );
-            window = window
-                .child(base(self, dark, previous))
-                .child(fill().opacity(t).child(base(self, dark, inputs.accent)));
+        let previous = if let Some((dark, at)) = self.dark_fade {
+            Some((self.look(dark, inputs), at))
         } else {
-            window = window.child(base(self, dark, inputs.accent));
+            self.accent_fade
+                .map(|(accent, at)| (self.preset_look(dark, accent), at))
+        };
+        let mut window = fill();
+        if let Some((previous, at)) = previous {
+            let t = ease_out_cubic(
+                (now.duration_since(at).as_secs_f32() / FADE.as_secs_f32()).min(1.0),
+            );
+            window = window
+                .child(base(&previous))
+                .child(fading_layer(t).child(base(&look)));
+        } else {
+            window = window.child(base(&look));
         }
         let opts = SceneOpts {
             top: shape.top,
@@ -1086,9 +1099,7 @@ impl MockWindow {
                 host,
             };
             window = window.child(
-                fill()
-                    .opacity(layer.opacity.value(now))
-                    .child(scene(layer.id, k, phase, &opts)),
+                fading_layer(layer.opacity.value(now)).child(scene(layer.id, k, phase, &opts)),
             );
         }
         let frame = Kit {
@@ -1276,24 +1287,12 @@ fn window_frame(k: Kit, edge: RgbaColor, corner: f32) -> Div {
         )])
 }
 
-fn backdrop(look: &MockLook) -> Div {
-    let bands = 10;
-    let mut out = fill().bg(c(look.tint[0]));
-    for i in 0..bands - 1 {
-        let top = (i + 1) as f32 / bands as f32;
-        out = out.child(
-            div()
-                .absolute()
-                .left_0()
-                .right_0()
-                .bottom_0()
-                .top(gpui::relative(top))
-                .bg(c(
-                    look.tint[0].mix(look.tint[1], (i + 1) as f32 / (bands - 1) as f32)
-                )),
-        );
-    }
-    out
+fn backdrop(k: Kit, corner: f32) -> Div {
+    fill().rounded(px(corner * k.g.s)).bg(gpui::linear_gradient(
+        180.,
+        gpui::linear_color_stop(c(k.look.tint[0]), 0.),
+        gpui::linear_color_stop(c(k.look.tint[1]), 1.),
+    ))
 }
 
 fn lights(k: Kit, x: f32, y: f32) -> Div {
@@ -1629,24 +1628,29 @@ fn hero(k: Kit, a: &Article, width: f32, height: f32) -> Div {
                 .bg(look.pick(h.sun)),
         )
         .child(
-            div()
-                .absolute()
-                .left(px(-0.2 * width * s))
-                .w(px(0.9 * width * s))
-                .top(px(height * 0.42 * s))
-                .h(px(height * 1.4 * s))
-                .rounded(px(height * 0.9 * s))
-                .bg(look.pick(h.far)),
-        )
-        .child(
-            div()
-                .absolute()
-                .left(px(0.35 * width * s))
-                .w(px(0.95 * width * s))
-                .top(px(height * 0.52 * s))
-                .h(px(height * 1.4 * s))
-                .rounded(px(height * 0.9 * s))
-                .bg(look.pick(h.near)),
+            fill()
+                .bottom(px(height * 0.2 * s))
+                .overflow_hidden()
+                .child(
+                    div()
+                        .absolute()
+                        .left(px(-0.2 * width * s))
+                        .w(px(0.9 * width * s))
+                        .top(px(height * 0.42 * s))
+                        .h(px(height * 1.4 * s))
+                        .rounded(px(height * 0.9 * s))
+                        .bg(look.pick(h.far)),
+                )
+                .child(
+                    div()
+                        .absolute()
+                        .left(px(0.35 * width * s))
+                        .w(px(0.95 * width * s))
+                        .top(px(height * 0.52 * s))
+                        .h(px(height * 1.4 * s))
+                        .rounded(px(height * 0.9 * s))
+                        .bg(look.pick(h.near)),
+                ),
         )
         .child(
             div()
@@ -1655,6 +1659,7 @@ fn hero(k: Kit, a: &Article, width: f32, height: f32) -> Div {
                 .right_0()
                 .bottom_0()
                 .h(px(height * 0.2 * s))
+                .rounded_b(px(radius::panel() * s))
                 .bg(look.pick(h.sea)),
         )
 }
@@ -1803,7 +1808,7 @@ fn new_tab_page(k: Kit, top: f32, width: f32) -> AnyElement {
         .into_any_element()
 }
 
-fn window_state(k: Kit, v: &Values, frame: f32, slots: Slots, custom: bool) -> AnyElement {
+fn window_state(k: Kit, v: &Values, frame: f32, slots: Slots) -> AnyElement {
     let g = k.g;
     let s = g.s;
     let look = k.look;
@@ -1847,9 +1852,8 @@ fn window_state(k: Kit, v: &Values, frame: f32, slots: Slots, custom: bool) -> A
     let crumb_el = slots
         .crumb
         .unwrap_or_else(|| Some(crumb(k, tab(0), &look.plain).into_any_element()));
-    let _ = custom;
     fill()
-        .child(backdrop(look))
+        .child(backdrop(k, DEFAULT_WINDOW_CORNER_RADIUS))
         .child(lights(k, 25.0 + lights_dx, LIGHTS_TOOLBAR + lights_dy))
         .child(
             fill()
@@ -1957,7 +1961,7 @@ fn rest(k: Kit, opts: &SceneOpts, site: Option<f32>, slots: Slots) -> AnyElement
         addr: if opts.address_in_sidebar { 1.0 } else { 0.0 },
         site: site.unwrap_or(if opts.site_color { 1.0 } else { 0.0 }),
     };
-    window_state(k, &v, opts.frame, slots, false)
+    window_state(k, &v, opts.frame, slots)
 }
 
 fn card_of(g: Geo, opts: &SceneOpts) -> Rect {
@@ -2152,9 +2156,7 @@ fn page_swap(
     fill()
         .child(page(k, a, TOOLBAR_H, width, None))
         .child(
-            fill()
-                .opacity(t.pulse(ms, back, 280.0, 280.0))
-                .child(page(k, b, TOOLBAR_H, width, None)),
+            fading_layer(t.pulse(ms, back, 280.0, 280.0)).child(page(k, b, TOOLBAR_H, width, None)),
         )
         .into_any_element()
 }
@@ -2205,6 +2207,7 @@ fn scaled_panel(
             (scale[0] - 1.0).abs() > 1e-5 || (scale[1] - 1.0).abs() > 1e-5,
             |this| this.scale_xy(scale[0], scale[1]),
         )
+        .opacity_group()
         .opacity(opacity.clamp(0.0, 1.0))
         .child(
             mock_surface(k, rad, dialog_shadow(k), 24.0, 10.0, None, None)
@@ -2690,8 +2693,7 @@ fn new_tab_opens_page(k: Kit, t: &Tracker, opts: &SceneOpts) -> AnyElement {
         fill()
             .child(page(ck, &NOTES, TOOLBAR_H, cw, None))
             .child(
-                fill()
-                    .opacity(t.pulse(OPEN + 160.0, CLOSE, 300.0, 240.0))
+                fading_layer(t.pulse(OPEN + 160.0, CLOSE, 300.0, 240.0))
                     .child(new_tab_page(ck, TOOLBAR_H, cw)),
             )
             .into_any_element(),
@@ -3074,15 +3076,18 @@ fn quit(k: Kit, t: &Tracker, opts: &SceneOpts, fresh: bool) -> AnyElement {
     ]);
     let scaled = |scale: f32, opacity: f32, body: AnyElement| {
         centred_scale(k.g, scale)
+            .opacity_group()
             .opacity(opacity.clamp(0.0, 1.0))
             .child(body)
             .into_any_element()
     };
-    let mut out = fill().child(backdrop(k.look)).child(scaled(
-        window_s,
-        window_o,
-        rest(k.scaled(window_s), opts, None, Slots::default()),
-    ));
+    let mut out = fill()
+        .child(backdrop(k, DEFAULT_WINDOW_CORNER_RADIUS))
+        .child(scaled(
+            window_s,
+            window_o,
+            rest(k.scaled(window_s), opts, None, Slots::default()),
+        ));
     if fresh {
         let bk = k.scaled(blank_s);
         let ck = Kit {
@@ -3114,7 +3119,8 @@ fn centred_scale(g: Geo, scale: f32) -> Div {
         .h(px(h * scale))
 }
 
-fn desktop(look: &MockLook) -> Div {
+fn desktop(k: Kit) -> Div {
+    let look = k.look;
     let pair = if look.dark {
         [0x1C1D22, 0x2B2D35]
     } else {
@@ -3122,7 +3128,7 @@ fn desktop(look: &MockLook) -> Div {
     };
     let mut l = look.clone();
     l.tint = [RgbaColor::hex(pair[0]), RgbaColor::hex(pair[1])];
-    backdrop(&l)
+    backdrop(k.with_look(&l), DEFAULT_WINDOW_CORNER_RADIUS)
 }
 
 fn away_to_desktop(
@@ -3136,18 +3142,14 @@ fn away_to_desktop(
     let scale = t.trip(1.0, 0.96, out, back + 260.0, 240.0, 300.0);
     let opacity = t.trip(1.0, 0.0, out, back + 260.0, 240.0, 300.0);
     fill()
-        .child(desktop(k.look))
-        .child(centred_scale(k.g, scale).opacity(opacity).child(rest(
-            k.scaled(scale),
-            opts,
-            None,
-            Slots::default(),
-        )))
+        .child(desktop(k))
         .child(
-            fill()
-                .opacity(t.pulse(out + 200.0, back, 300.0, 240.0))
-                .children(children),
+            centred_scale(k.g, scale)
+                .opacity_group()
+                .opacity(opacity)
+                .child(rest(k.scaled(scale), opts, None, Slots::default())),
         )
+        .child(fading_layer(t.pulse(out + 200.0, back, 300.0, 240.0)).children(children))
         .into_any_element()
 }
 
@@ -3209,7 +3211,7 @@ fn mini_ardia(
         );
     let body = card_content.unwrap_or_else(|| page(ck, &NOTES, TOOLBAR_H, card.w, None));
     let mut children: Vec<AnyElement> = vec![
-        backdrop(k.look).into_any_element(),
+        backdrop(k, radius::panel()).into_any_element(),
         lights(k, 25.0, LIGHTS_TOOLBAR).into_any_element(),
     ];
     children.extend(extra);
@@ -3298,13 +3300,11 @@ fn windows(k: Kit, t: &Tracker, opts: &SceneOpts, shared: bool) -> AnyElement {
     };
     let first_card = fill()
         .child(
-            fill()
-                .opacity(t.fade_out(click + 40.0, 200.0))
+            fading_layer(t.fade_out(click + 40.0, 200.0))
                 .child(page(ck, &NOTES, TOOLBAR_H, card_w, None)),
         )
         .child(
-            fill()
-                .opacity(t.fade_in(click + 80.0, 260.0))
+            fading_layer(t.fade_in(click + 80.0, 260.0))
                 .child(page(ck, &TRIP, TOOLBAR_H, card_w, None)),
         )
         .into_any_element();
@@ -3402,7 +3402,7 @@ fn mini_ardia_with_highlight(
             )),
         );
     let mut children: Vec<AnyElement> = vec![
-        backdrop(k.look).into_any_element(),
+        backdrop(k, radius::panel()).into_any_element(),
         lights(k, 25.0, LIGHTS_TOOLBAR).into_any_element(),
         highlight_el,
     ];
@@ -3485,11 +3485,12 @@ fn appearance(k: Kit, t: &Tracker, opts: &SceneOpts, mode: Option<bool>) -> AnyE
     let fk = k.with_look(&flip);
     fill()
         .child(rest(k, opts, None, Slots::default()))
-        .child(
-            fill()
-                .opacity(t.pulse(turn, back, 420.0, 420.0))
-                .child(rest(fk, opts, None, Slots::default())),
-        )
+        .child(fading_layer(t.pulse(turn, back, 420.0, 420.0)).child(rest(
+            fk,
+            opts,
+            None,
+            Slots::default(),
+        )))
         .child(make_pill(
             k.look,
             t.t(&[
@@ -3545,19 +3546,18 @@ fn site_color(k: Kit, t: &Tracker, opts: &SceneOpts, on: bool) -> AnyElement {
                 .bg(c(k.look.page)),
         )
         .child(
-            fill()
-                .opacity(t.t(&[
-                    (load, 1.0),
-                    (load + 200.0, 0.0),
-                    (loaded, 0.0),
-                    (loaded + 320.0, 1.0),
-                ]))
-                .top(px(t.t(&[
-                    (load + 200.0, 0.0),
-                    (loaded, 6.0 * s),
-                    (loaded + 340.0, 0.0),
-                ])))
-                .child(page(ck, &NOTES, TOOLBAR_H, cw, None)),
+            fading_layer(t.t(&[
+                (load, 1.0),
+                (load + 200.0, 0.0),
+                (loaded, 0.0),
+                (loaded + 320.0, 1.0),
+            ]))
+            .top(px(t.t(&[
+                (load + 200.0, 0.0),
+                (loaded, 6.0 * s),
+                (loaded + 340.0, 0.0),
+            ])))
+            .child(page(ck, &NOTES, TOOLBAR_H, cw, None)),
         )
         .into_any_element();
     let o = SceneOpts {
@@ -3807,8 +3807,7 @@ fn links(k: Kit, phase: f32, opts: &SceneOpts, little: bool) -> AnyElement {
         fill()
             .child(page(ck, &TRIP, TOOLBAR_H, card_w, None))
             .child(
-                fill()
-                    .opacity(t.fade_in(640.0, 300.0))
+                fading_layer(t.fade_in(640.0, 300.0))
                     .child(page(ck, &NOTES, TOOLBAR_H, card_w, None)),
             )
             .into_any_element()
@@ -3934,6 +3933,7 @@ fn links(k: Kit, phase: f32, opts: &SceneOpts, little: bool) -> AnyElement {
             .top(px((float.y + (float.h - fh) / 2.0) * s + dy))
             .w(px(fw * s))
             .h(px(fh * s))
+            .opacity_group()
             .opacity(t.fade_in(560.0, 220.0))
             .child(app_window(
                 fk,
@@ -4121,6 +4121,114 @@ mod tests {
         focus.show(Some("layout.color".into()));
         assert_eq!(focus.current(), None);
         assert_eq!(preview_for("quit", "false"), Some(PreviewId::QuitFresh));
+    }
+
+    #[gpui::test]
+    fn preview_fades_keep_the_page_opaque_inside_the_fading_layer(cx: &mut gpui::TestAppContext) {
+        struct Preview {
+            host: Arc<crate::mock::MockUiHost>,
+            mock: MockWindow,
+            accent: RgbaColor,
+            focus: Option<PreviewId>,
+            now: Instant,
+        }
+
+        impl Render for Preview {
+            fn render(&mut self, _: &mut gpui::Window, _: &mut Context<Self>) -> impl IntoElement {
+                let inputs = MockInputs {
+                    settings: &Settings::default(),
+                    accent: self.accent,
+                    custom: None,
+                    system_dark: true,
+                };
+                self.mock
+                    .render(
+                        self.host.as_ref(),
+                        &inputs,
+                        self.focus,
+                        DESIGN_W,
+                        DESIGN_H,
+                        self.now,
+                    )
+                    .0
+            }
+        }
+
+        let start = Instant::now();
+        let window = cx.add_window(|_, _| Preview {
+            host: crate::mock::MockUiHost::fresh(),
+            mock: MockWindow::new(),
+            accent: ProfileColor::Plum.spec().swatch,
+            focus: None,
+            now: start,
+        });
+        let page = c(MockLook::new(true, ProfileColor::Plum.spec().swatch).page);
+        let mut frame = |ms, focus, accent| {
+            window
+                .update(cx, |view, window, cx| {
+                    view.now = start + Duration::from_millis(ms);
+                    view.focus = focus;
+                    view.accent = accent;
+                    window.refresh();
+                    cx.notify();
+                })
+                .unwrap();
+            cx.run_until_parked();
+            window
+                .update(cx, |_, window, _| {
+                    window.rendered_scene().groups.iter().any(|group| {
+                        group.alpha > 0.0
+                            && group.alpha < 1.0
+                            && group
+                                .content
+                                .borrow()
+                                .quads
+                                .iter()
+                                .any(|quad| quad.background.as_solid() == Some(page))
+                    })
+                })
+                .unwrap()
+        };
+        let blue = ProfileColor::Blue.spec().swatch;
+        frame(0, None, ProfileColor::Plum.spec().swatch);
+        frame(10, None, blue);
+        assert!(frame(100, None, blue), "accent change");
+        let tabs = Some(PreviewId::TabsSidebar);
+        frame(500, tabs, blue);
+        assert!(frame(600, tabs, blue), "tab layout");
+        assert!(frame(1100, tabs, blue), "sample page swap");
+        assert!(!frame(1500, tabs, blue), "settled preview");
+        frame(1600, None, blue);
+        assert!(frame(1700, None, blue), "leaving the tab demo");
+        let command = Some(PreviewId::CmdlCentred);
+        frame(1900, command, blue);
+        assert!(frame(2000, command, blue), "command bar");
+        for (index, id) in PreviewId::ALL.into_iter().enumerate() {
+            let at = 2200 + index as u64 * 400;
+            frame(at, Some(id), blue);
+            assert!(frame(at + 100, Some(id), blue), "{id:?}");
+            frame(at + 120, None, blue);
+            assert!(frame(at + 160, None, blue), "interrupted {id:?}");
+        }
+    }
+
+    #[test]
+    fn changing_intensity_updates_the_backdrop_without_recoloring_the_page() {
+        let accent = ProfileColor::Blue.spec().swatch;
+        let mut inputs = MockInputs {
+            settings: &Settings::default(),
+            accent,
+            custom: Some(Arc::new(crate::theme_editor::preset_starting_theme(accent))),
+            system_dark: true,
+        };
+        let mut mock = MockWindow::new();
+        let before = mock.look(true, &inputs);
+        Arc::make_mut(inputs.custom.as_mut().unwrap())
+            .look
+            .intensity = 0.0;
+        let after = mock.look(true, &inputs);
+        assert_ne!(before.tint, after.tint);
+        assert_eq!(before.page, after.page);
     }
 
     #[test]

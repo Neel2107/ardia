@@ -227,10 +227,7 @@ impl OnboardingWindowView {
                 now,
             );
             running |= mock_running;
-            div()
-                .absolute()
-                .inset_0()
-                .opacity(mock_opacity)
+            super::mock::fading_layer(mock_opacity)
                 .flex()
                 .items_center()
                 .justify_center()
@@ -251,11 +248,8 @@ impl OnboardingWindowView {
             .map(|(key, live, t)| {
                 let body = self.overlay_body(key, flow_cx, window, cx);
                 let scale = LAYER_RISE + (1.0 - LAYER_RISE) * t;
-                div()
-                    .absolute()
-                    .inset_0()
+                super::mock::fading_layer(t)
                     .p(px(PANE_PAD))
-                    .opacity(t)
                     .scale(scale)
                     .when(!live, |this| this.occlude())
                     .flex()
