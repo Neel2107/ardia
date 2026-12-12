@@ -148,21 +148,6 @@ pub(super) fn shoot_the_control_pill() {
         });
         shot.settle();
         shot.save(&format!("control-pill-{look}"), 0, 2000);
-        let stop = super::input::bounds_of(&mut shot, "control-pill-stop");
-        let away = stop.center() - gpui::point(Pixels::from(0.0), Pixels::from(200.0));
-        super::input::drive(
-            &mut shot,
-            &format!("control-pill-hover-{look}"),
-            vec![
-                super::input::Step::Wait(2),
-                super::input::Step::Move(stop.center()),
-                super::input::Step::Wait(14),
-                super::input::Step::Move(away),
-                super::input::Step::Wait(14),
-            ],
-            1280,
-            820,
-        );
     }
 }
 

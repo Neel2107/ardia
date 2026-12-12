@@ -25,9 +25,11 @@ use crate::primitives::glass_states::{
     GLASS_CONTROL_GROUP, GlassBacking, GlassStates, stateful_glass,
 };
 use crate::primitives::icons::{Icon, icon};
+use crate::primitives::tokens::capsule;
 use crate::scale::px;
 use crate::window::agent_mark::agent_mark;
 use crate::window::chrome::Chrome;
+use crate::window::control_pill_hide::{HideReveal, hide_button};
 use crate::window::layout::{ChromeLayout, Rect};
 use crate::window::motion::{Curve, Motion};
 
@@ -801,20 +803,10 @@ struct ControlPresence {
     reduce_motion: bool,
     hide_at: Option<Instant>,
     appear: Option<Motion>,
-    hide_button: Option<Motion>,
+    hide_button: HideReveal,
 }
 
 impl ControlPresence {
-    fn hover(&mut self, hovered: bool, now: Instant) {
-        let shown = if hovered { 1.0 } else { 0.0 };
-        let hide_button = self.hide_button.get_or_insert(Motion::rest(0.0));
-        if self.reduce_motion {
-            hide_button.snap(shown);
-        } else {
-            hide_button.go(shown, CONTROL_PILL_MOTION, Curve::EaseOut, now);
-        }
-    }
-
     fn sync(&mut self, control: &ProgramControl, reduce_motion: bool, now: Instant) -> bool {
         self.reduce_motion = reduce_motion;
         let appear = self.appear.get_or_insert(Motion::rest(0.0));
@@ -848,7 +840,7 @@ impl ControlPresence {
             self.shown = None;
         }
         if appear.target() <= 0.0 && !appear.running(now) {
-            self.hide_button = None;
+            self.hide_button = HideReveal::default();
         }
         if let Some(shown) = self.shown.as_mut() {
             shown.connected = control.connected;
@@ -856,7 +848,7 @@ impl ControlPresence {
         }
         self.hide_at.is_some()
             || appear.running(now)
-            || self.hide_button.is_some_and(|shown| shown.running(now))
+            || self.hide_button.running(now)
             || (!self.live && self.shown.is_some())
     }
 
@@ -1038,7 +1030,10 @@ impl PaneOverlays {
                 self.control.dismissed(now);
                 host.dismiss_control_pill();
             }
-            PaneOverlayMsg::ControlPillHover(hovered) => self.control.hover(hovered, now),
+            PaneOverlayMsg::ControlPillHover(hovered) => {
+                let reduce_motion = self.control.reduce_motion;
+                self.control.hide_button.hover(hovered, reduce_motion, now)
+            }
             PaneOverlayMsg::AnswerHandoff { tab, id, done } => host.answer_handoff(tab, id, done),
             PaneOverlayMsg::TakeOverHandoff { tab, id } => host.take_over_handoff(tab, id),
             PaneOverlayMsg::Pager { .. } => {}
@@ -1136,15 +1131,13 @@ impl PaneOverlays {
         if let Some(control) = self.control.shown.as_ref() {
             let appear = self.control.appear.map_or(0.0, |a| a.value(now));
             if appear > 0.0 {
-                out.push(crate::window::control_pill::control_pill(
+                out.push(control_pill(
                     c,
                     page,
                     control,
                     appear,
                     self.control.interactive(),
-                    self.control
-                        .hide_button
-                        .map_or(0.0, |shown| shown.value(now)),
+                    self.control.hide_button.width(now),
                     self.control.reduce_motion,
                 ));
             }
@@ -1685,7 +1678,7 @@ fn loading_glow(c: &Chrome, page: Rect, frame: LoadFrame) -> AnyElement {
         .into_any_element()
 }
 
-pub(super) fn control_pill_badge(c: &Chrome, control: &ProgramControl, line: &str) -> AnyElement {
+fn control_pill_badge(c: &Chrome, control: &ProgramControl, line: &str) -> AnyElement {
     let p = *c.p;
     let caller = control.caller.as_ref();
     let app_icon = caller
@@ -1731,6 +1724,95 @@ pub(super) fn control_pill_badge(c: &Chrome, control: &ProgramControl, line: &st
         .justify_center()
         .tooltip(tooltip(line.to_owned().into(), &p))
         .child(badge)
+        .into_any_element()
+}
+
+fn control_pill(
+    c: &Chrome,
+    page: Rect,
+    control: &ProgramControl,
+    appear: f32,
+    live: bool,
+    hide_width: f32,
+    reduce_motion: bool,
+) -> AnyElement {
+    let (lead, name, rest) = control_line(control.caller.as_ref());
+    let line = format!("{lead}{name}{rest}");
+    let stop_button = {
+        let button = PillButton::new("control-pill-stop", "Stop", c.p)
+            .chip()
+            .height(CONTROL_STOP_HEIGHT);
+        if live {
+            button.on_click(
+                c.emit
+                    .click(Msg::PaneOverlay(PaneOverlayMsg::StopProgramControl)),
+            )
+        } else {
+            button
+        }
+    };
+    let hover = c.emit.clone();
+    let row = div()
+        .id("control-pill-row")
+        .a11y(Role::Alert, line.clone())
+        .h(px(CONTROL_PILL_HEIGHT))
+        .min_w_0()
+        .max_w_full()
+        .flex()
+        .flex_row()
+        .items_center()
+        .gap(px(space::S))
+        .pl(px(space::S))
+        .pr(px(space::XS))
+        .child(control_pill_badge(c, control, &line))
+        .child(
+            div()
+                .flex_none()
+                .flex()
+                .flex_row()
+                .items_center()
+                .child(
+                    div()
+                        .debug_selector(|| "control-pill-stop".into())
+                        .child(stop_button),
+                )
+                .child(hide_button(c, live, hide_width)),
+        );
+    let slide = if reduce_motion {
+        0.0
+    } else {
+        8.0 * (1.0 - appear)
+    };
+    div()
+        .absolute()
+        .debug_selector(|| "control-pill".into())
+        .left(px(page.x + space::L))
+        .w(px((page.w - 2.0 * space::L).max(0.0)))
+        .top(px(page.y + page.h
+            - CONTROL_PILL_BOTTOM
+            - CONTROL_PILL_HEIGHT
+            + slide))
+        .flex()
+        .justify_center()
+        .opacity(appear)
+        .child(
+            glass_panel(
+                "control-pill-shell",
+                c.look.glass,
+                capsule(CONTROL_PILL_HEIGHT),
+                c.p,
+            )
+            .debug_selector(|| "control-pill-shell".into())
+            .on_hover(move |hovered, window, cx| {
+                let msg = PaneOverlayMsg::ControlPillHover(*hovered);
+                hover.send(Msg::PaneOverlay(msg), window, cx)
+            })
+            .mr(px(-hide_width))
+            .min_w_0()
+            .max_w_full()
+            .flex()
+            .child(row),
+        )
         .into_any_element()
 }
 
