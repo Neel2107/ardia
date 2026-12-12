@@ -173,7 +173,10 @@ fn live_previews_revert_on_skip_and_stay_on_confirm() {
     );
     assert!(confirmed.contains(&Effect::WindowLayout(ardia_state::model::TabLayout::Top)));
     assert!(kept.baseline.is_empty());
-    assert_eq!(kept.picked_lines(), vec!["Tabs along the top".to_owned()]);
+    assert_eq!(
+        kept.picked,
+        vec![(QuestionId::Tabs, vec!["Tabs along the top".to_owned()])]
+    );
 }
 
 #[test]

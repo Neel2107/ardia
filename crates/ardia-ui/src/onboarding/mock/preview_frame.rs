@@ -1,15 +1,13 @@
-use super::super::preview::{STYLE_STAGE_H, STYLE_STAGE_W};
 use super::*;
 
 #[derive(Clone, Copy)]
 pub(in crate::onboarding) struct PreviewFrame {
     pub(super) browser: Geo,
     pub pins: Option<Pins>,
-    pub desktop: Option<Navigation>,
     pub width: f32,
     pub height: f32,
     pub style: f32,
-    pub scale: f32,
+    pub new_tab: f32,
     pub diagnostics: Option<(bool, f32)>,
     offset: f32,
 }
@@ -26,22 +24,53 @@ impl PreviewFrame {
         Self {
             browser,
             pins: None,
-            desktop: None,
-            width: mix(w, STYLE_STAGE_W, style),
-            height: mix(h, STYLE_STAGE_H, style),
-            scale: mix(browser.s, 1.0, style),
+            width: w,
+            height: h,
+            new_tab: 0.0,
             diagnostics: None,
-            offset: (INSET_TOP - INSET_BOTTOM) * 0.5 * (1.0 - style),
+            offset: (INSET_TOP - INSET_BOTTOM) * 0.5,
             style,
         }
     }
 
-    pub(super) fn browser_opacity(self) -> f32 {
-        (1.0 - self.style / 0.6).max(0.0)
-    }
-
-    pub(in crate::onboarding) fn style_opacity(self) -> f32 {
-        ((self.style - 0.25) / 0.75).max(0.0)
+    pub(super) fn browser_content(
+        self,
+        k: Kit,
+        motion: &Values,
+        inset: f32,
+        accent: RgbaColor,
+    ) -> AnyElement {
+        let slots = |active| {
+            self.pins
+                .map(|pins| pins.slots(k, motion, active))
+                .unwrap_or_default()
+        };
+        let welcome = || {
+            window_state(
+                k,
+                &Values {
+                    site: 0.0,
+                    ..*motion
+                },
+                inset,
+                Slots {
+                    welcome: Some(nearest_preset(accent)),
+                    crumb: Some(None),
+                    ..slots(BLANK)
+                },
+            )
+        };
+        if self.new_tab == 1.0 {
+            return welcome();
+        }
+        let regular = window_state(k, motion, inset, slots(tab(0)));
+        if self.new_tab == 0.0 {
+            return regular;
+        }
+        fill()
+            .child(regular)
+            .child(fading_layer(self.new_tab).child(welcome()))
+            .into_any_element()
     }
 
     pub(super) fn compose(
@@ -50,28 +79,15 @@ impl PreviewFrame {
         motion: &Values,
         inset: f32,
         browser: Option<Div>,
-        style: Option<AnyElement>,
     ) -> AnyElement {
-        let mut frame = k;
-        frame.g.s = self.scale;
         let edge = RgbaColor::hexa(if k.look.dark { 0xFFFFFF2E } else { 0x0000002A });
-        let t = self.style;
         let (x, y) = light_origin(motion, inset);
         let content = fill()
-            .rounded(px((DEFAULT_WINDOW_CORNER_RADIUS * self.scale
-                - FRAME_BORDER)
-                .max(0.0)))
+            .rounded(px(
+                (DEFAULT_WINDOW_CORNER_RADIUS * k.g.s - FRAME_BORDER).max(0.0)
+            ))
             .overflow_hidden()
-            .children(browser.map(|body| {
-                if t == 0.0 {
-                    body
-                } else {
-                    fading_layer(self.browser_opacity())
-                        .w(px(self.browser.w * self.browser.s))
-                        .h(px(self.browser.h * self.browser.s))
-                        .child(body)
-                }
-            }))
+            .children(browser)
             .when_some(self.diagnostics, |el, (sharing, opacity)| {
                 let tab = window_state(
                     k,
@@ -91,17 +107,14 @@ impl PreviewFrame {
                     el.child(fading_layer(opacity).child(tab))
                 }
             })
-            .children(style.map(|body| fading_layer(self.style_opacity()).child(body)))
-            .when(k.external_lights, |el| {
-                el.child(lights(frame, mix(x, 29.0, t), mix(y, 24.0, t)))
-            });
+            .when(k.external_lights, |el| el.child(lights(k, x, y)));
         div()
             .relative()
             .flex_none()
             .w(px(self.width))
             .h(px(self.height))
             .child(
-                window_frame(frame, edge, DEFAULT_WINDOW_CORNER_RADIUS)
+                window_frame(k, edge, DEFAULT_WINDOW_CORNER_RADIUS)
                     .top(px(self.offset))
                     .left_0()
                     .size_full()
@@ -124,18 +137,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn preview_bounds_preserve_the_browser_and_style_endpoints() {
-        let full = PreviewFrame::new(760.0, 536.0, 0.0);
-        let style = PreviewFrame::new(760.0, 536.0, 1.0);
-        assert_eq!((full.width, full.height, full.offset), (744.0, 518.0, -4.0));
-        assert_eq!(
-            (style.width, style.height, style.offset),
-            (420.0, 380.0, 0.0)
-        );
-        let mid = PreviewFrame::new(760.0, 536.0, 0.5);
-        assert_eq!((mid.width, mid.height, mid.offset), (582.0, 449.0, -2.0));
-        assert_eq!(full.browser, mid.browser);
-        assert_eq!(full.browser, style.browser);
-        assert!(full.scale < mid.scale && mid.scale < style.scale);
+    fn appearance_controls_never_resize_or_move_the_browser() {
+        for (w, h) in [(760.0, 536.0), (420.0, 300.0)] {
+            let full = PreviewFrame::new(w, h, 0.0);
+            for progress in [0.0, 0.25, 0.5, 0.75, 1.0] {
+                let frame = PreviewFrame::new(w, h, progress);
+                assert_eq!(frame.browser, full.browser);
+                assert_eq!(
+                    (frame.width, frame.height, frame.offset),
+                    (w - 16., h - 18., -4.)
+                );
+            }
+        }
     }
 }
