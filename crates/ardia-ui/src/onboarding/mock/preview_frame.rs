@@ -8,6 +8,7 @@ pub(in crate::onboarding) struct PreviewFrame {
     pub height: f32,
     pub style: f32,
     pub new_tab: f32,
+    pub dim: f32,
     pub diagnostics: Option<(bool, f32)>,
     offset: f32,
 }
@@ -27,6 +28,7 @@ impl PreviewFrame {
             width: w,
             height: h,
             new_tab: 0.0,
+            dim: 0.0,
             diagnostics: None,
             offset: (INSET_TOP - INSET_BOTTOM) * 0.5,
             style,
@@ -82,10 +84,9 @@ impl PreviewFrame {
     ) -> AnyElement {
         let edge = RgbaColor::hexa(if k.look.dark { 0xFFFFFF2E } else { 0x0000002A });
         let (x, y) = light_origin(motion, inset);
+        let radius = px((DEFAULT_WINDOW_CORNER_RADIUS * k.g.s - FRAME_BORDER).max(0.0));
         let content = fill()
-            .rounded(px(
-                (DEFAULT_WINDOW_CORNER_RADIUS * k.g.s - FRAME_BORDER).max(0.0)
-            ))
+            .rounded(radius)
             .overflow_hidden()
             .children(browser)
             .when_some(self.diagnostics, |el, (sharing, opacity)| {
@@ -107,7 +108,10 @@ impl PreviewFrame {
                     el.child(fading_layer(opacity).child(tab))
                 }
             })
-            .when(k.external_lights, |el| el.child(lights(k, x, y)));
+            .when(k.external_lights, |el| el.child(lights(k, x, y)))
+            .when(self.dim > 0., |el| {
+                el.child(fill().rounded(radius).bg(c(RgbaColor::black(self.dim))))
+            });
         div()
             .relative()
             .flex_none()

@@ -90,7 +90,7 @@ pub(super) struct Frame {
     pub progress: f32,
     pub running: bool,
     open: f32,
-    terminal: f32,
+    pub(super) terminal: f32,
     drag_x: Option<f32>,
     pinned: f32,
     slot: f32,
@@ -204,7 +204,13 @@ impl Desktop {
             Action::Login => choices.login && self.signing_in.is_none(),
             _ => true,
         };
-        aim(&mut self.window, !home || open, OPEN, still, now);
+        aim(
+            &mut self.window,
+            !home || open || self.terminal.target() > 0.,
+            OPEN,
+            still,
+            now,
+        );
         if !home || still {
             self.zoom.snap(0.0);
             self.pointer.snap(0.0);
@@ -712,6 +718,20 @@ mod tests {
             let restored = desktop.update(true, CHOICES, now + DOCK_MOVE, true);
             assert_eq!(restored.slot, index as f32);
         }
+    }
+
+    #[test]
+    fn terminal_restores_the_browser_after_previewing_login_off() {
+        let mut desktop = Desktop::default();
+        let now = Instant::now();
+        desktop.update(true, CHOICES, now, true);
+        desktop.show(Action::Login, now);
+        assert_eq!(desktop.update(true, CHOICES, now, true).open, 0.);
+        desktop.terminal.snap(1.);
+        let frame = desktop.update(true, CHOICES, now, true);
+        assert_eq!((frame.open, frame.terminal, frame.running), (1., 1., false));
+        desktop.terminal.snap(0.);
+        assert_eq!(desktop.update(true, CHOICES, now, true).open, 0.);
     }
 
     #[test]

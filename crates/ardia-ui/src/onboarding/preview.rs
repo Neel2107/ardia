@@ -78,12 +78,22 @@ impl Stage {
     ) -> bool {
         let first = !self.placed;
         self.placed = true;
-        for (motion, id, curve) in [
-            (&mut self.style, QuestionId::Style, Curve::EaseInOutQuad),
-            (&mut self.new_tab, QuestionId::Outro, Curve::EaseInOutQuad),
-            (&mut self.diagnostics, QuestionId::Crash, Curve::EaseOut),
+        let new_tab = question == Some(QuestionId::Outro)
+            || (question == Some(QuestionId::Plugins) && overlay.is_none());
+        for (motion, active, curve) in [
+            (
+                &mut self.style,
+                question == Some(QuestionId::Style),
+                Curve::EaseInOutQuad,
+            ),
+            (&mut self.new_tab, new_tab, Curve::EaseInOutQuad),
+            (
+                &mut self.diagnostics,
+                question == Some(QuestionId::Crash),
+                Curve::EaseOut,
+            ),
         ] {
-            let target = if question == Some(id) { 1.0 } else { 0.0 };
+            let target = if active { 1.0 } else { 0.0 };
             if first || still || self.mock_shown.value(now) == 0.0 {
                 motion.snap(target);
             } else if overlay.is_none() && motion.target() != target {
@@ -236,6 +246,7 @@ impl OnboardingWindowView {
                 self.stage.style.value(now),
             );
             viewport.new_tab = self.stage.new_tab.value(now);
+            viewport.dim = desktop.terminal * 0.14;
             let diagnostics = self.stage.diagnostics.value(now);
             viewport.diagnostics = (diagnostics > 0.0).then(|| (self.share(), diagnostics));
             if cfg!(target_os = "macos")
@@ -467,23 +478,46 @@ mod frame_tests {
     use super::*;
 
     #[test]
-    fn welcome_opens_in_the_same_window_even_when_skipping_extras() {
+    fn terminal_prepares_the_same_new_tab_that_expands_on_welcome() {
         let start = Instant::now();
-        for previous in [QuestionId::Default, QuestionId::Plugins] {
-            let mut stage = Stage::default();
-            stage.aim(None, Some(previous), false, start);
-            let welcome = Some(QuestionId::Outro);
-            stage.aim(Overlay::of(welcome), welcome, false, start);
-            let turn = start + PREVIEW_SWAP / 2;
-            assert!(stage.layers.is_empty());
-            assert_eq!(stage.mock_shown.value(turn), 1.0);
-            assert_eq!(stage.new_tab.value(turn), 0.5);
-            stage.aim(None, Some(previous), false, turn);
-            assert_eq!(stage.new_tab.value(turn), 0.5);
-            assert_eq!(stage.new_tab.value(turn + PREVIEW_SWAP), 0.0);
-            assert!(!stage.aim(Overlay::of(welcome), welcome, true, turn + PREVIEW_SWAP));
-            assert_eq!(stage.new_tab.value(turn + PREVIEW_SWAP), 1.0);
-        }
+        let mut stage = Stage::default();
+        let home = Some(QuestionId::Default);
+        let terminal = Some(QuestionId::Plugins);
+        let welcome = Some(QuestionId::Outro);
+        stage.aim(None, home, false, start);
+        stage.aim(None, terminal, false, start);
+        let turn = start + PREVIEW_SWAP / 2;
+        assert_eq!(stage.new_tab.value(turn), 0.5);
+        stage.aim(None, welcome, false, turn);
+        assert_eq!(stage.new_tab.value(turn), 0.5);
+        let end = start + PREVIEW_SWAP;
+        assert_eq!(stage.new_tab.value(end), 1.0);
+        assert!(!stage.aim(None, terminal, false, end));
+        assert_eq!(stage.new_tab.value(end + PREVIEW_SWAP), 1.0);
+        stage.aim(None, home, false, end);
+        assert_eq!(stage.new_tab.value(end + PREVIEW_SWAP), 0.0);
+        assert!(!stage.aim(None, terminal, true, end + PREVIEW_SWAP));
+        assert_eq!(stage.new_tab.value(end + PREVIEW_SWAP), 1.0);
+        assert!(stage.layers.is_empty());
+    }
+
+    #[test]
+    fn welcome_opens_in_the_same_window_when_skipping_extras() {
+        let start = Instant::now();
+        let mut stage = Stage::default();
+        let home = Some(QuestionId::Default);
+        let welcome = Some(QuestionId::Outro);
+        stage.aim(None, home, false, start);
+        stage.aim(Overlay::of(welcome), welcome, false, start);
+        let turn = start + PREVIEW_SWAP / 2;
+        assert!(stage.layers.is_empty());
+        assert_eq!(stage.mock_shown.value(turn), 1.0);
+        assert_eq!(stage.new_tab.value(turn), 0.5);
+        stage.aim(None, home, false, turn);
+        assert_eq!(stage.new_tab.value(turn), 0.5);
+        assert_eq!(stage.new_tab.value(turn + PREVIEW_SWAP), 0.0);
+        assert!(!stage.aim(Overlay::of(welcome), welcome, true, turn + PREVIEW_SWAP));
+        assert_eq!(stage.new_tab.value(turn + PREVIEW_SWAP), 1.0);
     }
 
     #[test]
