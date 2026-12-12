@@ -25,7 +25,6 @@ use crate::primitives::glass_states::{
     GLASS_CONTROL_GROUP, GlassBacking, GlassStates, stateful_glass,
 };
 use crate::primitives::icons::{Icon, icon};
-use crate::primitives::tokens::capsule;
 use crate::scale::px;
 use crate::window::chrome::Chrome;
 use crate::window::layout::{ChromeLayout, Rect};
@@ -89,9 +88,6 @@ pub const CONTROL_PILL_HEIGHT: f32 = 32.0;
 pub const CONTROL_PILL_BOTTOM: f32 = 12.0;
 pub const CONTROL_DOT: f32 = 20.0;
 pub const CONTROL_STOP_HEIGHT: f32 = 24.0;
-pub const CONTROL_HIDE_BOX: f32 = 18.0;
-pub const CONTROL_HIDE_GLYPH: f32 = 8.0;
-pub const CONTROL_HIDE_OVERHANG: f32 = 8.0;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NavigationStep {
@@ -813,20 +809,16 @@ struct ControlPresence {
     reduce_motion: bool,
     hide_at: Option<Instant>,
     appear: Option<Motion>,
-    hovered_shell: bool,
-    hovered_hide: bool,
+    hovered: Option<ControlPillPart>,
 }
 
 impl ControlPresence {
     fn hover(&mut self, part: ControlPillPart, hovered: bool) {
-        match part {
-            ControlPillPart::Shell => self.hovered_shell = hovered,
-            ControlPillPart::Hide => self.hovered_hide = hovered,
+        if hovered {
+            self.hovered = Some(part);
+        } else if self.hovered == Some(part) {
+            self.hovered = None;
         }
-    }
-
-    fn hovered(&self) -> bool {
-        self.hovered_shell || self.hovered_hide
     }
 
     fn sync(&mut self, control: &ProgramControl, reduce_motion: bool, now: Instant) -> bool {
@@ -862,8 +854,7 @@ impl ControlPresence {
             self.shown = None;
         }
         if appear.target() <= 0.0 && !appear.running(now) {
-            self.hovered_shell = false;
-            self.hovered_hide = false;
+            self.hovered = None;
         }
         if let Some(shown) = self.shown.as_mut() {
             shown.connected = control.connected;
@@ -1150,13 +1141,13 @@ impl PaneOverlays {
         if let Some(control) = self.control.shown.as_ref() {
             let appear = self.control.appear.map_or(0.0, |a| a.value(now));
             if appear > 0.0 {
-                out.push(control_pill(
+                out.push(crate::window::control_pill::control_pill(
                     c,
                     page,
                     control,
                     appear,
                     self.control.interactive(),
-                    self.control.hovered(),
+                    self.control.hovered.is_some(),
                     self.control.reduce_motion,
                 ));
             }
@@ -1697,7 +1688,7 @@ fn loading_glow(c: &Chrome, page: Rect, frame: LoadFrame) -> AnyElement {
         .into_any_element()
 }
 
-fn control_pill_badge(c: &Chrome, control: &ProgramControl, line: &str) -> AnyElement {
+pub(super) fn control_pill_badge(c: &Chrome, control: &ProgramControl, line: &str) -> AnyElement {
     let p = *c.p;
     let app_icon = control
         .caller
@@ -1744,152 +1735,6 @@ fn control_pill_badge(c: &Chrome, control: &ProgramControl, line: &str) -> AnyEl
             &p,
         ))
         .child(badge)
-        .into_any_element()
-}
-
-fn control_pill(
-    c: &Chrome,
-    page: Rect,
-    control: &ProgramControl,
-    appear: f32,
-    live: bool,
-    hovered: bool,
-    reduce_motion: bool,
-) -> AnyElement {
-    let p = *c.p;
-    let (lead, name, rest) = control_line(control.caller.as_ref());
-    let line = format!("{lead}{name}{rest}");
-    let stop_button = {
-        let button = PillButton::new("control-pill-stop", "Stop", c.p)
-            .chip()
-            .height(CONTROL_STOP_HEIGHT);
-        if live {
-            button.on_click(
-                c.emit
-                    .click(Msg::PaneOverlay(PaneOverlayMsg::StopProgramControl)),
-            )
-        } else {
-            button
-        }
-    };
-    let hide_button = {
-        let button =
-            crate::primitives::controls::IconButton::new("control-pill-hide", Icon::XMark, c.p)
-                .square(CONTROL_HIDE_BOX, capsule(CONTROL_HIDE_BOX))
-                .glyph(CONTROL_HIDE_GLYPH)
-                .color(p.text_secondary)
-                .disabled(!live)
-                .tooltip("Hide control pill", c.p);
-        if live {
-            let emit = c.emit.clone();
-            button.on_click(move |_, window, cx| {
-                emit.send(
-                    Msg::PaneOverlay(PaneOverlayMsg::DismissControlPill),
-                    window,
-                    cx,
-                )
-            })
-        } else {
-            button
-        }
-    };
-    let hover = |part| {
-        let emit = c.emit.clone();
-        move |hovered: &bool, window: &mut Window, cx: &mut App| {
-            emit.send(
-                Msg::PaneOverlay(PaneOverlayMsg::ControlPillHover {
-                    part,
-                    hovered: *hovered,
-                }),
-                window,
-                cx,
-            )
-        }
-    };
-    let hide_corner = capsule(CONTROL_HIDE_BOX);
-    let hide = div()
-        .absolute()
-        .left(px(-CONTROL_HIDE_OVERHANG))
-        .top(px(-CONTROL_HIDE_OVERHANG))
-        .debug_selector(|| "control-pill-hide".into())
-        .child(if hovered {
-            glass_panel("control-pill-hide-plate", c.look.glass, hide_corner, c.p)
-                .on_hover(hover(ControlPillPart::Hide))
-                .child(hide_button)
-                .into_any_element()
-        } else {
-            div()
-                .id("control-pill-hide-plate")
-                .opacity(0.0)
-                .on_hover(hover(ControlPillPart::Hide))
-                .child(hide_button)
-                .into_any_element()
-        });
-    let row = div()
-        .id("control-pill-row")
-        .a11y(Role::Alert, line.clone())
-        .h(px(CONTROL_PILL_HEIGHT))
-        .min_w_0()
-        .max_w_full()
-        .flex()
-        .flex_row()
-        .items_center()
-        .gap(px(space::S))
-        .pl(px(space::S))
-        .pr(px(space::XS))
-        .child(control_pill_badge(c, control, &line))
-        .child(
-            div()
-                .flex_none()
-                .flex()
-                .flex_row()
-                .items_center()
-                .gap(px(space::XS))
-                .child(
-                    div()
-                        .debug_selector(|| "control-pill-stop".into())
-                        .child(stop_button),
-                ),
-        );
-    let slide = if reduce_motion {
-        0.0
-    } else {
-        8.0 * (1.0 - appear)
-    };
-    div()
-        .absolute()
-        .debug_selector(|| "control-pill".into())
-        .left(px(page.x + space::L))
-        .w(px((page.w - 2.0 * space::L).max(0.0)))
-        .top(px(page.y + page.h
-            - CONTROL_PILL_BOTTOM
-            - CONTROL_PILL_HEIGHT
-            + slide))
-        .flex()
-        .justify_center()
-        .opacity(appear)
-        .child(
-            div()
-                .relative()
-                .min_w_0()
-                .max_w_full()
-                .flex()
-                .child(
-                    glass_panel(
-                        "control-pill-shell",
-                        c.look.glass,
-                        capsule(CONTROL_PILL_HEIGHT),
-                        c.p,
-                    )
-                    .debug_selector(|| "control-pill-shell".into())
-                    .on_hover(hover(ControlPillPart::Shell))
-                    .min_w_0()
-                    .max_w_full()
-                    .flex()
-                    .child(row),
-                )
-                .child(hide),
-        )
         .into_any_element()
 }
 
