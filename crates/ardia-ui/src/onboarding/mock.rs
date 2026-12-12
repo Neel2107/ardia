@@ -3,6 +3,12 @@
     reason = "every onboarding scene takes its Tracker and Shape by reference; changing all scene signatures is its own change"
 )]
 
+mod diagnostics;
+mod pins;
+pub(super) use pins::Pins;
+mod preview_frame;
+pub(super) use preview_frame::PreviewFrame;
+
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -1035,21 +1041,19 @@ impl MockWindow {
         }
     }
 
-    pub fn render(
+    pub(super) fn render(
         &mut self,
         host: &dyn UiHost,
         inputs: &MockInputs,
         focus: Option<PreviewId>,
-        width: f32,
-        height: f32,
+        viewport: PreviewFrame,
+        style: Option<AnyElement>,
         now: Instant,
     ) -> (AnyElement, bool) {
         let shape = Shape::of(inputs.settings);
         let dark = shape.dark_mode.unwrap_or(inputs.system_dark);
         self.aim(&shape, dark, inputs.accent, focus, now);
-        let inner_w = (width - INSET_X * 2.0).max(1.0);
-        let inner_h = (height - INSET_TOP - INSET_BOTTOM).max(1.0);
-        let g = Geo::of(inner_w, inner_h);
+        let g = viewport.browser;
         let look = self.look(dark, inputs);
         if inputs.custom.is_some() {
             self.accent = None;
@@ -1067,18 +1071,30 @@ impl MockWindow {
             || self.accent_fade.is_some();
         let frame = Kit {
             g,
+            external_lights: viewport.style > 0.0
+                || viewport.diagnostics.is_some()
+                || self.layers.is_empty(),
             look: &look,
             host,
             page_radius: card_radius(shape.frame),
             toolbar_height: TOOLBAR_H * (1.0 - motion.addr),
         };
+        if viewport.browser_opacity() == 0.0
+            || viewport.diagnostics.is_some_and(|(_, alpha)| alpha == 1.0)
+        {
+            return (
+                viewport.compose(frame, &motion, shape.frame, None, style),
+                running,
+            );
+        }
         let base = |look: &MockLook| {
-            window_state(
-                frame.with_look(look),
-                &motion,
-                shape.frame,
-                Slots::default(),
-            )
+            let k = frame.with_look(look);
+            let mut slots = viewport
+                .pins
+                .map(|pins| pins.slots(k, &motion))
+                .unwrap_or_default();
+            slots.article = viewport.desktop;
+            window_state(k, &motion, shape.frame, slots)
         };
         let previous = if let Some((dark, at)) = self.dark_fade {
             Some((self.look(dark, inputs), at))
@@ -1123,27 +1139,7 @@ impl MockWindow {
                 fading_layer(layer.opacity.value(now)).child(scene(layer.id, k, phase, &opts)),
             );
         }
-        let edge = RgbaColor::hexa(if dark { 0xFFFFFF2E } else { 0x0000002A });
-        let element = div()
-            .relative()
-            .w(px(width))
-            .h(px(height))
-            .child(
-                window_frame(frame, edge, DEFAULT_WINDOW_CORNER_RADIUS)
-                    .left(px(INSET_X))
-                    .top(px(INSET_TOP))
-                    .w(px(inner_w))
-                    .h(px(inner_h))
-                    .child(
-                        div()
-                            .absolute()
-                            .inset_0()
-                            .rounded(px(DEFAULT_WINDOW_CORNER_RADIUS * g.s))
-                            .overflow_hidden()
-                            .child(window),
-                    ),
-            )
-            .into_any_element();
+        let element = viewport.compose(frame, &motion, shape.frame, Some(window), style);
         (element, running)
     }
 }
@@ -1151,6 +1147,7 @@ impl MockWindow {
 #[derive(Clone, Copy)]
 struct Kit<'a> {
     g: Geo,
+    external_lights: bool,
     page_radius: f32,
     toolbar_height: f32,
     look: &'a MockLook,
@@ -1313,6 +1310,8 @@ impl SceneOpts<'_> {
 
 #[derive(Default)]
 struct Slots {
+    sharing: Option<bool>,
+    article: Option<Article>,
     rows: Option<AnyElement>,
     chips: Option<AnyElement>,
     page: Option<AnyElement>,
@@ -1359,6 +1358,12 @@ fn lights(k: Kit, x: f32, y: f32) -> Div {
 
 fn favicon(k: Kit, t: Tab, size: f32) -> AnyElement {
     let s = k.g.s;
+    if t.host == diagnostics::TAB.host {
+        return gpui::img(crate::ntp::mark_image())
+            .size(px(size * s))
+            .flex_none()
+            .into_any_element();
+    }
     if t.icon == "plus" {
         return div()
             .flex_none()
@@ -1528,12 +1533,12 @@ fn tab_row(
     fx.apply(row).into_any_element()
 }
 
-fn rows(k: Kit, from: usize, n: usize, sel: Option<usize>, top: f32) -> AnyElement {
+fn rows(k: Kit, active: Tab, n: usize, sel: Option<usize>, top: f32) -> AnyElement {
     fill()
         .children((0..n).map(|i| {
             tab_row(
                 k,
-                tab(from + i),
+                if i == 0 { active } else { tab(i) },
                 ROW_X,
                 row_y(i, top),
                 ROW_W,
@@ -1639,13 +1644,13 @@ fn top_tab_plate(k: Kit, x: f32, site: f32, fx: Fx) -> AnyElement {
     .into_any_element()
 }
 
-fn rest_chips(k: Kit, site: f32, from: usize) -> AnyElement {
+fn rest_chips(k: Kit, site: f32, active: Tab) -> AnyElement {
     fill()
         .child(top_tab_plate(k, CHIP_X, site, Fx::default()))
         .children((0..rest_chip_count(k.g)).map(|i| {
             tab_row(
                 k,
-                tab(from + i),
+                if i == 0 { active } else { tab(i) },
                 CHIP_X + i as f32 * CHIP_STEP,
                 CHIP_TOP - 1.0,
                 CHIP_W,
@@ -1853,7 +1858,6 @@ fn window_state(k: Kit, v: &Values, frame: f32, slots: Slots) -> AnyElement {
     let s = g.s;
     let look = k.look;
     let side_card_x = SIDEBAR_W + (frame - ROW_X).max(0.0);
-    let lights_y = LIGHTS_TOOLBAR - CARD_INSET + frame;
     let lerp = |t: f32, a: f32, b: f32| a + (b - a) * t;
     let side_card_w = g.w - side_card_x - frame;
     let crumb_left = lerp(v.lay, side_card_x + CRUMB_X, frame + 118.0)
@@ -1864,12 +1868,6 @@ fn window_state(k: Kit, v: &Values, frame: f32, slots: Slots) -> AnyElement {
         );
     let crumb_top = lerp(v.lay, frame + 12.0, STRIP_H + 12.0)
         + lerp(v.addr, 0.0, FIELD.y + FIELD_CRUMB.y - (frame + 12.0));
-    let lights_dx = lerp(v.lay, 0.0, 20.75 - 25.0);
-    let lights_dy = lerp(
-        v.lay,
-        lights_y - LIGHTS_TOOLBAR,
-        LIGHTS_STRIP - LIGHTS_TOOLBAR,
-    ) + lerp(v.addr, 0.0, LIGHTS_FIELD - lights_y);
     let card = Rect::new(
         lerp(v.lay, side_card_x, frame),
         lerp(v.lay, frame, STRIP_H),
@@ -1882,19 +1880,34 @@ fn window_state(k: Kit, v: &Values, frame: f32, slots: Slots) -> AnyElement {
         h: card.h,
     };
     let ck = Kit { g: cg, ..k };
+    let active = if slots.sharing.is_some() {
+        diagnostics::TAB
+    } else {
+        tab(0)
+    };
     let rows_el = slots
         .rows
-        .unwrap_or_else(|| rows(k, 0, rest_row_count(g), Some(0), ROW_TOP));
-    let chips_el = slots.chips.unwrap_or_else(|| rest_chips(k, v.site, 0));
-    let page_el = slots
-        .page
-        .unwrap_or_else(|| page(ck, &NOTES, TOOLBAR_H, card.w, None));
+        .unwrap_or_else(|| rows(k, active, rest_row_count(g), Some(0), ROW_TOP));
+    let chips_el = slots.chips.unwrap_or_else(|| rest_chips(k, v.site, active));
+    let page_el = slots.page.unwrap_or_else(|| match slots.sharing {
+        Some(on) => diagnostics::page(ck, on),
+        None => page(
+            ck,
+            slots.article.as_ref().unwrap_or(&NOTES),
+            TOOLBAR_H,
+            card.w,
+            None,
+        ),
+    });
     let crumb_el = slots
         .crumb
-        .unwrap_or_else(|| Some(crumb(k, tab(0), &look.plain).into_any_element()));
+        .unwrap_or_else(|| Some(crumb(k, active, &look.plain).into_any_element()));
     fill()
         .child(backdrop(k, DEFAULT_WINDOW_CORNER_RADIUS))
-        .child(lights(k, 25.0 + lights_dx, LIGHTS_TOOLBAR + lights_dy))
+        .when(!k.external_lights, |el| {
+            let (x, y) = preview_frame::light_origin(v, frame);
+            el.child(lights(k, x, y))
+        })
         .child(
             fill()
                 .opacity(1.0 - v.lay)
@@ -4124,8 +4137,8 @@ mod tests {
                         self.host.as_ref(),
                         &inputs,
                         self.focus,
-                        DESIGN_W,
-                        DESIGN_H,
+                        PreviewFrame::new(DESIGN_W, DESIGN_H, 0.0),
+                        None,
                         self.now,
                     )
                     .0
@@ -4208,8 +4221,8 @@ mod tests {
                             self.0.as_ref(),
                             &inputs,
                             None,
-                            DESIGN_W,
-                            DESIGN_H,
+                            PreviewFrame::new(DESIGN_W, DESIGN_H, 0.0),
+                            None,
                             Instant::now(),
                         )
                         .0,
