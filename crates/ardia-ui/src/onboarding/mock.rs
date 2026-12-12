@@ -77,6 +77,7 @@ const TITLE: f32 = 15.0;
 const LARGE: f32 = 17.0;
 const TINY: f32 = 10.0;
 const DISPLAY_TITLE: f32 = 22.0;
+const FRAME_BORDER: f32 = 0.5;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Rect {
@@ -1055,9 +1056,16 @@ impl MockWindow {
             || self.site.running(now)
             || self.dark_fade.is_some()
             || self.accent_fade.is_some();
+        let frame = Kit {
+            g,
+            look: &look,
+            host,
+            page_radius: card_radius(shape.frame),
+            toolbar_height: TOOLBAR_H * (1.0 - motion.addr),
+        };
         let base = |look: &MockLook| {
             window_state(
-                Kit { g, look, host },
+                frame.with_look(look),
                 &motion,
                 shape.frame,
                 Slots::default(),
@@ -1094,19 +1102,17 @@ impl MockWindow {
             let phase =
                 (now.duration_since(layer.started).as_secs_f32() * 1000.0 % duration) / duration;
             let k = Kit {
-                g,
-                look: &look,
-                host,
+                toolbar_height: if shape.address_in_sidebar {
+                    0.
+                } else {
+                    TOOLBAR_H
+                },
+                ..frame
             };
             window = window.child(
                 fading_layer(layer.opacity.value(now)).child(scene(layer.id, k, phase, &opts)),
             );
         }
-        let frame = Kit {
-            g,
-            look: &look,
-            host,
-        };
         let edge = RgbaColor::hexa(if dark { 0xFFFFFF2E } else { 0x0000002A });
         let element = div()
             .relative()
@@ -1135,6 +1141,8 @@ impl MockWindow {
 #[derive(Clone, Copy)]
 struct Kit<'a> {
     g: Geo,
+    page_radius: f32,
+    toolbar_height: f32,
     look: &'a MockLook,
     host: &'a dyn UiHost,
 }
@@ -1149,6 +1157,31 @@ impl<'a> Kit<'a> {
             g: self.g.scaled(k),
             ..self
         }
+    }
+
+    fn mini_page(self, width: f32) -> Self {
+        Self {
+            g: Geo { w: width, ..self.g },
+            page_radius: radius::chrome(),
+            toolbar_height: TOOLBAR_H,
+            ..self
+        }
+    }
+
+    fn inner_radius(self) -> f32 {
+        (self.page_radius * self.g.s - FRAME_BORDER).max(0.)
+    }
+
+    fn page_top_radius(self) -> f32 {
+        (self.inner_radius() - self.toolbar_height * self.g.s).max(0.)
+    }
+
+    fn page_fill(self, top: f32, color: RgbaColor) -> Div {
+        fill()
+            .top(px(top * self.g.s))
+            .rounded_t(px(self.page_top_radius()))
+            .rounded_b(px(self.inner_radius()))
+            .bg(c(color))
     }
 
     fn glyph(
@@ -1278,7 +1311,7 @@ fn window_frame(k: Kit, edge: RgbaColor, corner: f32) -> Div {
         .absolute()
         .rounded(px(corner * s))
         .bg(c(k.look.tint[1]))
-        .border(px(0.5))
+        .border(px(FRAME_BORDER))
         .border_color(c(edge))
         .shadow(vec![shadow(
             c(RgbaColor::black(opacity)),
@@ -1570,8 +1603,9 @@ fn toolbar_band(
         })
 }
 
-fn site_band(look: &MockLook, site: f32) -> Div {
+fn site_band(look: &MockLook, site: f32, corner: f32) -> Div {
     fill()
+        .rounded_t(px(corner))
         .opacity(site.clamp(0.0, 1.0))
         .bg(c(look.site.background.unwrap_or(look.card)))
 }
@@ -1583,7 +1617,7 @@ fn top_tab_plate(k: Kit, x: f32, site: f32, fx: Fx) -> AnyElement {
             .rounded_t(px(radius::chrome() * s))
             .overflow_hidden()
             .bg(c(k.look.card))
-            .child(site_band(k.look, site)),
+            .child(site_band(k.look, site, radius::chrome() * s)),
     )
     .into_any_element()
 }
@@ -1668,17 +1702,12 @@ fn page(k: Kit, a: &Article, top: f32, width: f32, extra: Option<AnyElement>) ->
     let s = k.g.s;
     let look = k.look;
     let column = (width * 0.84).min(600.0);
-    div()
-        .absolute()
-        .left_0()
-        .right_0()
-        .bottom_0()
-        .top(px(top * s))
-        .bg(c(look.page))
+    k.page_fill(top, look.page)
         .overflow_hidden()
         .child(
             div()
                 .h(px(58.0 * s))
+                .rounded_t(px(k.page_top_radius()))
                 .bg(look.pick(a.band))
                 .flex()
                 .flex_row()
@@ -1749,13 +1778,7 @@ fn new_tab_page(k: Kit, top: f32, width: f32) -> AnyElement {
     let s = k.g.s;
     let t = &k.look.t;
     let bar_w = 520.0f32.min(width - 60.0);
-    div()
-        .absolute()
-        .left_0()
-        .right_0()
-        .bottom_0()
-        .top(px(top * s))
-        .bg(c(k.look.card))
+    k.page_fill(top, k.look.card)
         .flex()
         .flex_col()
         .items_center()
@@ -1894,9 +1917,9 @@ fn window_state(k: Kit, v: &Values, frame: f32, slots: Slots) -> AnyElement {
         )
         .child(
             at(g, card.x, card.y, card.w, card.h)
-                .rounded(px(card_radius(frame) * s))
+                .rounded(px(k.page_radius * s))
                 .bg(c(look.page))
-                .border(px(0.5))
+                .border(px(FRAME_BORDER))
                 .border_color(c(look.t.card_edge))
                 .overflow_hidden()
                 .child(
@@ -1911,8 +1934,9 @@ fn window_state(k: Kit, v: &Values, frame: f32, slots: Slots) -> AnyElement {
                         Some(look.card),
                         Some((look.plain.divider, 1.0 - v.site)),
                     )
+                    .rounded_t(px(k.inner_radius()))
                     .opacity(1.0 - v.addr)
-                    .child(site_band(look, v.site))
+                    .child(site_band(look, v.site, k.inner_radius()))
                     .child(
                         nav_icons(
                             ck,
@@ -3174,7 +3198,7 @@ fn mini_ardia(
     k: Kit,
     rect: Rect,
     tabs: &[Tab],
-    sel: usize,
+    sel: Option<usize>,
     row_fx: &dyn Fn(usize) -> Fx,
     extra: Option<AnyElement>,
     card_content: Option<AnyElement>,
@@ -3185,15 +3209,8 @@ fn mini_ardia(
         rect.w - MINI_SIDE - 2.0 * CARD_INSET + ROW_X,
         rect.h - 2.0 * CARD_INSET,
     );
-    let ck = Kit {
-        g: Geo {
-            w: card.w,
-            h: card.h,
-            ..k.g
-        },
-        ..k
-    };
-    let t = tabs.get(sel).copied().unwrap_or(tab(0));
+    let ck = k.mini_page(card.w);
+    let t = tabs.get(sel.unwrap_or_default()).copied().unwrap_or(tab(0));
     let toolbar = toolbar_band(ck, TOOLBAR_H, None, Some((k.look.plain.divider, 1.0)))
         .child(nav_icons(
             ck,
@@ -3222,7 +3239,7 @@ fn mini_ardia(
             ROW_X,
             row_y(i, ROW_TOP),
             MINI_SIDE - 12.0,
-            i == sel,
+            Some(i) == sel,
             None,
             false,
             row_fx(i),
@@ -3232,7 +3249,7 @@ fn mini_ardia(
         at(k.g, card.x, card.y, card.w, card.h)
             .rounded(px(radius::chrome() * k.g.s))
             .bg(c(k.look.page))
-            .border(px(0.5))
+            .border(px(FRAME_BORDER))
             .border_color(c(k.look.t.card_edge))
             .overflow_hidden()
             .child(body)
@@ -3294,10 +3311,7 @@ fn windows(k: Kit, t: &Tracker, opts: &SceneOpts, shared: bool) -> AnyElement {
     let back = 3000.0;
     let ak = k;
     let card_w = w - MINI_SIDE - 2.0 * CARD_INSET + ROW_X;
-    let ck = Kit {
-        g: Geo { w: card_w, ..g },
-        ..k
-    };
+    let ck = k.mini_page(card_w);
     let first_card = fill()
         .child(
             fading_layer(t.fade_out(click + 40.0, 200.0))
@@ -3357,80 +3371,11 @@ fn windows(k: Kit, t: &Tracker, opts: &SceneOpts, shared: bool) -> AnyElement {
         300.0,
         back,
         vec![
-            mini_ardia_with_highlight(ak, a, &list, &dim_a, extra, first_card),
-            mini_ardia(k, b, &other, if shared { 1 } else { 0 }, &dim_b, None, None),
+            mini_ardia(ak, a, &list, None, &dim_a, Some(extra), Some(first_card)),
+            mini_ardia(k, b, &other, Some(usize::from(shared)), &dim_b, None, None),
             cursor(k, cx_, cy_, copacity, cscale),
         ],
     )
-}
-
-fn mini_ardia_with_highlight(
-    k: Kit,
-    rect: Rect,
-    tabs: &[Tab],
-    row_fx: &dyn Fn(usize) -> Fx,
-    highlight_el: AnyElement,
-    card_content: AnyElement,
-) -> AnyElement {
-    let card = Rect::new(
-        MINI_SIDE + CARD_INSET - ROW_X,
-        CARD_INSET,
-        rect.w - MINI_SIDE - 2.0 * CARD_INSET + ROW_X,
-        rect.h - 2.0 * CARD_INSET,
-    );
-    let ck = Kit {
-        g: Geo {
-            w: card.w,
-            h: card.h,
-            ..k.g
-        },
-        ..k
-    };
-    let toolbar = toolbar_band(ck, TOOLBAR_H, None, Some((k.look.plain.divider, 1.0)))
-        .child(nav_icons(
-            ck,
-            k.look.plain.icon,
-            &[21.0, 56.0],
-            21.2,
-            &["chevron.left", "chevron.right", "arrow.clockwise"],
-        ))
-        .child(
-            at(ck.g, 84.0, 12.0, card.w - 84.0 - CRUMB_TRAILING, 18.0).child(crumb(
-                ck,
-                tab(0),
-                &k.look.plain,
-            )),
-        );
-    let mut children: Vec<AnyElement> = vec![
-        backdrop(k, radius::panel()).into_any_element(),
-        lights(k, 25.0, LIGHTS_TOOLBAR).into_any_element(),
-        highlight_el,
-    ];
-    for (i, tb) in tabs.iter().enumerate() {
-        children.push(tab_row(
-            k,
-            *tb,
-            ROW_X,
-            row_y(i, ROW_TOP),
-            MINI_SIDE - 12.0,
-            false,
-            None,
-            false,
-            row_fx(i),
-        ));
-    }
-    children.push(
-        at(k.g, card.x, card.y, card.w, card.h)
-            .rounded(px(radius::chrome() * k.g.s))
-            .bg(c(k.look.page))
-            .border(px(0.5))
-            .border_color(c(k.look.t.card_edge))
-            .overflow_hidden()
-            .child(card_content)
-            .child(toolbar)
-            .into_any_element(),
-    );
-    app_window(k, rect, children)
 }
 
 fn appearance(k: Kit, t: &Tracker, opts: &SceneOpts, mode: Option<bool>) -> AnyElement {
@@ -3536,15 +3481,6 @@ fn site_color(k: Kit, t: &Tracker, opts: &SceneOpts, on: bool) -> AnyElement {
         ..k
     };
     let page_el = fill()
-        .child(
-            div()
-                .absolute()
-                .left_0()
-                .right_0()
-                .bottom_0()
-                .top(px(TOOLBAR_H * s))
-                .bg(c(k.look.page)),
-        )
         .child(
             fading_layer(t.t(&[
                 (load, 1.0),
@@ -3797,10 +3733,7 @@ fn links(k: Kit, phase: f32, opts: &SceneOpts, little: bool) -> AnyElement {
         vec![tab(1), tab(3), tab(4), tab(0)]
     };
     let card_w = ardia.w - MINI_SIDE - 2.0 * CARD_INSET + ROW_X;
-    let ck = Kit {
-        g: Geo { w: card_w, ..g },
-        ..k
-    };
+    let ck = k.mini_page(card_w);
     let card_content = if little {
         page(ck, &TRIP, TOOLBAR_H, card_w, None)
     } else {
@@ -3828,7 +3761,7 @@ fn links(k: Kit, phase: f32, opts: &SceneOpts, little: bool) -> AnyElement {
         k,
         ardia,
         &tabs,
-        if little { 0 } else { 3 },
+        Some(if little { 0 } else { 3 }),
         &row_fx,
         extra,
         Some(card_content),
@@ -3920,6 +3853,8 @@ fn links(k: Kit, phase: f32, opts: &SceneOpts, little: bool) -> AnyElement {
         let fh = float.h * scale;
         let fk = k.scaled(scale);
         let fck = Kit {
+            page_radius: radius::panel(),
+            toolbar_height: 38.,
             g: Geo {
                 w: float.w,
                 h: float.h,
@@ -3939,9 +3874,13 @@ fn links(k: Kit, phase: f32, opts: &SceneOpts, little: bool) -> AnyElement {
                 fk,
                 Rect::new(0.0, 0.0, float.w, float.h),
                 vec![
-                    fill().bg(c(l.page)).into_any_element(),
+                    fill()
+                        .rounded(px(fck.inner_radius()))
+                        .bg(c(l.page))
+                        .into_any_element(),
                     page(fck, &NOTES, 38.0, float.w, None),
                     toolbar_band(fck, 38.0, Some(l.card), Some((l.t.divider, 1.0)))
+                        .rounded_t(px(fck.inner_radius()))
                         .child(lights(fck, 19.0, 19.0))
                         .child(at(fck.g, 84.0, 10.0, float.w - 100.0, 18.0).child(crumb(
                             fck,
@@ -4209,6 +4148,87 @@ mod tests {
             assert!(frame(at + 100, Some(id), blue), "{id:?}");
             frame(at + 120, None, blue);
             assert!(frame(at + 160, None, blue), "interrupted {id:?}");
+        }
+    }
+
+    #[gpui::test]
+    fn fading_card_fills_follow_the_inner_corners(cx: &mut gpui::TestAppContext) {
+        struct Card(Arc<crate::mock::MockUiHost>, Settings);
+
+        impl Render for Card {
+            fn render(&mut self, _: &mut gpui::Window, _: &mut Context<Self>) -> impl IntoElement {
+                let inputs = MockInputs {
+                    settings: &self.1,
+                    accent: ProfileColor::Plum.spec().swatch,
+                    custom: None,
+                    system_dark: true,
+                };
+                fading_layer(0.5).child(
+                    MockWindow::new()
+                        .render(
+                            self.0.as_ref(),
+                            &inputs,
+                            None,
+                            DESIGN_W,
+                            DESIGN_H,
+                            Instant::now(),
+                        )
+                        .0,
+                )
+            }
+        }
+
+        use ardia_state::{model::TabLayout, settings::AddressBar};
+        for (tab_layout, address_bar) in [
+            (TabLayout::Top, AddressBar::Toolbar),
+            (TabLayout::Sidebar, AddressBar::Toolbar),
+            (TabLayout::Sidebar, AddressBar::Sidebar),
+        ] {
+            let settings = Settings {
+                tab_layout,
+                address_bar,
+                extend_website_color: true,
+                ..Settings::default()
+            };
+            let window = cx.add_window(|_, _| Card(crate::mock::MockUiHost::fresh(), settings));
+            cx.run_until_parked();
+            window
+                .update(cx, |_, window, _| {
+                    let scene = window.rendered_scene();
+                    let layer = scene.groups[0].content.borrow();
+                    let edge = c(MockLook::new(true, ProfileColor::Plum.spec().swatch).t.card_edge);
+                    let card = layer.quads.iter()
+                        .find(|q| q.border_widths.top.0 > 0. && q.border_color == edge)
+                        .expect("page border");
+                    let inset = card.border_widths.top;
+                    let inner = card.corner_radii.top_left.0 - inset.0;
+                    assert!(inner > 0.);
+                    let bounds = card.bounds.inset(inset);
+                    let samples = bounds.inset(gpui::ScaledPixels(1.));
+                    let mut painted = [false; 4];
+                    for q in &layer.quads {
+                        if q.bounds.size.width != bounds.size.width {
+                            continue;
+                        }
+                        let visible = q.bounds.intersect(&q.content_mask.bounds);
+                        let r = q.corner_radii;
+                        let corners = [
+                            (samples.origin, r.top_left),
+                            (samples.top_right(), r.top_right),
+                            (samples.bottom_left(), r.bottom_left),
+                            (samples.bottom_right(), r.bottom_right),
+                        ];
+                        for (i, (point, radius)) in corners.into_iter().enumerate() {
+                            if visible.contains(&point) {
+                                assert!((radius.0 - inner).abs() < 0.001,
+                                    "{tab_layout:?} {address_bar:?} {point:?} {radius:?} expected {inner}");
+                                painted[i] = true;
+                            }
+                        }
+                    }
+                    assert_eq!(painted, [true; 4]);
+                })
+                .unwrap();
         }
     }
 
