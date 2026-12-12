@@ -17,6 +17,7 @@ use crate::icon_picker::symbols::SymbolWeight;
 use crate::msg::{Emit, Msg};
 use crate::pages::links::{OpenMode, open_mode_for, open_url};
 use crate::primitives::a11y::{Accessible, Role};
+use crate::primitives::agent_marks::agent_mark;
 use crate::primitives::controls::{
     ButtonKind, MenuRow, PillButton, PushButton, glass_panel, popover, separator, shadow,
 };
@@ -88,6 +89,7 @@ pub const CONTROL_PILL_MOTION: Duration = Duration::from_millis(150);
 pub const CONTROL_PILL_HEIGHT: f32 = 32.0;
 pub const CONTROL_PILL_BOTTOM: f32 = 12.0;
 pub const CONTROL_DOT: f32 = 20.0;
+pub const CONTROL_MARK: f32 = 18.0;
 pub const CONTROL_STOP_HEIGHT: f32 = 24.0;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1665,13 +1667,13 @@ fn loading_glow(c: &Chrome, page: Rect, frame: LoadFrame) -> AnyElement {
 
 fn control_pill_badge(c: &Chrome, control: &ProgramControl, line: &str) -> AnyElement {
     let p = *c.p;
-    let app_icon = control
-        .caller
-        .as_ref()
+    let caller = control.caller.as_ref();
+    let app_icon = caller
         .and_then(|caller| caller.app.as_deref())
         .and_then(|app| c.host.file_icon(app, CONTROL_DOT));
-    let badge: AnyElement = match app_icon {
-        Some(image) => div()
+    let mark = caller.and_then(|caller| agent_mark(&caller.name, CONTROL_MARK, p.text));
+    let badge: AnyElement = match (app_icon, mark) {
+        (Some(image), _) => div()
             .debug_selector(|| "control-pill-app-icon".into())
             .size(px(CONTROL_DOT))
             .rounded(px(4.0))
@@ -1682,7 +1684,12 @@ fn control_pill_badge(c: &Chrome, control: &ProgramControl, line: &str) -> AnyEl
                     .object_fit(gpui::ObjectFit::Contain),
             )
             .into_any_element(),
-        None => div()
+        (None, Some(mark)) => div()
+            .debug_selector(|| "control-pill-agent-mark".into())
+            .child(mark)
+            .into_any_element(),
+        (None, None) => div()
+            .debug_selector(|| "control-pill-program-glyph".into())
             .size(px(CONTROL_DOT))
             .rounded_full()
             .bg(p.text)
