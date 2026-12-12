@@ -22,7 +22,7 @@ export function rebuildLoop(build, launch) {
       const previous = preview;
       preview = undefined;
       await previous?.stop();
-      if (!pending && !closed) preview = launch(executable);
+      if (!closed) preview = launch(executable);
     }
   }
 

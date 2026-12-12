@@ -52,3 +52,29 @@ test("closing during a build prevents a late launch", async () => {
   build.resolve("binary");
   await closed;
 });
+
+test("an edit during shutdown that fails to build leaves the completed replacement running", async () => {
+  const builds = ["first", "replacement", undefined];
+  const exiting = Promise.withResolvers();
+  const stopped = Promise.withResolvers();
+  let visible;
+  const loop = rebuildLoop(() => builds.shift(), (name) => {
+    visible = name;
+    return {
+      async stop() {
+        exiting.resolve();
+        await stopped.promise;
+        visible = undefined;
+      },
+    };
+  });
+  await loop.rebuild();
+  const pending = loop.rebuild();
+  await exiting.promise;
+  loop.rebuild();
+  stopped.resolve();
+  await pending;
+  assert.equal(builds.length, 0);
+  assert.equal(visible, "replacement");
+  await loop.close();
+});
