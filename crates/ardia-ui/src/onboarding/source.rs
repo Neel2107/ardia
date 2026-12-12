@@ -475,6 +475,7 @@ pub struct SourceMotion {
     flow_fade: Motion,
     flow_started: Option<Instant>,
     marks: Swap<Source>,
+    mark_origin: Option<(f32, f32)>,
     captions: Swap<Caption>,
     titles: Swap<(String, bool)>,
     texts: Swap<String>,
@@ -492,6 +493,7 @@ impl Default for SourceMotion {
             flow_fade: Motion::rest(0.0),
             flow_started: None,
             marks: Swap::default(),
+            mark_origin: None,
             captions: Swap::default(),
             titles: Swap::default(),
             texts: Swap::default(),
@@ -761,11 +763,14 @@ impl OnboardingWindowView {
         if !flowing && !motion.flow_fade.running(now) && motion.flow_fade.value(now) <= 0.0 {
             motion.flow_started = None;
         }
-        motion.marks.show_with_exit(
-            tile.as_ref().map(|t| (t.source.key().to_owned(), t.source)),
-            now,
-            Curve::EaseInQuad,
-        );
+        let selected = tile.as_ref().map(|t| t.source);
+        let origin = selected.and_then(|source| {
+            found
+                .iter()
+                .position(|t| t.source == source)
+                .map(|i| pick_position(i, found.len()))
+        });
+        motion.update_mark(selected, origin, now);
         motion
             .captions
             .show(caption.clone().map(|c| (c.key(), c)), now);
@@ -866,6 +871,7 @@ impl OnboardingWindowView {
             .iter()
             .map(|l| (l.item.clone(), l.opacity.value(now), l.live))
             .collect();
+        let mark_origin = motion.mark_origin;
         let pick_list = (list_opacity > 0.0).then(|| {
             div()
                 .absolute()
@@ -913,12 +919,13 @@ impl OnboardingWindowView {
         });
         let marks_el = marks.iter().map(|(source, opacity)| {
             let tile = self.tiles.iter().find(|t| t.source == *source);
-            let origin = found
-                .iter()
-                .position(|t| t.source == *source)
-                .map(|i| pick_position(i, found.len()));
-            let (x, y, side, visibility) =
-                mark_frame(origin, list_opacity, path_opacity, destination_y, *opacity);
+            let (x, y, side, visibility) = mark_frame(
+                mark_origin,
+                list_opacity,
+                path_opacity,
+                destination_y,
+                *opacity,
+            );
             div()
                 .absolute()
                 .left(px(x))
