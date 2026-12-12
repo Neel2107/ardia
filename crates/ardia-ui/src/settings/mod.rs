@@ -5,6 +5,7 @@ pub(crate) mod delete_profile;
 pub mod destination;
 pub mod engines;
 pub mod extras;
+pub mod fitted_menu;
 pub mod general_subpages;
 pub mod indicator_previews;
 #[cfg(test)]
