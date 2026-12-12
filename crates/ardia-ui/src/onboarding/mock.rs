@@ -4218,6 +4218,92 @@ mod tests {
     }
 
     #[gpui::test]
+    fn inner_page_fades_composite_after_the_scene_fade_settles(cx: &mut gpui::TestAppContext) {
+        struct Demo {
+            host: Arc<crate::mock::MockUiHost>,
+            mock: MockWindow,
+            focus: PreviewId,
+            now: Instant,
+        }
+
+        impl Render for Demo {
+            fn render(&mut self, _: &mut gpui::Window, _: &mut Context<Self>) -> impl IntoElement {
+                let inputs = MockInputs {
+                    settings: &Settings::default(),
+                    accent: ProfileColor::Plum.spec().swatch,
+                    custom: None,
+                    system_dark: true,
+                };
+                self.mock
+                    .render(
+                        self.host.as_ref(),
+                        &inputs,
+                        Some(self.focus),
+                        PreviewFrame::new(DESIGN_W, DESIGN_H, 0.0),
+                        None,
+                        self.now,
+                    )
+                    .0
+            }
+        }
+
+        fn composites_opaque_fill(scene: &gpui::Scene) -> bool {
+            scene.groups.iter().any(|group| {
+                let content = group.content.borrow();
+                let opaque = content
+                    .quads
+                    .iter()
+                    .any(|q| q.background.as_solid().is_some_and(|c| c.a >= 1.));
+                (group.alpha > 0. && group.alpha < 1. && opaque) || composites_opaque_fill(&content)
+            })
+        }
+
+        let mut flat = Vec::new();
+        for (id, ms) in [
+            (PreviewId::TabsSidebar, 600),
+            (PreviewId::CtrltabStep, 1000),
+            (PreviewId::CmdlCentred, 460),
+            (PreviewId::NewtabPage, 680),
+            (PreviewId::QuitRestore, 460),
+            (PreviewId::QuitFresh, 2200),
+            (PreviewId::WindowsSeparate, 500),
+            (PreviewId::WindowsSeparate, 1300),
+            (PreviewId::AppearanceAuto, 900),
+            (PreviewId::SitecolorOn, 600),
+            (PreviewId::LinksLittle, 1200),
+            (PreviewId::LinksTab, 1400),
+        ] {
+            let elapsed = Duration::from_millis(ms);
+            assert!(elapsed > FOCUS, "{id:?} samples after the scene fade");
+            let start = Instant::now();
+            let window = cx.add_window(|_, _| Demo {
+                host: crate::mock::MockUiHost::fresh(),
+                mock: MockWindow::new(),
+                focus: id,
+                now: start,
+            });
+            cx.run_until_parked();
+            window
+                .update(cx, |view, window, cx| {
+                    view.now = start + elapsed;
+                    window.refresh();
+                    cx.notify();
+                })
+                .unwrap();
+            cx.run_until_parked();
+            let composited = window
+                .update(cx, |_, window, _| {
+                    composites_opaque_fill(window.rendered_scene())
+                })
+                .unwrap();
+            if !composited {
+                flat.push((id, ms));
+            }
+        }
+        assert_eq!(flat, []);
+    }
+
+    #[gpui::test]
     fn fading_card_fills_follow_the_inner_corners(cx: &mut gpui::TestAppContext) {
         struct Card(Arc<crate::mock::MockUiHost>, Settings);
 
