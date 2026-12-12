@@ -702,12 +702,9 @@ pub struct MockFocus {
 
 impl MockFocus {
     pub fn hover(&mut self, id: PreviewId, on: bool) {
-        if on {
-            self.hovered = Some(id);
-        } else if self.hovered == Some(id)
-            && matches!(id, PreviewId::StyleGlass | PreviewId::StyleClassic)
-        {
-            self.hovered = None;
+        use PreviewId::{StyleClassic, StyleGlass};
+        if on || (self.hovered == Some(id) && matches!(id, StyleGlass | StyleClassic)) {
+            self.hovered = on.then_some(id);
         }
     }
 
@@ -728,11 +725,10 @@ impl MockFocus {
     }
 
     pub fn current(&self) -> Option<PreviewId> {
-        self.hovered
-            .or_else(|| match (&self.settled, &self.section) {
-                (Some((key, id)), Some(section)) if key == section => *id,
-                _ => None,
-            })
+        self.hovered.or(match (&self.settled, &self.section) {
+            (Some((key, id)), Some(section)) if key == section => *id,
+            _ => None,
+        })
     }
 }
 

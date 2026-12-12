@@ -710,9 +710,7 @@ impl OnboardingWindowView {
         let inner_corner = px(corner - border);
         let sky = div()
             .absolute()
-            .left_0()
-            .right_0()
-            .top_0()
+            .inset_0()
             .bottom(px(STYLE_SEA_H))
             .rounded_t(inner_corner)
             .overflow_hidden()
