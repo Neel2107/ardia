@@ -17,7 +17,8 @@ const DOCK_APPS: [&str; 6] = [
 
 const WIDTH: f32 = 760.0;
 const HEIGHT: f32 = WIDTH / MOCK_ASPECT;
-const DOCK_MOVE: Duration = Duration::from_millis(420);
+const DOCK_MOVE: Duration = Duration::from_millis(560);
+const MAGNIFY: Duration = Duration::from_millis(145);
 const ICON: f32 = 50.0;
 const DOCK_PAD: f32 = 7.0;
 const OPEN: Duration = Duration::from_millis(220);
@@ -51,6 +52,8 @@ pub(super) struct Desktop {
     reveal: Motion,
     window: Motion,
     pin: Motion,
+    pointer: Motion,
+    zoom: Motion,
     signing_in: Option<Instant>,
     dock_caption: bool,
 }
@@ -63,6 +66,8 @@ impl Default for Desktop {
             reveal: Motion::rest(0.0),
             window: Motion::rest(1.0),
             pin: Motion::rest(0.0),
+            pointer: Motion::rest(0.0),
+            zoom: Motion::rest(0.0),
             signing_in: None,
             dock_caption: false,
         }
@@ -75,6 +80,8 @@ pub(super) struct Frame {
     pub running: bool,
     open: f32,
     pinned: f32,
+    pointer: f32,
+    zoom: f32,
     action: Action,
     choices: Choices,
     signing_in: bool,
@@ -129,6 +136,16 @@ fn aim(motion: &mut Motion, show: bool, duration: Duration, still: bool, now: In
 }
 
 impl Desktop {
+    fn point_at(&mut self, x: f32, now: Instant) {
+        if self.zoom.value(now) == 0.0 {
+            self.pointer.snap(x);
+        } else if self.pointer.target() != x {
+            self.pointer
+                .go(x, Duration::from_millis(70), Curve::EaseOut, now);
+        }
+        aim(&mut self.zoom, true, MAGNIFY, false, now);
+    }
+
     fn show(&mut self, action: Action, now: Instant) {
         self.action = action;
         self.dock_caption = false;
@@ -167,20 +184,49 @@ impl Desktop {
             _ => true,
         };
         aim(&mut self.window, !home || open, OPEN, still, now);
-        aim(&mut self.pin, choices.dock, DOCK_MOVE, still, now);
+        if !home || still {
+            self.zoom.snap(0.0);
+            self.pointer.snap(0.0);
+        }
+        let target = if choices.dock { 1.0 } else { 0.0 };
+        if still {
+            self.pin.snap(target);
+        } else if self.pin.target() != target {
+            let remaining = (target - self.pin.value(now)).abs();
+            self.pin.go(
+                target,
+                DOCK_MOVE.mul_f32(remaining.sqrt()),
+                Curve::DockSlide,
+                now,
+            );
+        }
         Frame {
             progress,
             open: self.window.value(now),
             pinned: self.pin.value(now),
+            pointer: self.pointer.value(now),
+            zoom: self.zoom.value(now),
             action: self.action,
             choices,
             signing_in: self.signing_in.is_some(),
             dock_caption: self.dock_caption,
             running: self.signing_in.is_some()
-                || [self.window, self.reveal, self.pin]
+                || [self.window, self.reveal, self.pin, self.pointer, self.zoom]
                     .iter()
                     .any(|m| m.running(now)),
         }
+    }
+}
+
+#[derive(Clone, Copy)]
+struct DockIcon {
+    x: f32,
+    side: f32,
+}
+
+impl DockIcon {
+    fn tile(self) -> Div {
+        at(self.x, 8.0 + ICON - self.side, self.side, self.side)
     }
 }
 
@@ -189,10 +235,18 @@ struct DockLayout {
     visibility: f32,
     separator: f32,
     position: f32,
+    pointer: f32,
+    zoom: f32,
 }
 
 impl DockLayout {
-    fn new(pinned: f32, running: f32) -> Self {
+    fn new(frame: Frame) -> Self {
+        let pinned = frame.pinned;
+        let running = if frame.other_browser() {
+            0.0
+        } else {
+            frame.open
+        };
         let temporary = (1.0 - pinned) * running;
         let visibility = pinned + temporary;
         let separator = temporary * 10.0;
@@ -200,6 +254,8 @@ impl DockLayout {
             width: 2.0 * DOCK_PAD + (1.0 + DOCK_APPS.len() as f32 + visibility) * ICON + separator,
             visibility,
             separator,
+            pointer: frame.pointer,
+            zoom: frame.zoom,
             position: if visibility > 0.0 {
                 temporary / visibility
             } else {
@@ -208,19 +264,41 @@ impl DockLayout {
         }
     }
 
-    fn ardia(&self) -> (f32, f32) {
-        let travel = self.position * DOCK_APPS.len() as f32 * ICON + self.separator;
-        let lift = (self.position.min(1.0 - self.position) * 5.0).clamp(0.0, 1.0);
-        (
-            DOCK_PAD + ICON + travel,
-            8.0 - 46.0 * Curve::EaseInOutQuad.apply(lift),
-        )
+    fn edge(&self, x: f32) -> f32 {
+        let radius = 2.25 * ICON;
+        let limit = self.width * 0.5 - DOCK_PAD - ICON * 0.5;
+        let offset = x - self.width * 0.5 - self.pointer.clamp(-limit, limit);
+        let t = (offset / radius).clamp(-1.0, 1.0);
+        let wave = t + (std::f32::consts::PI * t).sin() / std::f32::consts::PI;
+        x + 0.26 * self.zoom * radius * wave
     }
 
-    fn app_x(&self, index: usize) -> f32 {
-        let slot = index as f32 + 1.0;
-        let shift = Curve::EaseInOutQuad.apply(slot - self.position * DOCK_APPS.len() as f32);
-        DOCK_PAD + (slot + shift * self.visibility) * ICON
+    fn icon(&self, x: f32) -> DockIcon {
+        DockIcon {
+            x: self.edge(x) - self.edge(0.0),
+            side: self.edge(x + ICON) - self.edge(x),
+        }
+    }
+
+    fn drag(&self) -> f32 {
+        let progress = self.position.min(1.0 - self.position) * 6.0;
+        Curve::EaseInOutQuad.apply(progress) * self.visibility
+    }
+
+    fn ardia(&self) -> DockIcon {
+        let travel = self.position * DOCK_APPS.len() as f32 * ICON + self.separator;
+        let mut icon = self.icon(DOCK_PAD + ICON + travel);
+        let extra = 0.16 * ICON * self.drag();
+        icon.x -= extra * 0.5;
+        icon.side += extra;
+        icon
+    }
+
+    fn app(&self, index: usize) -> DockIcon {
+        let span = 2.5;
+        let travel = self.position * (DOCK_APPS.len() as f32 + span - 1.0);
+        let shift = Curve::EaseInOutQuad.apply((index as f32 + span - travel) / span);
+        self.icon(DOCK_PAD + (index as f32 + 1.0 + shift * self.visibility) * ICON)
     }
 }
 
@@ -332,44 +410,82 @@ impl OnboardingWindowView {
             )
     }
 
-    fn preview_dock(&self, frame: Frame, cx: &mut Context<Self>) -> Div {
-        let running = if frame.other_browser() {
-            0.0
-        } else {
-            frame.open
-        };
-        let dock = DockLayout::new(frame.pinned, running);
-        let (x, y) = dock.ardia();
-        at((WIDTH - dock.width) * 0.5, HEIGHT - 79., dock.width, 66.)
+    fn preview_dock(
+        &self,
+        frame: Frame,
+        scale: f32,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let dock = DockLayout::new(frame);
+        let left = dock.edge(0.0);
+        let width = dock.edge(dock.width) - left;
+        let app = |icon: DockIcon, path| icon.tile().child(self.desktop_icon(path, icon.side));
+        at((WIDTH - dock.width) * 0.5 + left, HEIGHT - 79., width, 66.)
+            .id("onboarding-preview-dock")
+            .on_mouse_move(
+                cx.listener(move |this, event: &gpui::MouseMoveEvent, window, cx| {
+                    if cx.reduce_motion() || scale <= 0.0 {
+                        return;
+                    }
+                    let center = (crate::scale::points(window.viewport_size().width)
+                        + parts::COLUMN
+                        - PANE_MARGIN)
+                        * 0.5;
+                    let x = (crate::scale::points(event.position.x) - center) / scale;
+                    this.stage.desktop.point_at(x, motion_clock::now());
+                    cx.notify();
+                }),
+            )
+            .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+                if !hovered {
+                    aim(
+                        &mut this.stage.desktop.zoom,
+                        false,
+                        MAGNIFY,
+                        cx.reduce_motion(),
+                        motion_clock::now(),
+                    );
+                    cx.notify();
+                }
+            }))
             .rounded(px(20.))
             .bg(gpui::rgba(0xeeeeee47))
             .border(px(1.))
             .border_color(gpui::rgba(0xffffff60))
             .shadow(vec![shadow(gpui::rgba(0x00000035).into(), 5., 16.)])
-            .child(at(DOCK_PAD, 8., ICON, ICON).child(self.desktop_icon(FINDER, ICON)))
-            .children(DOCK_APPS.iter().enumerate().map(|(index, path)| {
-                at(dock.app_x(index), 8., ICON, ICON).child(self.desktop_icon(path, ICON))
-            }))
+            .child(app(dock.icon(DOCK_PAD), FINDER))
+            .children(
+                DOCK_APPS
+                    .into_iter()
+                    .enumerate()
+                    .map(|(index, path)| app(dock.app(index), path)),
+            )
             .when(dock.separator > 0., |el| {
-                let end = dock.app_x(DOCK_APPS.len() - 1) + ICON;
+                let end = dock.app(DOCK_APPS.len() - 1);
                 el.child(
-                    at(end + dock.separator * 0.5, 16., 1., 34.)
+                    at(end.x + end.side + dock.separator * 0.5, 16., 1., 34.)
                         .opacity(dock.separator / 10.0)
                         .bg(gpui::rgba(0xffffff55)),
                 )
             })
             .when(dock.visibility > 0., |el| {
+                let icon = dock.ardia();
                 el.child(
-                    at(x, y, ICON, ICON)
+                    icon.tile()
                         .id("onboarding-preview-launch")
                         .a11y_button("Preview opening Ardia from the Dock")
                         .debug_selector(|| "onboarding-preview-launch".into())
                         .opacity(dock.visibility)
                         .cursor_pointer()
                         .on_click(self.demo_click(Action::Launch, cx))
-                        .child(img(source::app_icon()).size(px(ICON)))
-                        .when(running > 0.5, |el| {
-                            el.child(at(23., 49., 4., 4.).rounded_full().bg(self.ink().title))
+                        .child(img(source::app_icon()).size(px(icon.side)))
+                        .when(frame.open > 0.0 && !frame.other_browser(), |el| {
+                            el.child(
+                                at(icon.side * 0.5 - 2., icon.side - 1., 4., 4.)
+                                    .rounded_full()
+                                    .opacity(frame.open * (1.0 - dock.drag()))
+                                    .bg(self.ink().title),
+                            )
                         }),
                 )
             })
@@ -384,6 +500,7 @@ impl OnboardingWindowView {
     ) -> AnyElement {
         let t = frame.progress;
         let scale = width / WIDTH;
+        let desktop_scale = scale * (0.9 + 0.1 * t);
         let ink = self.ink();
         let app = if frame.open < 0.5 {
             "Finder"
@@ -423,7 +540,7 @@ impl OnboardingWindowView {
                     WIDTH,
                     HEIGHT,
                 )
-                .scale(scale * (0.9 + 0.1 * t))
+                .scale(desktop_scale)
                 .child(layer().child(img(wallpaper()).size_full()).child(menu)),
             )
             .child(
@@ -448,11 +565,11 @@ impl OnboardingWindowView {
                     WIDTH,
                     HEIGHT,
                 )
-                .scale(scale * (0.9 + 0.1 * t))
+                .scale(desktop_scale)
                 .child(
                     layer()
                         .child(self.preview_message(cx))
-                        .child(self.preview_dock(frame, cx))
+                        .child(self.preview_dock(frame, desktop_scale, cx))
                         .child(
                             at(4., HEIGHT + 13., WIDTH - 8., 22.)
                                 .text_color(ink.subtitle)
@@ -533,19 +650,19 @@ mod tests {
             let frame = desktop.update(true, CHOICES, now + DOCK_MOVE * step / 60, false);
             assert_eq!(frame.open, 1.0);
             assert!(frame.article().is_some());
-            let dock = DockLayout::new(frame.pinned, frame.open);
-            let (x, y) = dock.ardia();
+            let dock = DockLayout::new(frame);
+            let DockIcon { x, side } = dock.ardia();
             assert_eq!(dock.visibility, 1.0);
             assert!(x < previous);
             if step == 0 {
-                assert!(x > dock.app_x(DOCK_APPS.len() - 1) + ICON);
+                assert!(x > dock.app(DOCK_APPS.len() - 1).x + ICON);
             } else if step == 30 {
-                assert!(y < -30.0);
+                assert!(side > ICON && side < ICON * 1.2);
             } else if step == 60 {
-                assert_eq!((x, y), (DOCK_PAD + ICON, 8.0));
+                assert_eq!((x, side), (DOCK_PAD + ICON, ICON));
             }
             for (index, last) in last_slots.iter_mut().enumerate() {
-                let next = dock.app_x(index);
+                let next = dock.app(index).x;
                 assert!(next >= *last);
                 *last = next;
             }
@@ -557,9 +674,44 @@ mod tests {
         let outgoing = desktop.update(true, unpinned, turn, false);
         let incoming = desktop.update(true, CHOICES, turn, false);
         assert_eq!(outgoing.pinned, incoming.pinned);
-        assert_eq!(incoming.pinned, 0.5);
+        assert!((incoming.pinned - 0.5).abs() < 0.001);
         let still = desktop.update(true, unpinned, turn, true);
         assert_eq!(still.pinned, 0.0);
+        assert!(!still.running);
+    }
+
+    #[test]
+    fn dock_magnification_follows_the_pointer_without_overlapping_neighbors() {
+        let mut desktop = Desktop::default();
+        let now = Instant::now();
+        let rest = desktop.update(true, CHOICES, now, true);
+        let dock = DockLayout::new(rest);
+        let center = dock.ardia().x + ICON * 0.5 - dock.width * 0.5;
+        desktop.point_at(center, now);
+        let mid = desktop.update(true, CHOICES, now + MAGNIFY / 2, false);
+        let focused = desktop.update(true, CHOICES, now + MAGNIFY, false);
+        let zoomed = DockLayout::new(focused);
+        assert!(DockLayout::new(mid).ardia().side > ICON);
+        assert!(zoomed.ardia().side > zoomed.app(0).side);
+        assert!(zoomed.app(0).side > zoomed.app(1).side);
+        for x in -230..=230 {
+            let dock = DockLayout::new(Frame {
+                pointer: x as f32,
+                ..focused
+            });
+            let mut previous = dock.icon(DOCK_PAD);
+            for icon in
+                std::iter::once(dock.ardia()).chain((0..DOCK_APPS.len()).map(|i| dock.app(i)))
+            {
+                assert!(icon.x + 0.001 >= previous.x + previous.side);
+                previous = icon;
+            }
+        }
+        desktop.point_at(-center, now + MAGNIFY);
+        let moved = desktop.update(true, CHOICES, now + MAGNIFY * 2, false);
+        assert!(DockLayout::new(moved).app(4).side > zoomed.app(4).side);
+        let still = desktop.update(true, CHOICES, now + MAGNIFY * 2, true);
+        assert_eq!(still.zoom, 0.0);
         assert!(!still.running);
     }
 
