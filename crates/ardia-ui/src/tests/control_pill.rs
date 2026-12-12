@@ -286,4 +286,22 @@ fn the_hide_button_slides_out_past_stop_while_the_pointer_is_on_the_pill(cx: &mu
     move_to(cx, stop.center() - gpui::point(px(0.0), px(200.0)));
     assert_eq!(bounds(cx, "control-pill-hide").size.width, px(0.0));
     assert_eq!(bounds(cx, "control-pill-shell"), shell);
+
+    assert!(super::a11y_scenes_browser::press(
+        cx,
+        browser.handle.into(),
+        gpui::accesskit::Role::Button,
+        "Hide control pill",
+    ));
+    let calls = browser.host.calls();
+    assert!(
+        calls
+            .iter()
+            .any(|call| matches!(call, HostCall::DismissControlPill))
+    );
+    assert!(
+        !calls
+            .iter()
+            .any(|call| matches!(call, HostCall::StopProgramControl))
+    );
 }

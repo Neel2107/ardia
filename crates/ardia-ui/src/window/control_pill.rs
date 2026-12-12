@@ -42,25 +42,26 @@ pub(super) fn control_pill(
             button
         }
     };
-    let hide_button = {
-        let button = IconButton::new("control-pill-hide", Icon::XMark, c.p)
+    let dismiss = Msg::PaneOverlay(PaneOverlayMsg::DismissControlPill);
+    let hide_button = if live && hide_shown <= 0.0 {
+        let emit = c.emit.clone();
+        div()
+            .id("control-pill-hide")
+            .a11y_button("Hide control pill")
+            .size(px(HIDE_SIZE.box_size))
+            .on_a11y_action(gpui::accesskit::Action::Click, move |_, window, cx| {
+                emit.send(dismiss.clone(), window, cx)
+            })
+            .into_any_element()
+    } else {
+        IconButton::new("control-pill-hide", Icon::XMark, c.p)
             .size(HIDE_SIZE)
             .capsule()
             .color(p.text_secondary)
             .disabled(!live)
-            .tooltip("Hide control pill", c.p);
-        if live {
-            let emit = c.emit.clone();
-            button.on_click(move |_, window, cx| {
-                emit.send(
-                    Msg::PaneOverlay(PaneOverlayMsg::DismissControlPill),
-                    window,
-                    cx,
-                )
-            })
-        } else {
-            button
-        }
+            .tooltip("Hide control pill", c.p)
+            .on_click(c.emit.click(dismiss))
+            .into_any_element()
     };
     let hide_width = HIDE_SLOT * hide_shown;
     let hide = div()
