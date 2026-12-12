@@ -1,7 +1,18 @@
 use super::*;
 
-const WINDOW_W: f32 = 464.0;
-const WINDOW_H: f32 = 246.0;
+const WINDOW_W: f32 = WIDTH * 0.63;
+const WINDOW_H: f32 = HEIGHT * 0.48;
+const TERMINAL_LEFT: f32 = WIDTH * 0.30;
+const TERMINAL_TOP: f32 = HEIGHT * 0.31;
+
+impl Frame {
+    fn browser_transform(self) -> (f32, f32, f32) {
+        let x = -WIDTH * 0.09 * self.terminal;
+        let y = -10. * self.progress + 20. * (1. - self.open) - HEIGHT * 0.048 * self.terminal;
+        let scale = (1. - 0.29 * self.progress) * (1. - 0.12 * self.terminal);
+        (x, y, scale)
+    }
+}
 
 impl DockLayout {
     fn terminal_origin(&self) -> (f32, f32) {
@@ -18,8 +29,8 @@ impl OnboardingWindowView {
     fn terminal_window(&self, frame: Frame) -> Div {
         let (x, y) = DockLayout::new(frame).terminal_origin();
         let t = frame.terminal;
-        let center_x = x + (WIDTH * 0.52 - x) * t;
-        let center_y = y + (HEIGHT * 0.44 - y) * t;
+        let center_x = x + (TERMINAL_LEFT + WINDOW_W * 0.5 - x) * t;
+        let center_y = y + (TERMINAL_TOP + WINDOW_H * 0.5 - y) * t;
         let bar = div()
             .relative()
             .h(px(36.))
@@ -81,6 +92,7 @@ impl OnboardingWindowView {
         .child(bar)
         .child(shell)
     }
+
     pub(in crate::onboarding::preview) fn desktop_preview(
         &self,
         browser: AnyElement,
@@ -91,6 +103,7 @@ impl OnboardingWindowView {
         let t = frame.progress;
         let scale = width / WIDTH;
         let desktop_scale = scale * (0.9 + 0.1 * t);
+        let (browser_x, browser_y, browser_scale) = frame.browser_transform();
         let ink = self.ink();
         let app = if frame.terminal > 0.0 {
             "Terminal"
@@ -135,15 +148,15 @@ impl OnboardingWindowView {
             )
             .child(
                 at(
-                    0.,
-                    (-10. * t + 20. * (1. - frame.open)) * scale,
+                    browser_x * scale,
+                    browser_y * scale,
                     width,
                     width / MOCK_ASPECT,
                 )
                 .flex()
                 .items_center()
                 .justify_center()
-                .scale(1.0 - 0.29 * t)
+                .scale(browser_scale)
                 .opacity_group()
                 .opacity(frame.open)
                 .child(browser),
@@ -190,5 +203,40 @@ impl OnboardingWindowView {
                 ),
             )
             .into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn terminal_overlaps_the_browser_but_clears_its_right_and_bottom_edges() {
+        let mut desktop = Desktop::default();
+        let now = Instant::now();
+        let choices = Choices {
+            links: Destination::Ardia,
+            dock: true,
+            login: false,
+        };
+        let start = desktop.update(true, choices, now, true);
+        let (x, y, scale) = start.browser_transform();
+        assert_eq!((x, y), (0., -10.));
+        assert!((scale - 0.71).abs() < f32::EPSILON);
+        let (x, y, scale) = Frame {
+            terminal: 1.,
+            ..start
+        }
+        .browser_transform();
+        let right = WIDTH / 2. + x + WIDTH * scale / 2.;
+        let bottom = HEIGHT / 2. + y + HEIGHT * scale / 2.;
+        assert!(TERMINAL_LEFT < right && right + ICON < TERMINAL_LEFT + WINDOW_W);
+        assert!(TERMINAL_TOP < bottom && bottom + 16. < TERMINAL_TOP + WINDOW_H);
+        const {
+            assert!(TERMINAL_TOP + WINDOW_H + 24. < HEIGHT - 79.);
+            assert!(TERMINAL_LEFT + WINDOW_W + ICON < WIDTH);
+        }
+        assert!(WIDTH / 2. + x - WIDTH * scale / 2. > ICON);
+        assert!(HEIGHT / 2. + y - HEIGHT * scale / 2. > 30.);
     }
 }
