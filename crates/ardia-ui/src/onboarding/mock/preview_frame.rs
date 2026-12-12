@@ -5,7 +5,7 @@ use super::*;
 pub(in crate::onboarding) struct PreviewFrame {
     pub(super) browser: Geo,
     pub pins: Option<Pins>,
-    pub desktop: Option<Article>,
+    pub desktop: Option<Navigation>,
     pub width: f32,
     pub height: f32,
     pub style: f32,

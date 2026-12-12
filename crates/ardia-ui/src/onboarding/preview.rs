@@ -254,7 +254,7 @@ impl OnboardingWindowView {
                 }
                 viewport.pins = self.stage.pins;
             }
-            viewport.desktop = desktop.article();
+            viewport.desktop = desktop.navigation();
             let style = (viewport.style_opacity() > 0.0)
                 .then(|| self.style_preview(flow_cx, window, viewport, accent));
             let (mock, mock_running) =

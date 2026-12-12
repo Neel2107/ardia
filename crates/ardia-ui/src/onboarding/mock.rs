@@ -261,6 +261,21 @@ pub struct Article {
     pub hero: Hero,
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct Navigation {
+    pub article: Article,
+    pub progress: f32,
+}
+
+impl Navigation {
+    fn tab(self) -> Tab {
+        Tab {
+            title: self.article.title,
+            ..tab(0)
+        }
+    }
+}
+
 pub const NOTES: Article = Article {
     site: "Field Notes",
     band: [0xE6EEE3, 0x1E2722],
@@ -1091,9 +1106,11 @@ impl MockWindow {
             let k = frame.with_look(look);
             let mut slots = viewport
                 .pins
-                .map(|pins| pins.slots(k, &motion))
+                .map(|pins| {
+                    pins.slots(k, &motion, viewport.desktop.map_or(tab(0), Navigation::tab))
+                })
                 .unwrap_or_default();
-            slots.article = viewport.desktop;
+            slots.navigation = viewport.desktop;
             window_state(k, &motion, shape.frame, slots)
         };
         let previous = if let Some((dark, at)) = self.dark_fade {
@@ -1311,7 +1328,7 @@ impl SceneOpts<'_> {
 #[derive(Default)]
 struct Slots {
     sharing: Option<bool>,
-    article: Option<Article>,
+    navigation: Option<Navigation>,
     rows: Option<AnyElement>,
     chips: Option<AnyElement>,
     page: Option<AnyElement>,
@@ -1883,7 +1900,7 @@ fn window_state(k: Kit, v: &Values, frame: f32, slots: Slots) -> AnyElement {
     let active = if slots.sharing.is_some() {
         diagnostics::TAB
     } else {
-        tab(0)
+        slots.navigation.map_or(tab(0), Navigation::tab)
     };
     let rows_el = slots
         .rows
@@ -1893,7 +1910,7 @@ fn window_state(k: Kit, v: &Values, frame: f32, slots: Slots) -> AnyElement {
         Some(on) => diagnostics::page(ck, on),
         None => page(
             ck,
-            slots.article.as_ref().unwrap_or(&NOTES),
+            slots.navigation.as_ref().map_or(&NOTES, |nav| &nav.article),
             TOOLBAR_H,
             card.w,
             None,
@@ -1992,6 +2009,25 @@ fn window_state(k: Kit, v: &Values, frame: f32, slots: Slots) -> AnyElement {
                         )
                         .opacity(v.lay),
                     ),
+                )
+                .when_some(
+                    slots.navigation.filter(|nav| nav.progress < 1.0),
+                    |el, nav| {
+                        let inset = k.page_radius;
+                        let width = (card.w - inset * 2.0).max(0.0);
+                        el.child(
+                            at(
+                                cg,
+                                inset,
+                                TOOLBAR_H * (1.0 - v.addr),
+                                width * nav.progress,
+                                4.0,
+                            )
+                            .rounded_full()
+                            .bg(c(look.t.accent))
+                            .opacity(((1.0 - nav.progress) * 10.0).min(1.0)),
+                        )
+                    },
                 )
                 .children(slots.card),
         )

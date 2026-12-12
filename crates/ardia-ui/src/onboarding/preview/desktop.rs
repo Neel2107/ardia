@@ -21,6 +21,7 @@ const DOCK_MOVE: Duration = Duration::from_millis(560);
 const MAGNIFY: Duration = Duration::from_millis(145);
 const ICON: f32 = 50.0;
 const DOCK_PAD: f32 = 7.0;
+const LOAD_LINK: Duration = Duration::from_millis(650);
 const OPEN: Duration = Duration::from_millis(220);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -51,6 +52,7 @@ pub(super) struct Desktop {
     action: Action,
     reveal: Motion,
     window: Motion,
+    link: Motion,
     pin: Motion,
     pointer: Motion,
     zoom: Motion,
@@ -65,6 +67,7 @@ impl Default for Desktop {
             action: Action::Start,
             reveal: Motion::rest(0.0),
             window: Motion::rest(1.0),
+            link: Motion::rest(1.0),
             pin: Motion::rest(0.0),
             pointer: Motion::rest(0.0),
             zoom: Motion::rest(0.0),
@@ -79,6 +82,7 @@ pub(super) struct Frame {
     pub progress: f32,
     pub running: bool,
     open: f32,
+    loaded: f32,
     pinned: f32,
     pointer: f32,
     zoom: f32,
@@ -93,13 +97,16 @@ impl Frame {
         self.action == Action::Link && self.choices.links == Destination::Current
     }
 
-    pub(super) fn article(self) -> Option<mock::Article> {
-        (self.progress > 0.0 && self.action == Action::Link).then_some(mock::Article {
-            title: "A weekend in the hills",
-            byline: "Mara Lindqvist · 4 min read",
-            body: "We followed the old footpath past the last few houses. By noon the whole valley was spread out below us.",
-            hero: mock::TRIP.hero,
-            ..mock::NOTES
+    pub(super) fn navigation(self) -> Option<mock::Navigation> {
+        (self.progress > 0.0 && self.action == Action::Link).then_some(mock::Navigation {
+            progress: self.loaded,
+            article: mock::Article {
+                title: "A weekend in the hills",
+                byline: "Mara Lindqvist · 4 min read",
+                body: "We followed the old footpath past the last few houses. By noon the whole valley was spread out below us.",
+                hero: mock::TRIP.hero,
+                ..mock::NOTES
+            },
         })
     }
 
@@ -112,11 +119,19 @@ impl Frame {
             };
         }
         match self.action {
-            Action::Start => "Click Maya’s link to see where it opens.",
+            Action::Start => match self.choices.links {
+                Destination::Ardia => "Click Maya’s link to open it in Ardia.",
+                Destination::Trial => "During the trial, Maya’s link will open in Ardia.",
+                Destination::Current => "Click Maya’s link to open it in your current browser.",
+            },
+            Action::Link if self.loaded < 1.0 && self.other_browser() => {
+                "Opening in your current browser…"
+            }
+            Action::Link if self.loaded < 1.0 => "Opening in Ardia…",
             Action::Link => match self.choices.links {
-                Destination::Ardia => "Maya’s link opens in Ardia.",
-                Destination::Trial => "Links open in Ardia during your seven-day trial.",
-                Destination::Current => "Maya’s link opens in your current browser.",
+                Destination::Ardia => "Maya’s link opened in Ardia.",
+                Destination::Trial => "Maya’s link opened in Ardia during your trial.",
+                Destination::Current => "Maya’s link opened in your current browser.",
             },
             Action::Launch => "Ardia opens from the Dock.",
             Action::Login if self.signing_in => "Signing in…",
@@ -148,6 +163,12 @@ impl Desktop {
 
     fn show(&mut self, action: Action, now: Instant) {
         self.action = action;
+        if action == Action::Link {
+            self.link.snap(0.0);
+            self.link.go(1.0, LOAD_LINK, Curve::Linear, now);
+        } else {
+            self.link.snap(1.0);
+        }
         self.dock_caption = false;
         self.signing_in = (action == Action::Login).then_some(now);
     }
@@ -163,7 +184,7 @@ impl Desktop {
                 }
                 Some(old) if old.login != choices.login => self.show(Action::Login, now),
                 Some(old) if old.dock != choices.dock => self.dock_caption = true,
-                Some(old) if old.links != choices.links => self.show(Action::Link, now),
+                Some(old) if old.links != choices.links => self.show(Action::Start, now),
                 _ => {}
             }
             self.choices = Some(choices);
@@ -185,6 +206,7 @@ impl Desktop {
         };
         aim(&mut self.window, !home || open, OPEN, still, now);
         if !home || still {
+            self.link.snap(1.0);
             self.zoom.snap(0.0);
             self.pointer.snap(0.0);
         }
@@ -203,6 +225,7 @@ impl Desktop {
         Frame {
             progress,
             open: self.window.value(now),
+            loaded: self.link.value(now),
             pinned: self.pin.value(now),
             pointer: self.pointer.value(now),
             zoom: self.zoom.value(now),
@@ -211,9 +234,16 @@ impl Desktop {
             signing_in: self.signing_in.is_some(),
             dock_caption: self.dock_caption,
             running: self.signing_in.is_some()
-                || [self.window, self.reveal, self.pin, self.pointer, self.zoom]
-                    .iter()
-                    .any(|m| m.running(now)),
+                || [
+                    self.window,
+                    self.link,
+                    self.reveal,
+                    self.pin,
+                    self.pointer,
+                    self.zoom,
+                ]
+                .iter()
+                .any(|m| m.running(now)),
         }
     }
 }
@@ -366,7 +396,12 @@ impl OnboardingWindowView {
         }
     }
 
-    fn preview_message(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn preview_message(&self, frame: Frame, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let message = match frame.choices.links {
+            _ if frame.loaded >= 1.0 => "Saturday’s hike?",
+            Destination::Current => "Opening link…",
+            Destination::Ardia | Destination::Trial => "Opening in Ardia…",
+        };
         at(500., 74., 240., 88.)
             .id("onboarding-preview-link")
             .a11y_button("Preview opening Maya’s link")
@@ -382,6 +417,7 @@ impl OnboardingWindowView {
             .px(px(12.))
             .cursor_pointer()
             .hover(|this| this.bg(gpui::rgb(0x383741)))
+            .active(|this| this.bg(gpui::rgb(0x494956)))
             .on_click(self.demo_click(Action::Link, cx))
             .child(self.desktop_icon(MESSAGES, 44.))
             .child(
@@ -401,7 +437,7 @@ impl OnboardingWindowView {
                                     .text_color(gpui::rgb(0xbabac1)),
                             ),
                     )
-                    .child(text("Saturday’s hike?", 14., FontWeight::NORMAL))
+                    .child(text(message, 14., FontWeight::NORMAL))
                     .child(
                         text("fieldnotes.blog/hills", 14., FontWeight::MEDIUM)
                             .text_color(gpui::rgb(0x98caff))
@@ -568,7 +604,7 @@ impl OnboardingWindowView {
                 .scale(desktop_scale)
                 .child(
                     layer()
-                        .child(self.preview_message(cx))
+                        .child(self.preview_message(frame, cx))
                         .child(self.preview_dock(frame, desktop_scale, cx))
                         .child(
                             at(4., HEIGHT + 13., WIDTH - 8., 22.)
@@ -612,7 +648,7 @@ mod tests {
         let turn = start + PREVIEW_SWAP / 2;
         let entering = desktop.update(true, CHOICES, turn, false);
         assert_eq!(entering.progress, 0.5);
-        assert!(entering.article().is_none());
+        assert!(entering.navigation().is_none());
         let leaving = desktop.update(false, CHOICES, turn, false);
         assert_eq!(leaving.progress, entering.progress);
         let returned = desktop.update(false, CHOICES, turn + PREVIEW_SWAP, false);
@@ -621,15 +657,50 @@ mod tests {
     }
 
     #[test]
+    fn clicking_the_message_restarts_navigation_during_and_after_loading() {
+        let mut desktop = Desktop::default();
+        let start = Instant::now();
+        desktop.update(true, CHOICES, start, true);
+        for now in [start, start + LOAD_LINK / 2, start + LOAD_LINK * 2] {
+            desktop.show(Action::Link, now);
+            let clicked = desktop.update(true, CHOICES, now, false);
+            assert_eq!(clicked.navigation().unwrap().progress, 0.0);
+            assert_eq!(clicked.caption(), "Opening in Ardia…");
+            let loading = desktop.update(true, CHOICES, now + LOAD_LINK / 2, false);
+            assert!(loading.running);
+            assert_eq!(loading.navigation().unwrap().progress, 0.5);
+        }
+        let end = start + LOAD_LINK * 3;
+        let opened = desktop.update(true, CHOICES, end, false);
+        assert!(!opened.running);
+        assert_eq!(opened.navigation().unwrap().progress, 1.0);
+        assert_eq!(opened.caption(), "Maya’s link opened in Ardia.");
+        let changed = desktop.update(
+            true,
+            Choices {
+                links: Destination::Current,
+                ..CHOICES
+            },
+            end,
+            false,
+        );
+        assert!(changed.navigation().is_none());
+        assert!(!changed.running);
+    }
+
+    #[test]
     fn simulated_links_respect_the_default_and_trial_with_reduced_motion() {
         let mut desktop = Desktop::default();
         let now = Instant::now();
         desktop.update(true, CHOICES, now, true);
-        desktop.show(Action::Link, now);
         for links in [Destination::Ardia, Destination::Trial, Destination::Current] {
-            let frame = desktop.update(true, Choices { links, ..CHOICES }, now, true);
+            let choices = Choices { links, ..CHOICES };
+            let ready = desktop.update(true, choices, now, true);
+            assert!(ready.navigation().is_none());
+            desktop.show(Action::Link, now);
+            let frame = desktop.update(true, choices, now, true);
             assert_eq!(frame.other_browser(), links == Destination::Current);
-            assert!(frame.article().is_some());
+            assert!(frame.navigation().is_some());
             assert!(!frame.running);
         }
     }
@@ -649,7 +720,7 @@ mod tests {
         for step in 0..=60 {
             let frame = desktop.update(true, CHOICES, now + DOCK_MOVE * step / 60, false);
             assert_eq!(frame.open, 1.0);
-            assert!(frame.article().is_some());
+            assert!(frame.navigation().is_some());
             let dock = DockLayout::new(frame);
             let DockIcon { x, side } = dock.ardia();
             assert_eq!(dock.visibility, 1.0);
