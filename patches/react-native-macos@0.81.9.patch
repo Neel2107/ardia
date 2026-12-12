@@ -377,10 +377,160 @@ index a82671b7c87fae1e390cc6a292bd91611ca40584..13effa264ea260263dcf9ae7cd5e80bc
      {
        std::lock_guard<std::mutex> lock(self->_mutex);
 diff --git a/Libraries/Pressability/Pressability.js b/Libraries/Pressability/Pressability.js
-index bbee6d1e1865359b350da78b745c6c0061a2dc5d..c645bfead1814173bef35608504aa5ec6015987f 100644
+index bbee6d1e1865359b350da78b745c6c0061a2dc5d..8c2da85567159f9369f44230e6d9595153197887 100644
 --- a/Libraries/Pressability/Pressability.js
 +++ b/Libraries/Pressability/Pressability.js
-@@ -1027,15 +1027,17 @@ function normalizeDelay(
+@@ -397,6 +397,8 @@ export default class Pressability {
+   _pressDelayTimeout: ?TimeoutID = null;
+   _pressOutDelayTimeout: ?TimeoutID = null;
+   _responderID: ?number | HostInstance = null;
++  _pressSequence: number = 0;
++  _pendingMove: ?GestureResponderEvent = null;
+   _responderRegion: ?$ReadOnly<{
+     bottom: number,
+     left: number,
+@@ -432,6 +434,7 @@ export default class Pressability {
+    * Resets any pending timers. This should be called on unmount.
+    */
+   reset(): void {
++    this._pendingMove = null;
+     this._cancelHoverInDelayTimeout();
+     this._cancelHoverOutDelayTimeout();
+     this._cancelLongPressDelayTimeout();
+@@ -484,6 +487,9 @@ export default class Pressability {
+
+         this._cancelPressOutDelayTimeout();
+
++        this._pressSequence++;
++        this._responderRegion = null;
++        this._pendingMove = null;
+         this._responderID = event.currentTarget;
+         this._touchState = 'NOT_RESPONDER';
+         this._receiveSignal('RESPONDER_GRANT', event);
+@@ -515,33 +521,7 @@ export default class Pressability {
+           onPressMove(event);
+         }
+
+-        // Region may not have finished being measured, yet.
+-        const responderRegion = this._responderRegion;
+-        if (responderRegion == null) {
+-          return;
+-        }
+-
+-        const touch = getTouchFromPressEvent(event);
+-        if (touch == null) {
+-          this._cancelLongPressDelayTimeout();
+-          this._receiveSignal('LEAVE_PRESS_RECT', event);
+-          return;
+-        }
+-
+-        if (this._touchActivatePosition != null) {
+-          const deltaX = this._touchActivatePosition.pageX - touch.pageX;
+-          const deltaY = this._touchActivatePosition.pageY - touch.pageY;
+-          if (Math.hypot(deltaX, deltaY) > longPressDeactivationDistance) {
+-            this._cancelLongPressDelayTimeout();
+-          }
+-        }
+-
+-        if (this._isTouchWithinResponderRegion(touch, responderRegion)) {
+-          this._receiveSignal('ENTER_PRESS_RECT', event);
+-        } else {
+-          this._cancelLongPressDelayTimeout();
+-          this._receiveSignal('LEAVE_PRESS_RECT', event);
+-        }
++        this._updatePressRect(event);
+       },
+
+       onResponderRelease: (event: GestureResponderEvent): void => {
+@@ -791,6 +771,7 @@ export default class Pressability {
+     event: GestureResponderEvent,
+   ): void {
+     if (isTerminalSignal(signal)) {
++      this._pendingMove = null;
+       this._touchActivatePosition = null;
+       this._cancelLongPressDelayTimeout();
+     }
+@@ -896,26 +877,61 @@ export default class Pressability {
+     this._touchActivateTime = null;
+   }
+
++  _updatePressRect(event: GestureResponderEvent): void {
++    const responderRegion = this._responderRegion;
++    if (responderRegion == null) {
++      event.persist();
++      this._pendingMove = event;
++      return;
++    }
++    const touch = getTouchFromPressEvent(event);
++    if (touch == null) {
++      this._cancelLongPressDelayTimeout();
++      this._receiveSignal('LEAVE_PRESS_RECT', event);
++      return;
++    }
++
++    if (this._touchActivatePosition != null) {
++      const deltaX = this._touchActivatePosition.pageX - touch.pageX;
++      const deltaY = this._touchActivatePosition.pageY - touch.pageY;
++      if (Math.hypot(deltaX, deltaY) > longPressDeactivationDistance) {
++        this._cancelLongPressDelayTimeout();
++      }
++    }
++
++    if (this._isTouchWithinResponderRegion(touch, responderRegion)) {
++      this._receiveSignal('ENTER_PRESS_RECT', event);
++    } else {
++      this._cancelLongPressDelayTimeout();
++      this._receiveSignal('LEAVE_PRESS_RECT', event);
++    }
++  }
++
+   _measureResponderRegion(): void {
+     if (this._responderID == null) {
+       return;
+     }
+
++    const measured = this._measureCallback.bind(this, this._pressSequence);
+     if (typeof this._responderID === 'number') {
+-      UIManager.measure(this._responderID, this._measureCallback);
++      UIManager.measure(this._responderID, measured);
+     } else {
+-      this._responderID.measure(this._measureCallback);
++      this._responderID.measure(measured);
+     }
+   }
+
+-  _measureCallback = (
++  _measureCallback(
++    sequence: number,
+     left: number,
+     top: number,
+     width: number,
+     height: number,
+     pageX: number,
+     pageY: number,
+-  ) => {
++  ): void {
++    if (sequence !== this._pressSequence) {
++      return;
++    }
+     if (!left && !top && !width && !height && !pageX && !pageY) {
+       return;
+     }
+@@ -925,7 +941,12 @@ export default class Pressability {
+       right: pageX + width,
+       top: pageY,
+     };
+-  };
++    const pendingMove = this._pendingMove;
++    if (pendingMove != null) {
++      this._pendingMove = null;
++      this._updatePressRect(pendingMove);
++    }
++  }
+
+   _isTouchWithinResponderRegion(
+     touch: GestureResponderEvent['nativeEvent'],
+@@ -1027,15 +1048,17 @@ function normalizeDelay(
  }
  
  const getTouchFromPressEvent = (event: GestureResponderEvent) => {
