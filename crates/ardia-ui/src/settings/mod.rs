@@ -1,6 +1,7 @@
 pub mod automations;
 pub mod containers;
 pub mod data;
+pub(crate) mod delete_profile;
 pub mod destination;
 pub mod engines;
 pub mod extras;
@@ -14,6 +15,7 @@ pub mod mini_window;
 pub mod panes;
 pub mod profiles;
 pub mod rows;
+mod search_field;
 pub mod section_telemetry;
 pub mod strip_mode_previews;
 pub mod subpages;
@@ -28,7 +30,7 @@ use std::sync::Arc;
 use crate::scale::px;
 use crate::sidebar::motion_clock;
 use ardia_state::ctrl_tab_keys::{SWITCHER_BACKWARD, SWITCHER_FORWARD};
-use ardia_state::shortcuts::{Key, Modifiers, Shortcut};
+use ardia_state::shortcuts::{Key, Modifiers, Platform, Shortcut};
 use ardia_state::{Action, BrowserState, Interest, Topics};
 use ardia_theme::layout::lights;
 use gpui::{
@@ -41,7 +43,7 @@ use crate::host_data::{HostLink, HostTopics, SyncStatus};
 use crate::keybindings::{self, Dismiss, RunCommand, RunReservedCommand};
 use crate::look::{Look, ui_font};
 use crate::msg::{Emit, Msg};
-use crate::primitives::controls::{IconButton, field_box};
+use crate::primitives::controls::IconButton;
 use crate::primitives::icons::{Icon, icon};
 use crate::primitives::text_input::{InputEvent, InputStyle, TextInput};
 use crate::settings::rows::Pane;
@@ -175,6 +177,7 @@ pub fn shortcut_of_on(
     ))
 }
 
+pub use delete_profile::delete_profile_question;
 pub use destination::{SettingsDestination, request};
 
 pub fn request_pane(pane: Pane, cx: &mut App) {
@@ -1595,8 +1598,7 @@ impl SettingsWindowView {
             InputEvent::Changed { .. } => {
                 self.shortcut_query = input.read(cx).text().to_owned();
                 let typed_keys =
-                    ardia_state::shortcuts::Shortcut::parse_glyphs(self.shortcut_query.trim())
-                        .is_some();
+                    Shortcut::parse_search(&self.shortcut_query, Platform::current()).is_some();
                 if typed_keys {
                     let empty = panes::shortcut_entries(self).is_empty();
                     count_when_settled(self, cx, "shortcuts_key_searches_typed", empty);
@@ -2358,10 +2360,10 @@ impl SettingsWindowView {
                         .text_size(px(crate::primitives::tokens::type_size::caption()))
                         .text_color(p.text_secondary)
                         .child(
-                            match ardia_state::shortcuts::Shortcut::parse_glyphs(self.query.trim()) {
+                            match Shortcut::parse_search(&self.query, Platform::current()) {
                                 Some(combo) => crate::i18n::tf(
                                     "No command or setting uses {keys}.",
-                                    &[("keys", &combo.format(ardia_state::shortcuts::Platform::current()))],
+                                    &[("keys", &combo.format(Platform::current()))],
                                 ),
                                 None => crate::i18n::tf(
                                     "Nothing matches \u{201c}{query}\u{201d}. Try a setting's name or a shorter word, like \u{201c}dark\u{201d} or \u{201c}downloads\u{201d}.",
@@ -2558,8 +2560,7 @@ impl SettingsWindowView {
             .into_any_element()
     }
 
-    fn nav(&self) -> AnyElement {
-        let p = self.look.p;
+    fn nav(&self, window: &Window, cx: &Context<Self>) -> AnyElement {
         let searching = !self.query.trim().is_empty();
         div()
             .id("settings-nav")
@@ -2570,14 +2571,10 @@ impl SettingsWindowView {
             .flex()
             .flex_col()
             .child(
-                div().px(px(10.)).mb(px(10.)).child(
-                    field_box(&p)
-                        .id("settings-search")
-                        .debug_selector(|| "settings-search".into())
-                        .gap(px(6.))
-                        .child(icon(Icon::Search, 11., p.text_tertiary))
-                        .child(div().flex_1().min_w_0().child(self.search.clone())),
-                ),
+                div()
+                    .px(px(10.))
+                    .mb(px(10.))
+                    .child(self.search_field(window, cx)),
             )
             .child(if searching {
                 self.results()
@@ -2708,6 +2705,7 @@ impl SettingsWindowView {
             .flex()
             .font_family(ui_font())
             .text_color(p.text)
+            .on_key_down(cx.listener(Self::focus_search_on_slash))
             .on_key_down(cx.listener(Self::tab_through))
             .on_action(cx.listener(Self::on_run_command))
             .on_action(cx.listener(Self::on_reserved_command))
@@ -2736,7 +2734,7 @@ impl SettingsWindowView {
                         crate::sidebar::header::titlebar_press(event, window)
                     }),
             )
-            .child(self.nav())
+            .child(self.nav(window, cx))
             .child(
                 div()
                     .flex_none()
@@ -2798,7 +2796,7 @@ impl SettingsWindowView {
             .children(subpages::sheet(self, cx))
             .children(sync_sheets::sheet(self, cx))
             .child(self.people.clone())
-            .children(crate::window::client_frame::resize_edges(window))
+            .map(|root| crate::window::client_frame::decorate(root, window))
     }
 }
 
@@ -2837,17 +2835,6 @@ pub fn sidebar_material(spec: gpui::BackdropLayerSpec) -> gpui::BackdropLayerSpe
         base_tint: clear,
         grain_intensity: 0.0,
         ..spec
-    }
-}
-
-pub fn delete_profile_question(name: &str) -> crate::host::Confirmation {
-    crate::host::Confirmation {
-        title: format!("Delete \u{201c}{name}\u{201d}?"),
-        message:
-            "All data associated with this Profile will be removed. This action cannot be undone."
-                .to_owned(),
-        confirm: "Delete Profile".to_owned(),
-        destructive: true,
     }
 }
 

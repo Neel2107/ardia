@@ -5,12 +5,18 @@ import { tmpdir } from "node:os";
 import { dirname, join, posix, relative } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import YAML from "yaml";
 import { citations, DOC } from "./parity-tests.mjs";
 import { LOCK, parseLock } from "./promises.mjs";
 
 const REPO = fileURLToPath(new URL("../../", import.meta.url));
 const repoFile = (path) => readFileSync(join(REPO, path), "utf8").replace(/\r\n/g, "\n");
 const workflow = (name) => readFileSync(join(REPO, ".github/workflows", name), "utf8").replace(/\r\n/g, "\n");
+
+test("nightly publications wait behind pending stable updates to the shared Arch repository", () => {
+  const { publish } = YAML.parse(workflow("arch.yml")).jobs;
+  assert.deepEqual(publish.concurrency, { group: "arch-repo", queue: "max" });
+});
 
 test("GPUI release smoke records failed extraction and returns its failure status", (t) => {
   const dir = mkdtempSync(join(tmpdir(), "gpui-ux-setup-"));
@@ -119,14 +125,14 @@ function assertRepoJobStartsOnNamedPaths(repo, files, root = REPO) {
 test("Checks starts on the paths its jobs read, the same on pull requests and on main", () => {
   const text = workflow("checks.yml");
   const filters = changeFilters(text);
-  assert.deepEqual(Object.keys(filters).sort(), ["code", "phone", "pin", "repo"]);
+  assert.deepEqual(Object.keys(filters).sort(), ["code", "docs", "phone", "pin", "repo"]);
   assertTriggersMatchFilters(triggerPaths(text, "pull_request"), filters, ".github/workflows/checks.yml");
   assert.match(text, /^  push:\n    branches: \[main\]\n    paths: \*inputs$/m);
 });
 
 test("every Checks job runs when its filter matches, when the filter can't tell and when the changes job fails", () => {
   const text = workflow("checks.yml");
-  for (const name of ["code", "repo", "phone", "pin"]) {
+  for (const name of ["code", "docs", "repo", "phone", "pin"]) {
     const fallback = `      ${name}: \${{ steps.filter.outcome != 'success' || steps.filter.outputs.${name} == 'true' }}`;
     assert.ok(text.includes(fallback), `${name} falls back to running`);
   }
@@ -351,6 +357,22 @@ test("gpui.yml builds the Windows tests once, runs them in shards by the plan's 
   assert.match(plan, /if \[ "\$GITHUB_EVENT_NAME" = pull_request \] && \[ "\$FULL_CI" != true \]; then\n +git rev-parse [^\n]+\n +python3 -I scripts\/ci\/gpui-plan.py --base HEAD\^1\n +else\n +python3 -I scripts\/ci\/gpui-plan.py --full/);
   for (const output of ["windows_tests", "windows_test_crates_csv", "windows_shards"]) {
     assert.match(text, new RegExp(`^      ${output}: \\$\\{\\{ steps\\.scope\\.outputs\\.${output} \\}\\}$`, "m"));
+  }
+});
+
+test("GPUI scope requires both the harness tests and the pinned toolchain before planning", () => {
+  const scope = workflow("gpui.yml").split("\n      - id: scope\n")[1].match(/        run: \|\n((?: {10}[^\n]*\n)+)/)[1];
+  const commands = [
+    'function scripts/ci/rustup.sh { return "$INSTALL_STATUS"; }',
+    'python3() { if [ "$2" = scripts/ci/gpui-tests.test.py ]; then return "$TEST_STATUS"; fi; echo "$*"; }',
+    scope,
+  ].join("\n");
+  for (const [install, tests] of [[0, 0], [0, 2], [3, 0], [3, 2]]) {
+    const result = spawnSync("bash", ["-eo", "pipefail", "-c", commands], {
+      encoding: "utf8", env: { GITHUB_EVENT_NAME: "push", INSTALL_STATUS: String(install), TEST_STATUS: String(tests) },
+    });
+    assert.equal(result.status === 0, !install && !tests, result.stderr);
+    assert.equal(result.stdout.trim(), install || tests ? "" : "-I scripts/ci/gpui-plan.py --full");
   }
 });
 

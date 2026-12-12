@@ -867,7 +867,17 @@ impl LittleArdiaWindowView {
             "littleArdia:copyLink" => self.copy_link(cx),
             "littleArdia:profileMenu" => {}
             "std:undo:" | "std:redo:" => self.host.run_app_command(self.window_id.clone(), id),
-            "copyUrl" => self.copy_url(cx),
+            "copyUrl" => {
+                if let Some(toast) = self.panel.copy_highlighted_url(cx) {
+                    ardia_telemetry::counts::count("little_ardia_url_copies");
+                    self.host.dispatch(Action::PushToast {
+                        window: self.window_id.clone(),
+                        toast,
+                    });
+                } else {
+                    self.copy_url(cx);
+                }
+            }
             "reload" | "forceReload" => {
                 if let Some(tab) = tab {
                     self.host
@@ -1470,7 +1480,7 @@ impl LittleArdiaWindowView {
             profile_alpha: 1.0,
             toast_hold: self.toast_hold,
             address_press: self.address_press.clone(),
-            ..ChromeUi::default()
+            ..ChromeUi::default().with_scale(window)
         };
         let native_menu = if self.host.native_menus() {
             self.menu.take()
@@ -1685,7 +1695,7 @@ impl LittleArdiaWindowView {
             .when_some(panel_layer, |this, layer| {
                 this.child(deferred(layer).with_priority(2))
             })
-            .children(crate::window::client_frame::resize_edges(window))
+            .map(|root| crate::window::client_frame::decorate(root, window))
             .into_any_element()
     }
 }

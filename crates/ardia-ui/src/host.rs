@@ -6,7 +6,8 @@ use ardia_engine::{
 use ardia_state::new_tab_extensions::NewTabChoice;
 use ardia_state::{Action, BrowserStore, ProfileId, TabId, WindowId};
 use ardia_theme::IconTheme;
-use gpui::{AnyWindowHandle, App, ExternalWindowHandle, Image};
+use futures::channel::oneshot;
+use gpui::{AnyWindowHandle, App, ExternalWindowHandle, Image, Window};
 
 use crate::pages::reader::ReaderStatus;
 
@@ -263,9 +264,22 @@ pub enum HostCommand {
     ToggleReader(TabId),
 }
 
+pub fn top_app_popout(source: &ardia_state::tabs::Tab, url: String) -> Action {
+    Action::NewTab {
+        window: source.window_id.clone(),
+        tab: ardia_state::NewTab {
+            url: Some(url),
+            profile: Some(source.profile_id.clone()),
+            container: source.container_id.clone(),
+            ..Default::default()
+        },
+    }
+}
+
 pub trait UiHost: Send + Sync + 'static {
     fn store(&self) -> &Arc<BrowserStore>;
     fn dispatch(&self, action: Action);
+    fn pop_out_top_app(&self, source: Arc<ardia_state::tabs::Tab>);
     fn send(&self, cmd: HostCommand);
     fn note_typed_navigation(&self, _tab_id: &TabId, _url: &str) {}
     fn note_bar_load(&self, _tab_id: &TabId) {}
@@ -1481,6 +1495,16 @@ pub struct ConfirmationPrompt<'a> {
     pub buttons: [gpui::PromptButton; 2],
 }
 
+impl ConfirmationPrompt<'_> {
+    pub fn show(&self, window: &mut Window, cx: &mut App, title: &str) -> oneshot::Receiver<usize> {
+        #[cfg(target_os = "linux")]
+        if let Some(reply) = crate::settings::delete_profile::try_show(self, window, cx, title) {
+            return reply;
+        }
+        window.prompt(self.level, title, self.detail, &self.buttons, cx)
+    }
+}
+
 pub fn confirmation_prompt<'a>(
     destructive: bool,
     message: &'a str,
@@ -1502,24 +1526,18 @@ pub fn confirmation_prompt<'a>(
 }
 
 pub fn prompt_confirmation(
-    window: &mut gpui::Window,
+    window: &mut Window,
     cx: &mut App,
     question: &Confirmation,
-) -> futures::channel::oneshot::Receiver<bool> {
+) -> oneshot::Receiver<bool> {
     let shown = confirmation_prompt(
         question.destructive,
         &question.message,
         &question.confirm,
         "Cancel",
     );
-    let choice = window.prompt(
-        shown.level,
-        &question.title,
-        shown.detail,
-        &shown.buttons,
-        cx,
-    );
-    let (answer, reply) = futures::channel::oneshot::channel();
+    let choice = shown.show(window, cx, &question.title);
+    let (answer, reply) = oneshot::channel();
     cx.foreground_executor()
         .spawn(async move {
             let _ = answer.send(choice.await.is_ok_and(|chosen| chosen == 0));
@@ -1555,6 +1573,8 @@ pub struct TextPrompt {
 pub struct NativeMenuItem {
     pub id: String,
     pub title: String,
+    pub image: Option<Arc<Image>>,
+    pub state_symbol: Option<&'static str>,
     pub symbol: Option<String>,
     pub swatch: Option<u32>,
     pub enabled: bool,

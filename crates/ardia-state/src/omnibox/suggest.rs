@@ -1,5 +1,9 @@
+mod groups;
+pub use groups::matching_groups;
+mod history;
 mod indexed_url;
 use indexed_url::{IndexedUrl, clip, words_of};
+use memchr::memmem::Finder;
 
 use crate::ids::TabId;
 use crate::model::Millis;
@@ -420,6 +424,7 @@ pub struct SuggestOptions<'a> {
     pub remote: &'a [String],
     pub remote_sites: &'a [(String, String)],
     pub actions: &'a [CommandAction],
+    pub group_actions: &'a [CommandAction],
     pub current_tab: Option<&'a TabId>,
     pub current_url: Option<&'a str>,
     pub prevent_inline: bool,
@@ -440,6 +445,7 @@ impl<'a> SuggestOptions<'a> {
             remote: &[],
             remote_sites: &[],
             actions: &[],
+            group_actions: &[],
             current_tab: None,
             current_url: None,
             prevent_inline: false,
@@ -460,13 +466,21 @@ struct QueryToken {
 }
 
 struct Query {
-    q: String,
-    spaced_q: String,
+    q_finder: Finder<'static>,
+    spaced_q: Finder<'static>,
     q_at_least_2_chars: bool,
     tokens: Vec<QueryToken>,
-    needle: String,
+    needle: Finder<'static>,
     word: bool,
-    segment_starts: Option<[String; 2]>,
+    segment_starts: Option<[Finder<'static>; 2]>,
+}
+
+fn finder(needle: &str) -> Finder<'static> {
+    Finder::new(needle).into_owned()
+}
+
+fn has(haystack: &str, needle: &Finder<'_>) -> bool {
+    needle.find(haystack.as_bytes()).is_some()
 }
 
 fn is_word(text: &str) -> bool {
@@ -490,39 +504,42 @@ impl Query {
         let needle = tokens
             .iter()
             .max_by_key(|t| t.raw.len())
-            .map(|t| t.raw.clone())
-            .unwrap_or_default();
+            .map(|t| finder(&t.raw))
+            .unwrap_or_else(|| finder(""));
         Query {
-            segment_starts: (!q.contains(['.', '/'])).then(|| [format!(".{q}"), format!("/{q}")]),
+            segment_starts: (!q.contains(['.', '/']))
+                .then(|| [finder(&format!(".{q}")), finder(&format!("/{q}"))]),
             word: is_word(q),
             q_at_least_2_chars: q.chars().count() >= 2,
-            spaced_q: format!(" {q}"),
+            spaced_q: finder(&format!(" {q}")),
             needle,
             tokens,
-            q: q.to_owned(),
+            q_finder: finder(q),
         }
     }
 
+    fn at_segment_start(&self, shown: &str) -> bool {
+        self.segment_starts
+            .as_ref()
+            .is_some_and(|[a, b]| has(shown, a) || has(shown, b))
+    }
+
     fn score_words(&self, c: &Candidate) -> f64 {
-        let (shown, title) = (&c.shown.lower, &c.title_lower);
-        if !shown.contains(&self.needle) && !title.contains(&self.needle) {
+        let (shown, title) = (c.shown.lower.as_str(), c.title_lower.as_str());
+        if !has(shown, &self.needle) && !has(title, &self.needle) {
             return 0.0;
         }
         let mut s = 0.0;
         if c.shown.has_space {
-            if shown.starts_with(&self.q) {
+            if shown.as_bytes().starts_with(self.q_finder.needle()) {
                 s = 100.0;
-            } else if self
-                .segment_starts
-                .as_ref()
-                .is_some_and(|[a, b]| shown.contains(a.as_str()) || shown.contains(b.as_str()))
-            {
+            } else if self.at_segment_start(shown) {
                 s = 60.0;
-            } else if shown.contains(&self.q) {
+            } else if has(shown, &self.q_finder) {
                 s = 30.0;
             }
         }
-        match title.find(&self.q) {
+        match self.q_finder.find(title.as_bytes()) {
             Some(0) => s += 40.0,
             Some(_) => s += 20.0,
             None => {}
@@ -547,10 +564,9 @@ impl Query {
     }
 
     fn score_word(&self, c: &Candidate) -> f64 {
-        let q = &self.q;
         let (si, ti) = (
-            c.shown.lower.find(q.as_str()),
-            c.title_lower.find(q.as_str()),
+            self.q_finder.find(c.shown.lower.as_bytes()),
+            self.q_finder.find(c.title_lower.as_bytes()),
         );
         if si.is_none() && ti.is_none() {
             return 0.0;
@@ -558,20 +574,14 @@ impl Query {
         let long = self.q_at_least_2_chars;
         let mut s = match si {
             Some(0) => 100.0,
-            Some(_)
-                if self.segment_starts.as_ref().is_some_and(|[a, b]| {
-                    c.shown.lower.contains(a.as_str()) || c.shown.lower.contains(b.as_str())
-                }) =>
-            {
-                60.0
-            }
+            Some(_) if self.at_segment_start(&c.shown.lower) => 60.0,
             Some(_) if long => 30.0,
             _ => 0.0,
         };
         match ti {
             Some(0) => s += 40.0,
             Some(_) if long => s += 20.0,
-            _ if !long && self.word && c.title_words.contains(&self.spaced_q) => s += 20.0,
+            _ if !long && self.word && has(&c.title_words, &self.spaced_q) => s += 20.0,
             _ => {}
         }
         s
@@ -1141,15 +1151,12 @@ pub fn build_suggestions(
         bang: false,
     };
     let calc = calculate(query);
-    let action_hits = match_actions(
-        query,
-        options.actions,
-        if query.chars().count() >= 4 { 4 } else { 2 },
-    );
-    let action_hits: Vec<_> = action_hits
+    let action_limit = if query.chars().count() >= 4 { 4 } else { 2 };
+    let mut action_hits = match_actions(query, options.actions, action_limit)
         .into_iter()
         .filter(|(_, score, exact)| *exact || *score >= 50.0)
-        .collect();
+        .peekable();
+    let default_action = action_hits.next_if(|(_, _, exact)| *exact);
     let target = inline.as_ref().map(|i| {
         let (text, url) = inline_target(&q, i.c);
         let saved = segment_cut
@@ -1276,7 +1283,7 @@ pub fn build_suggestions(
 
     let (extension_rows, extension_exact) =
         extension_suggestions(query, options.extensions, EXTENSION_ROWS);
-    let first = if let Some((action, _, true)) = action_hits.first() {
+    let first = if let Some((action, _, _)) = default_action {
         action_row(action)
     } else if let (Some((_, url)), false) = (&target, completion.is_empty()) {
         let (row, is_literal) = known(url).unwrap_or_else(|| {
@@ -1366,7 +1373,13 @@ pub fn build_suggestions(
             value: calc.display,
         });
     }
-    for (action, _, _) in &action_hits {
+    let actions = action_hits.map(|(action, _, _)| action);
+    for action in options
+        .group_actions
+        .iter()
+        .chain(actions)
+        .take(action_limit - usize::from(default_action.is_some()))
+    {
         out.push(action_row(action));
     }
     for row in &extension_rows {
@@ -1545,6 +1558,7 @@ fn scoped_suggestions(
         remote: &[],
         remote_sites: &[],
         actions: &[],
+        group_actions: &[],
         prevent_inline: true,
         limit: SCOPED_SEARCH_POOL,
         ..*options
@@ -1611,6 +1625,7 @@ fn bang_suggestions(
         remote: &[],
         remote_sites: &[],
         actions: &[],
+        group_actions: &[],
         ..*options
     };
     let pages = build_suggestions(&found.query, index, tabs, &scoped);
@@ -2404,6 +2419,82 @@ mod tests {
             .count();
         assert!(suggested <= 4);
         assert!(result.items.iter().all(|s| !matches!(s, Suggestion::Search { query, suggested: true, .. } if query.eq_ignore_ascii_case("rust"))));
+    }
+
+    #[test]
+    fn omnibox_groups_preserve_the_default_pick() {
+        let engines = built_in_engines();
+        let index = SuggestionIndex::build(history(), bookmarks());
+        let mut options = SuggestOptions::new(&engines[0], NOW);
+        let command = CommandAction {
+            id: "newTab".into(),
+            title: "New Tab".into(),
+            keywords: vec![],
+            hint: None,
+            icon: None,
+        };
+        options.actions = std::slice::from_ref(&command);
+        for query in ["new tab", "example.com", "git", "orchards"] {
+            let original = build_suggestions(query, &index, &[], &options);
+            let open = CommandAction {
+                id: "openGroup:g".into(),
+                title: format!("Open {query}"),
+                ..command.clone()
+            };
+            let result = build_suggestions(
+                query,
+                &index,
+                &[],
+                &SuggestOptions {
+                    group_actions: std::slice::from_ref(&open),
+                    ..options
+                },
+            );
+            assert_eq!(result.items[0], original.items[0]);
+            assert_eq!(result.completion, original.completion);
+            assert!(result.items.contains(&action_row(&open)));
+        }
+    }
+
+    #[test]
+    fn omnibox_groups_share_the_action_limit_with_the_default_command() {
+        let engines = built_in_engines();
+        let index = SuggestionIndex::build(history(), bookmarks());
+        let command = CommandAction {
+            id: "newTab".into(),
+            title: "New Tab".into(),
+            keywords: vec![],
+            hint: None,
+            icon: None,
+        };
+        let groups = ["New Tab", "New Tab notes"]
+            .into_iter()
+            .flat_map(|name| {
+                [
+                    CommandAction {
+                        id: format!("openGroup:{name}"),
+                        title: format!("Open {name}"),
+                        ..command.clone()
+                    },
+                    CommandAction {
+                        id: format!("addToGroup:{name}"),
+                        title: format!("Add to {name}"),
+                        ..command.clone()
+                    },
+                ]
+            })
+            .collect::<Vec<_>>();
+        let mut options = SuggestOptions::new(&engines[0], NOW);
+        options.actions = std::slice::from_ref(&command);
+        options.group_actions = &groups;
+        let result = build_suggestions("new tab", &index, &[], &options);
+        assert_eq!(result.items[0], action_row(&command));
+        let actions = result
+            .items
+            .iter()
+            .filter(|row| matches!(row, Suggestion::Action { .. }))
+            .count();
+        assert_eq!(actions, 4);
     }
 
     #[test]
