@@ -97,12 +97,6 @@ pub struct NavigationStep {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ControlPillPart {
-    Shell,
-    Hide,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HistoryDirection {
     Back,
     Forward,
@@ -190,10 +184,7 @@ pub enum PaneOverlayMsg {
     },
     StopProgramControl,
     DismissControlPill,
-    ControlPillHover {
-        part: ControlPillPart,
-        hovered: bool,
-    },
+    ControlPillHover(bool),
     AnswerHandoff {
         tab: TabId,
         id: String,
@@ -809,15 +800,17 @@ struct ControlPresence {
     reduce_motion: bool,
     hide_at: Option<Instant>,
     appear: Option<Motion>,
-    hovered: Option<ControlPillPart>,
+    hide_button: Option<Motion>,
 }
 
 impl ControlPresence {
-    fn hover(&mut self, part: ControlPillPart, hovered: bool) {
-        if hovered {
-            self.hovered = Some(part);
-        } else if self.hovered == Some(part) {
-            self.hovered = None;
+    fn hover(&mut self, hovered: bool, now: Instant) {
+        let shown = if hovered { 1.0 } else { 0.0 };
+        let hide_button = self.hide_button.get_or_insert(Motion::rest(0.0));
+        if self.reduce_motion {
+            hide_button.snap(shown);
+        } else {
+            hide_button.go(shown, CONTROL_PILL_MOTION, Curve::EaseOut, now);
         }
     }
 
@@ -854,13 +847,16 @@ impl ControlPresence {
             self.shown = None;
         }
         if appear.target() <= 0.0 && !appear.running(now) {
-            self.hovered = None;
+            self.hide_button = None;
         }
         if let Some(shown) = self.shown.as_mut() {
             shown.connected = control.connected;
             shown.hidden = control.hidden;
         }
-        self.hide_at.is_some() || appear.running(now) || (!self.live && self.shown.is_some())
+        self.hide_at.is_some()
+            || appear.running(now)
+            || self.hide_button.is_some_and(|shown| shown.running(now))
+            || (!self.live && self.shown.is_some())
     }
 
     fn dismissed(&mut self, now: Instant) {
@@ -1041,9 +1037,7 @@ impl PaneOverlays {
                 self.control.dismissed(now);
                 host.dismiss_control_pill();
             }
-            PaneOverlayMsg::ControlPillHover { part, hovered } => {
-                self.control.hover(part, hovered);
-            }
+            PaneOverlayMsg::ControlPillHover(hovered) => self.control.hover(hovered, now),
             PaneOverlayMsg::AnswerHandoff { tab, id, done } => host.answer_handoff(tab, id, done),
             PaneOverlayMsg::TakeOverHandoff { tab, id } => host.take_over_handoff(tab, id),
             PaneOverlayMsg::Pager { .. } => {}
@@ -1147,7 +1141,9 @@ impl PaneOverlays {
                     control,
                     appear,
                     self.control.interactive(),
-                    self.control.hovered.is_some(),
+                    self.control
+                        .hide_button
+                        .map_or(0.0, |shown| shown.value(now)),
                     self.control.reduce_motion,
                 ));
             }

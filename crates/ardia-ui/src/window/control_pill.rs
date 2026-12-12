@@ -1,5 +1,5 @@
-use ardia_theme::tokens::space;
-use gpui::{AnyElement, App, IntoElement, ParentElement, Styled, Window, div, prelude::*};
+use ardia_theme::tokens::{IconButtonSize, icon_button, space};
+use gpui::{AnyElement, IntoElement, ParentElement, Styled, div, prelude::*};
 
 use crate::msg::Msg;
 use crate::primitives::a11y::{Accessible, Role};
@@ -10,13 +10,12 @@ use crate::scale::px;
 use crate::window::chrome::Chrome;
 use crate::window::layout::Rect;
 use crate::window::page_overlays::{
-    CONTROL_PILL_BOTTOM, CONTROL_PILL_HEIGHT, CONTROL_STOP_HEIGHT, ControlPillPart, PaneOverlayMsg,
-    ProgramControl, control_line, control_pill_badge,
+    CONTROL_PILL_BOTTOM, CONTROL_PILL_HEIGHT, CONTROL_STOP_HEIGHT, PaneOverlayMsg, ProgramControl,
+    control_line, control_pill_badge,
 };
 
-const HIDE_BOX: f32 = 18.0;
-const HIDE_GLYPH: f32 = 8.0;
-const HIDE_OVERHANG: f32 = 8.0;
+const HIDE_SIZE: IconButtonSize = icon_button::M;
+const HIDE_SLOT: f32 = space::XS + HIDE_SIZE.box_size;
 
 pub(super) fn control_pill(
     c: &Chrome,
@@ -24,7 +23,7 @@ pub(super) fn control_pill(
     control: &ProgramControl,
     appear: f32,
     live: bool,
-    hovered: bool,
+    hide_shown: f32,
     reduce_motion: bool,
 ) -> AnyElement {
     let p = *c.p;
@@ -45,8 +44,8 @@ pub(super) fn control_pill(
     };
     let hide_button = {
         let button = IconButton::new("control-pill-hide", Icon::XMark, c.p)
-            .square(HIDE_BOX, capsule(HIDE_BOX))
-            .glyph(HIDE_GLYPH)
+            .size(HIDE_SIZE)
+            .capsule()
             .color(p.text_secondary)
             .disabled(!live)
             .tooltip("Hide control pill", c.p);
@@ -63,38 +62,17 @@ pub(super) fn control_pill(
             button
         }
     };
-    let hover = |part| {
-        let emit = c.emit.clone();
-        move |hovered: &bool, window: &mut Window, cx: &mut App| {
-            emit.send(
-                Msg::PaneOverlay(PaneOverlayMsg::ControlPillHover {
-                    part,
-                    hovered: *hovered,
-                }),
-                window,
-                cx,
-            )
-        }
-    };
-    let hide_corner = capsule(HIDE_BOX);
+    let hide_width = HIDE_SLOT * hide_shown;
     let hide = div()
-        .absolute()
-        .left(px(-HIDE_OVERHANG))
-        .top(px(-HIDE_OVERHANG))
         .debug_selector(|| "control-pill-hide".into())
-        .child(if hovered {
-            glass_panel("control-pill-hide-plate", c.look.glass, hide_corner, c.p)
-                .on_hover(hover(ControlPillPart::Hide))
-                .child(hide_button)
-                .into_any_element()
-        } else {
-            div()
-                .id("control-pill-hide-plate")
-                .opacity(0.0)
-                .on_hover(hover(ControlPillPart::Hide))
-                .child(hide_button)
-                .into_any_element()
-        });
+        .relative()
+        .flex_none()
+        .w(px(hide_width))
+        .h(px(HIDE_SIZE.box_size))
+        .overflow_hidden()
+        .opacity(hide_shown)
+        .child(div().absolute().top_0().right_0().child(hide_button));
+    let hover = c.emit.clone();
     let row = div()
         .id("control-pill-row")
         .a11y(Role::Alert, line.clone())
@@ -114,12 +92,12 @@ pub(super) fn control_pill(
                 .flex()
                 .flex_row()
                 .items_center()
-                .gap(px(space::XS))
                 .child(
                     div()
                         .debug_selector(|| "control-pill-stop".into())
                         .child(stop_button),
-                ),
+                )
+                .child(hide),
         );
     let slide = if reduce_motion {
         0.0
@@ -139,26 +117,25 @@ pub(super) fn control_pill(
         .justify_center()
         .opacity(appear)
         .child(
-            div()
-                .relative()
-                .min_w_0()
-                .max_w_full()
-                .flex()
-                .child(
-                    glass_panel(
-                        "control-pill-shell",
-                        c.look.glass,
-                        capsule(CONTROL_PILL_HEIGHT),
-                        c.p,
-                    )
-                    .debug_selector(|| "control-pill-shell".into())
-                    .on_hover(hover(ControlPillPart::Shell))
-                    .min_w_0()
-                    .max_w_full()
-                    .flex()
-                    .child(row),
+            glass_panel(
+                "control-pill-shell",
+                c.look.glass,
+                capsule(CONTROL_PILL_HEIGHT),
+                c.p,
+            )
+            .debug_selector(|| "control-pill-shell".into())
+            .on_hover(move |hovered, window, cx| {
+                hover.send(
+                    Msg::PaneOverlay(PaneOverlayMsg::ControlPillHover(*hovered)),
+                    window,
+                    cx,
                 )
-                .child(hide),
+            })
+            .mr(px(-hide_width))
+            .min_w_0()
+            .max_w_full()
+            .flex()
+            .child(row),
         )
         .into_any_element()
 }
