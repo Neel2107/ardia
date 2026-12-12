@@ -29,15 +29,15 @@ impl Pins {
             .filter_map(|(site, picked)| picked.then_some(site.url))
     }
 
-    pub(super) fn slots(self, k: Kit, motion: &Values) -> Slots {
+    pub(super) fn slots(self, k: Kit, motion: &Values, active: Tab) -> Slots {
         Slots {
-            rows: (motion.lay < 1.0).then(|| self.sidebar(k)),
-            chips: (motion.lay > 0.0).then(|| self.top(k, motion.site)),
+            rows: (motion.lay < 1.0).then(|| self.sidebar(k, active)),
+            chips: (motion.lay > 0.0).then(|| self.top(k, motion.site, active)),
             ..Slots::default()
         }
     }
 
-    fn sidebar(self, k: Kit) -> AnyElement {
+    fn sidebar(self, k: Kit, active: Tab) -> AnyElement {
         let count = self.urls().count();
         let cells = if count == 0 { 3 } else { count };
         let (columns, width) = pin_grid(cells, ROW_W, self.balanced);
@@ -64,11 +64,11 @@ impl Pins {
                 }
             }))
             .child(at(k.g, ROW_X, divider, ROW_W, 1.0).bg(c(k.look.t.pinned_resting_stroke)))
-            .child(rows(k, tab(0), rest_row_count(available), Some(0), top))
+            .child(rows(k, active, rest_row_count(available), Some(0), top))
             .into_any_element()
     }
 
-    fn top(self, k: Kit, site: f32) -> AnyElement {
+    fn top(self, k: Kit, site: f32, active: Tab) -> AnyElement {
         let count = self.urls().count();
         let width = strip::dock_width(count.max(1));
         let offset = width + strip::DOCK_GAP;
@@ -95,7 +95,7 @@ impl Pins {
             .child(
                 fill()
                     .left(px(offset * k.g.s))
-                    .child(rest_chips(tabs, site, tab(0))),
+                    .child(rest_chips(tabs, site, active)),
             )
             .into_any_element()
     }
