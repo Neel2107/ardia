@@ -430,6 +430,20 @@ impl MockLook {
         }
     }
 
+    fn with_custom(mut self, theme: Option<&ProfileTheme>) -> MockLook {
+        let Some(theme) = theme else {
+            return self;
+        };
+        let colors = theme
+            .dark
+            .as_ref()
+            .filter(|_| self.dark)
+            .unwrap_or(&theme.look);
+        self.tint = colors.opaque_tint(self.dark);
+        self.card = opaque_card(self.t.card, self.tint);
+        self
+    }
+
     fn pick(&self, pair: [u32; 2]) -> Hsla {
         c(RgbaColor::hex(if self.dark { pair[1] } else { pair[0] }))
     }
@@ -925,13 +939,8 @@ impl MockWindow {
     }
 
     fn look(&mut self, dark: bool, inputs: &MockInputs) -> MockLook {
-        let mut look = self.preset_look(dark, inputs.accent);
-        if let Some(theme) = &inputs.custom {
-            let colors = theme.dark.as_ref().filter(|_| dark).unwrap_or(&theme.look);
-            look.tint = colors.opaque_tint(dark);
-            look.card = opaque_card(look.t.card, look.tint);
-        }
-        look
+        self.preset_look(dark, inputs.accent)
+            .with_custom(inputs.custom.as_deref())
     }
 
     fn preset_look(&mut self, dark: bool, accent: RgbaColor) -> MockLook {
@@ -1094,6 +1103,7 @@ impl MockWindow {
             site_color: shape.site_color,
             frame: shape.frame,
             accent: inputs.accent,
+            custom: inputs.custom.as_deref(),
             system_dark: inputs.system_dark,
         };
         for layer in &self.layers {
@@ -1285,13 +1295,20 @@ struct Values {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub struct SceneOpts {
+pub struct SceneOpts<'a> {
     pub top: bool,
     pub address_in_sidebar: bool,
     pub site_color: bool,
     pub frame: f32,
     pub accent: RgbaColor,
+    pub custom: Option<&'a ProfileTheme>,
     pub system_dark: bool,
+}
+
+impl SceneOpts<'_> {
+    fn look(&self, dark: bool) -> MockLook {
+        MockLook::new(dark, self.accent).with_custom(self.custom)
+    }
 }
 
 #[derive(Default)]
@@ -3380,7 +3397,7 @@ fn windows(k: Kit, t: &Tracker, opts: &SceneOpts, shared: bool) -> AnyElement {
 
 fn appearance(k: Kit, t: &Tracker, opts: &SceneOpts, mode: Option<bool>) -> AnyElement {
     let dark = k.look.dark;
-    let flip = MockLook::new(!dark, opts.accent);
+    let flip = opts.look(!dark);
     let turn = 700.0;
     let back = 2000.0;
     let s = k.g.s;
@@ -4249,6 +4266,82 @@ mod tests {
         let after = mock.look(true, &inputs);
         assert_ne!(before.tint, after.tint);
         assert_eq!(before.page, after.page);
+    }
+
+    #[gpui::test]
+    fn the_auto_appearance_demo_keeps_the_custom_tint_in_the_other_mode(
+        cx: &mut gpui::TestAppContext,
+    ) {
+        struct Preview {
+            host: Arc<crate::mock::MockUiHost>,
+            mock: MockWindow,
+            custom: Arc<ProfileTheme>,
+            now: Instant,
+        }
+
+        impl Render for Preview {
+            fn render(&mut self, _: &mut gpui::Window, _: &mut Context<Self>) -> impl IntoElement {
+                let inputs = MockInputs {
+                    settings: &Settings::default(),
+                    accent: ProfileColor::Blue.spec().swatch,
+                    custom: Some(self.custom.clone()),
+                    system_dark: true,
+                };
+                self.mock
+                    .render(
+                        self.host.as_ref(),
+                        &inputs,
+                        Some(PreviewId::AppearanceAuto),
+                        DESIGN_W,
+                        DESIGN_H,
+                        self.now,
+                    )
+                    .0
+            }
+        }
+
+        fn fading(scene: &gpui::Scene, out: &mut Vec<Hsla>) {
+            for group in &scene.groups {
+                let content = group.content.borrow();
+                if group.alpha > 0. && group.alpha < 1. {
+                    out.extend(content.quads.iter().filter_map(|q| q.background.as_solid()));
+                }
+                fading(&content, out);
+            }
+        }
+
+        let accent = ProfileColor::Blue.spec().swatch;
+        let mut custom = crate::theme_editor::preset_starting_theme(accent);
+        custom.look.intensity = 0.0;
+        let custom = Arc::new(custom);
+        let preset_light = MockLook::new(false, accent);
+        let custom_light = preset_light.clone().with_custom(Some(custom.as_ref()));
+        assert_ne!(custom_light.card, preset_light.card);
+        let start = Instant::now();
+        let window = cx.add_window(|_, _| Preview {
+            host: crate::mock::MockUiHost::fresh(),
+            mock: MockWindow::new(),
+            custom,
+            now: start,
+        });
+        cx.run_until_parked();
+        window
+            .update(cx, |view, window, cx| {
+                view.now = start + Duration::from_millis(900);
+                window.refresh();
+                cx.notify();
+            })
+            .unwrap();
+        cx.run_until_parked();
+        let shown = window
+            .update(cx, |_, window, _| {
+                let mut out = Vec::new();
+                fading(window.rendered_scene(), &mut out);
+                out
+            })
+            .unwrap();
+        assert!(shown.contains(&c(custom_light.card)), "custom light card");
+        assert!(!shown.contains(&c(preset_light.card)), "preset light card");
     }
 
     #[test]
