@@ -148,6 +148,9 @@ pub(super) fn shoot_the_control_pill() {
         });
         shot.settle();
         shot.save(&format!("control-pill-{look}"), 0, 2000);
+        let stop = super::input::bounds_of(&mut shot, "control-pill-stop");
+        shot.pointer(stop.center());
+        shot.save(&format!("control-pill-hover-{look}"), 0, 2000);
     }
 }
 

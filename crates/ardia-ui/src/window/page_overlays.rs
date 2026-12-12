@@ -89,12 +89,21 @@ pub const CONTROL_PILL_HEIGHT: f32 = 32.0;
 pub const CONTROL_PILL_BOTTOM: f32 = 12.0;
 pub const CONTROL_DOT: f32 = 20.0;
 pub const CONTROL_STOP_HEIGHT: f32 = 24.0;
+pub const CONTROL_HIDE_BOX: f32 = 18.0;
+pub const CONTROL_HIDE_GLYPH: f32 = 8.0;
+pub const CONTROL_HIDE_OVERHANG: f32 = 8.0;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NavigationStep {
     pub url: String,
     pub title: String,
     pub current: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ControlPillPart {
+    Shell,
+    Hide,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -185,6 +194,10 @@ pub enum PaneOverlayMsg {
     },
     StopProgramControl,
     DismissControlPill,
+    ControlPillHover {
+        part: ControlPillPart,
+        hovered: bool,
+    },
     AnswerHandoff {
         tab: TabId,
         id: String,
@@ -800,9 +813,22 @@ struct ControlPresence {
     reduce_motion: bool,
     hide_at: Option<Instant>,
     appear: Option<Motion>,
+    hovered_shell: bool,
+    hovered_hide: bool,
 }
 
 impl ControlPresence {
+    fn hover(&mut self, part: ControlPillPart, hovered: bool) {
+        match part {
+            ControlPillPart::Shell => self.hovered_shell = hovered,
+            ControlPillPart::Hide => self.hovered_hide = hovered,
+        }
+    }
+
+    fn hovered(&self) -> bool {
+        self.hovered_shell || self.hovered_hide
+    }
+
     fn sync(&mut self, control: &ProgramControl, reduce_motion: bool, now: Instant) -> bool {
         self.reduce_motion = reduce_motion;
         let appear = self.appear.get_or_insert(Motion::rest(0.0));
@@ -834,6 +860,10 @@ impl ControlPresence {
             appear.go(0.0, CONTROL_PILL_MOTION, Curve::EaseInQuad, now);
         } else if !self.live && self.shown.is_some() && !appear.running(now) {
             self.shown = None;
+        }
+        if appear.target() <= 0.0 && !appear.running(now) {
+            self.hovered_shell = false;
+            self.hovered_hide = false;
         }
         if let Some(shown) = self.shown.as_mut() {
             shown.connected = control.connected;
@@ -1020,6 +1050,9 @@ impl PaneOverlays {
                 self.control.dismissed(now);
                 host.dismiss_control_pill();
             }
+            PaneOverlayMsg::ControlPillHover { part, hovered } => {
+                self.control.hover(part, hovered);
+            }
             PaneOverlayMsg::AnswerHandoff { tab, id, done } => host.answer_handoff(tab, id, done),
             PaneOverlayMsg::TakeOverHandoff { tab, id } => host.take_over_handoff(tab, id),
             PaneOverlayMsg::Pager { .. } => {}
@@ -1123,6 +1156,7 @@ impl PaneOverlays {
                     control,
                     appear,
                     self.control.interactive(),
+                    self.control.hovered(),
                     self.control.reduce_motion,
                 ));
             }
@@ -1719,6 +1753,7 @@ fn control_pill(
     control: &ProgramControl,
     appear: f32,
     live: bool,
+    hovered: bool,
     reduce_motion: bool,
 ) -> AnyElement {
     let p = *c.p;
@@ -1740,8 +1775,8 @@ fn control_pill(
     let hide_button = {
         let button =
             crate::primitives::controls::IconButton::new("control-pill-hide", Icon::XMark, c.p)
-                .size(ardia_theme::tokens::icon_button::M)
-                .capsule()
+                .square(CONTROL_HIDE_BOX, capsule(CONTROL_HIDE_BOX))
+                .glyph(CONTROL_HIDE_GLYPH)
                 .color(p.text_secondary)
                 .disabled(!live)
                 .tooltip("Hide control pill", c.p);
@@ -1758,6 +1793,38 @@ fn control_pill(
             button
         }
     };
+    let hover = |part| {
+        let emit = c.emit.clone();
+        move |hovered: &bool, window: &mut Window, cx: &mut App| {
+            emit.send(
+                Msg::PaneOverlay(PaneOverlayMsg::ControlPillHover {
+                    part,
+                    hovered: *hovered,
+                }),
+                window,
+                cx,
+            )
+        }
+    };
+    let hide_corner = capsule(CONTROL_HIDE_BOX);
+    let hide = div()
+        .absolute()
+        .left(px(-CONTROL_HIDE_OVERHANG))
+        .top(px(-CONTROL_HIDE_OVERHANG))
+        .debug_selector(|| "control-pill-hide".into())
+        .child(if hovered {
+            glass_panel("control-pill-hide-plate", c.look.glass, hide_corner, c.p)
+                .on_hover(hover(ControlPillPart::Hide))
+                .child(hide_button)
+                .into_any_element()
+        } else {
+            div()
+                .id("control-pill-hide-plate")
+                .opacity(0.0)
+                .on_hover(hover(ControlPillPart::Hide))
+                .child(hide_button)
+                .into_any_element()
+        });
     let row = div()
         .id("control-pill-row")
         .a11y(Role::Alert, line.clone())
@@ -1782,11 +1849,6 @@ fn control_pill(
                     div()
                         .debug_selector(|| "control-pill-stop".into())
                         .child(stop_button),
-                )
-                .child(
-                    div()
-                        .debug_selector(|| "control-pill-hide".into())
-                        .child(hide_button),
                 ),
         );
     let slide = if reduce_motion {
@@ -1807,17 +1869,26 @@ fn control_pill(
         .justify_center()
         .opacity(appear)
         .child(
-            glass_panel(
-                "control-pill-shell",
-                c.look.glass,
-                capsule(CONTROL_PILL_HEIGHT),
-                c.p,
-            )
-            .debug_selector(|| "control-pill-shell".into())
-            .min_w_0()
-            .max_w_full()
-            .flex()
-            .child(row),
+            div()
+                .relative()
+                .min_w_0()
+                .max_w_full()
+                .flex()
+                .child(
+                    glass_panel(
+                        "control-pill-shell",
+                        c.look.glass,
+                        capsule(CONTROL_PILL_HEIGHT),
+                        c.p,
+                    )
+                    .debug_selector(|| "control-pill-shell".into())
+                    .on_hover(hover(ControlPillPart::Shell))
+                    .min_w_0()
+                    .max_w_full()
+                    .flex()
+                    .child(row),
+                )
+                .child(hide),
         )
         .into_any_element()
 }

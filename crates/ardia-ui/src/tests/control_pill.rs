@@ -4,7 +4,7 @@ use std::sync::Arc;
 use gpui::{AppContext as _, Image, ImageFormat, TestAppContext, VisualTestContext, px, size};
 
 use super::a11y_scenes::frames;
-use super::support::Browser;
+use super::support::{Browser, hover};
 use crate::mock::HostCall;
 use crate::window::page_overlays::{ControlCaller, ProgramControl};
 
@@ -63,7 +63,7 @@ fn control_pill_renders_app_icon_and_handles_stop_and_hide(cx: &mut TestAppConte
     let hide = browser
         .bounds(cx, "control-pill-hide")
         .expect("hide button bounds");
-    assert!(stop.right() < hide.left());
+    assert!(hide.right() < stop.left());
 
     browser.click(cx, "control-pill-stop");
     assert!(
@@ -134,10 +134,10 @@ fn control_pill_is_only_an_icon_stop_and_hide_whatever_the_caller_name(cx: &mut 
     assert!(icon.left() >= shell.left());
     assert!(icon.top() >= shell.top() && icon.bottom() <= shell.bottom() + px(1.0));
     assert!(icon.right() <= stop.left());
-    assert!(stop.right() <= hide.left());
+    assert!(hide.right() < stop.left());
+    assert!(hide.left() < shell.left() && hide.top() < shell.top());
+    assert!(stop.right() <= shell.right() + px(1.0));
     assert!(stop.top() >= shell.top() && stop.bottom() <= shell.bottom() + px(1.0));
-    assert!(hide.right() <= shell.right() + px(1.0));
-    assert!(hide.top() >= shell.top() && hide.bottom() <= shell.bottom() + px(1.0));
 }
 
 #[gpui::test]
@@ -234,4 +234,48 @@ fn control_pill_stays_visible_during_disconnect_hold(cx: &mut TestAppContext) {
     });
     frames(&browser, cx, 100);
     assert!(browser.bounds(cx, "control-pill").is_some());
+}
+
+#[gpui::test]
+fn the_hide_button_shows_only_while_the_pointer_is_on_the_pill(cx: &mut TestAppContext) {
+    let browser = Browser::open_with(cx, |host| {
+        host.enable_page_slots();
+        host.stage(|staged| {
+            staged.program_control = Some(ProgramControl {
+                connected: true,
+                runs: 1,
+                caller: Some(ControlCaller {
+                    name: "Codex".into(),
+                    app: None,
+                }),
+                hidden: false,
+            });
+        });
+    });
+    frames(&browser, cx, 400);
+    let bounds = |cx: &mut TestAppContext, name| browser.bounds(cx, name).expect(name);
+    let stop = bounds(cx, "control-pill-stop");
+    let hide = bounds(cx, "control-pill-hide");
+    let holes = |cx: &mut TestAppContext| {
+        frames(&browser, cx, 50);
+        browser.host.measured_page_holes().len()
+    };
+    let move_to = |cx: &mut TestAppContext, at| {
+        hover(
+            &mut VisualTestContext::from_window(browser.handle.into(), cx),
+            at,
+        );
+    };
+
+    let at_rest = holes(cx);
+    move_to(cx, stop.center());
+    assert_eq!(holes(cx), at_rest + 1, "the pill's hover shows the button");
+    assert_eq!(bounds(cx, "control-pill-stop"), stop, "Stop stays put");
+
+    let outside_the_shell = hide.origin + gpui::point(px(3.0), px(9.0));
+    move_to(cx, outside_the_shell);
+    assert_eq!(holes(cx), at_rest + 1, "it stays under the pointer");
+
+    move_to(cx, stop.center() - gpui::point(px(0.0), px(200.0)));
+    assert_eq!(holes(cx), at_rest, "leaving hides it");
 }
