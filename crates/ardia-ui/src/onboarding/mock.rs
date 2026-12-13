@@ -1261,15 +1261,29 @@ fn backdrop(k: Kit, corner: f32) -> Div {
 }
 
 fn lights(k: Kit, x: f32, y: f32) -> Div {
+    frame_lights(k.g.s * crate::scale::current(), x, y)
+}
+
+pub(super) fn frame_lights(scale: f32, x: f32, y: f32) -> Div {
+    use gpui::px;
     const COLORS: [u32; 3] = [0xFF5F57, 0xFEBC2E, 0x28C840];
-    let g = k.g;
-    at(g, x - 6.0, y - 6.0, 52.0, 12.0).children(COLORS.iter().enumerate().map(|(i, color)| {
-        at(g, i as f32 * 20.0, 0.0, 12.0, 12.0)
-            .rounded_full()
-            .bg(c(RgbaColor::hex(*color)))
-            .border(px(0.5))
-            .border_color(c(RgbaColor::black(0.14)))
-    }))
+    div()
+        .absolute()
+        .left(px((x - 6.) * scale))
+        .top(px((y - 6.) * scale))
+        .w(px(52. * scale))
+        .h(px(12. * scale))
+        .children(COLORS.into_iter().enumerate().map(|(i, color)| {
+            div()
+                .absolute()
+                .left(px(i as f32 * 20. * scale))
+                .top_0()
+                .size(px(12. * scale))
+                .rounded_full()
+                .bg(c(RgbaColor::hex(color)))
+                .border(px(0.5))
+                .border_color(c(RgbaColor::black(0.14)))
+        }))
 }
 
 fn favicon(k: Kit, t: Tab, size: f32) -> AnyElement {
