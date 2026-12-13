@@ -47,6 +47,7 @@ pub struct Stage {
     desktop: desktop::Desktop,
     new_tab: Motion,
     pins: Option<super::mock::Pins>,
+    pin_motion: super::mock::PinMotion,
     layers: Vec<(Overlay, bool, Motion)>,
     placed: bool,
     dock_icons_requested: bool,
@@ -61,6 +62,7 @@ impl Default for Stage {
             desktop: desktop::Desktop::default(),
             new_tab: Motion::rest(0.0),
             pins: None,
+            pin_motion: Default::default(),
             layers: Vec::new(),
             placed: false,
             dock_icons_requested: false,
@@ -191,6 +193,8 @@ impl OnboardingWindowView {
             current,
             Some(QuestionId::Source | QuestionId::Style | QuestionId::Pins)
         );
+        let still =
+            !self.stage.placed || cx.reduce_motion() || self.stage.mock_shown.value(now) == 0.;
         let mut running = self.stage.aim(overlay, current, cx.reduce_motion(), now);
         let terminal = current == Some(QuestionId::Plugins) && overlay.is_none();
         let home = (current == Some(QuestionId::Default) || terminal) && overlay.is_none();
@@ -248,14 +252,22 @@ impl OnboardingWindowView {
                 let selected = self.chosen_pins();
                 self.stage.pins = Some(super::mock::Pins::new(&selected, shown.balanced_top_apps));
             }
-            if keep_pins {
-                viewport.pins = self.stage.pins.filter(|pins| !pins.is_empty());
+            let pins = if keep_pins {
+                self.stage.pins.filter(|pins| !pins.is_empty())
             } else {
                 if current != Some(QuestionId::Pins) && overlay.is_none() {
                     self.stage.pins = None;
                 }
-                viewport.pins = self.stage.pins;
-            }
+                self.stage.pins
+            };
+            let (frame, moving) = self.stage.pin_motion.update(
+                pins,
+                shown.tab_layout == ardia_state::model::TabLayout::Top,
+                still,
+                now,
+            );
+            viewport.pins = frame;
+            running |= moving;
             let (mock, mock_running) =
                 self.mock
                     .render(host.as_ref(), &inputs, scene, viewport, now);

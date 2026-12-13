@@ -12,7 +12,7 @@ struct SourcePage {
 
 pub(in crate::onboarding) struct PreviewFrame {
     pub(super) browser: Geo,
-    pub pins: Option<Pins>,
+    pub pins: pins::PinFrame,
     source: Option<SourcePage>,
     pub width: f32,
     pub height: f32,
@@ -42,7 +42,7 @@ impl PreviewFrame {
         let browser = Geo::of(w, h);
         Self {
             browser,
-            pins: None,
+            pins: Default::default(),
             source: None,
             width: w,
             height: h,
@@ -76,11 +76,7 @@ impl PreviewFrame {
         if self.source.as_ref().is_some_and(|page| page.opacity == 1.) {
             return fill().into_any_element();
         }
-        let slots = |active| {
-            self.pins
-                .map(|pins| pins.slots(k, motion, active))
-                .unwrap_or_default()
-        };
+        let slots = |active| self.pins.slots(k, motion, active);
         let welcome = || {
             window_state(
                 k,
