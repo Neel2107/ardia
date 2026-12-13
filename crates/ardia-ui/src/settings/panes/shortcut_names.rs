@@ -67,7 +67,8 @@ pub const MOUSE_BUTTONS: [(&str, &str); 3] = [
 
 pub fn mouse_title(stored: &[String], platform: Platform) -> Option<String> {
     let button = stored.first()?;
-    let (_, title) = MOUSE_BUTTONS.iter().find(|(key, _)| key == button)?;
+    let &(_, title) = MOUSE_BUTTONS.iter().find(|(key, _)| key == button)?;
+    let title = crate::i18n::t(title);
     let mut mods = ardia_state::shortcuts::Modifiers::NONE;
     for name in &stored[1..] {
         match name.as_str() {
@@ -82,7 +83,7 @@ pub fn mouse_title(stored: &[String], platform: Platform) -> Option<String> {
         .format(platform);
     let modifiers = text.trim_end_matches(['x', 'X']);
     Some(if modifiers.is_empty() {
-        (*title).to_owned()
+        title.to_owned()
     } else if modifiers.ends_with('+') {
         format!("{modifiers}{title}")
     } else {

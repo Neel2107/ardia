@@ -4528,6 +4528,13 @@ mod tests {
             mouse_title(&with, platform).as_deref(),
             Some("⌘ Mouse Button 4")
         );
+        crate::i18n::with_locale(crate::i18n::Locale::SimplifiedChinese, || {
+            assert_eq!(mouse_title(&plain, platform).as_deref(), Some("鼠标中键"));
+            assert_eq!(
+                mouse_title(&with, platform).as_deref(),
+                Some("⌘ 鼠标按钮 4")
+            );
+        });
         assert!(mouse_title(&["t".to_owned()], platform).is_none());
     }
 
