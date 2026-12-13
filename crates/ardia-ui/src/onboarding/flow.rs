@@ -71,7 +71,6 @@ pub enum QuestionId {
     SiteColor,
     LookMore,
     Engine,
-    Crash,
     Pins,
     Default,
     Links,
@@ -145,10 +144,7 @@ const LOOK_QUESTIONS: &[Question] = &[
         &["hideToolbarWhileScrolling", "bookmarksBar"],
     ),
 ];
-const SEARCH_QUESTIONS: &[Question] = &[
-    ask(QuestionId::Engine, &["searchEngine"]),
-    ask(QuestionId::Crash, &[]),
-];
+const SEARCH_QUESTIONS: &[Question] = &[ask(QuestionId::Engine, &["searchEngine"])];
 const PINS_QUESTIONS: &[Question] = &[ask(QuestionId::Pins, &[])];
 const HOME_QUESTIONS: &[Question] = &[
     ask(QuestionId::Default, &[]),
@@ -407,7 +403,6 @@ fn classic_tabs() -> Map<String, Value> {
 pub struct Extras {
     pub app_icon: Option<String>,
     pub color: Option<String>,
-    pub share: Option<bool>,
     pub pins: Option<Vec<String>>,
     pub set_default: Option<bool>,
     pub trial: Option<bool>,

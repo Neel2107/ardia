@@ -9,7 +9,6 @@ pub(in crate::onboarding) struct PreviewFrame {
     pub style: f32,
     pub new_tab: f32,
     pub dim: f32,
-    pub diagnostics: Option<(bool, f32)>,
     offset: f32,
 }
 
@@ -29,7 +28,6 @@ impl PreviewFrame {
             height: h,
             new_tab: 0.0,
             dim: 0.0,
-            diagnostics: None,
             offset: (INSET_TOP - INSET_BOTTOM) * 0.5,
             style,
         }
@@ -75,39 +73,14 @@ impl PreviewFrame {
             .into_any_element()
     }
 
-    pub(super) fn compose(
-        self,
-        k: Kit,
-        motion: &Values,
-        inset: f32,
-        browser: Option<Div>,
-    ) -> AnyElement {
+    pub(super) fn compose(self, k: Kit, motion: &Values, inset: f32, browser: Div) -> AnyElement {
         let edge = RgbaColor::hexa(if k.look.dark { 0xFFFFFF2E } else { 0x0000002A });
         let (x, y) = light_origin(motion, inset);
         let radius = px((DEFAULT_WINDOW_CORNER_RADIUS * k.g.s - FRAME_BORDER).max(0.0));
         let content = fill()
             .rounded(radius)
             .overflow_hidden()
-            .children(browser)
-            .when_some(self.diagnostics, |el, (sharing, opacity)| {
-                let tab = window_state(
-                    k,
-                    &Values {
-                        site: 0.0,
-                        ..*motion
-                    },
-                    inset,
-                    Slots {
-                        sharing: Some(sharing),
-                        ..Slots::default()
-                    },
-                );
-                if opacity == 1.0 {
-                    el.child(tab)
-                } else {
-                    el.child(fading_layer(opacity).child(tab))
-                }
-            })
+            .child(browser)
             .when(k.external_lights, |el| el.child(lights(k, x, y)))
             .when(self.dim > 0., |el| {
                 el.child(fill().rounded(radius).bg(c(RgbaColor::black(self.dim))))

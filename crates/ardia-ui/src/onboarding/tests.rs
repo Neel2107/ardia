@@ -59,7 +59,6 @@ fn fresh_flow_asks_the_whole_questionnaire_in_order() {
             QuestionId::SiteColor,
             QuestionId::LookMore,
             QuestionId::Engine,
-            QuestionId::Crash,
             QuestionId::Pins,
             QuestionId::Default,
             QuestionId::Links,
@@ -81,7 +80,6 @@ fn a_browser_preset_skips_the_questions_it_answers() {
             QuestionId::Style,
             QuestionId::CtrlTab,
             QuestionId::Frame,
-            QuestionId::Crash,
             QuestionId::Pins,
             QuestionId::Default,
             QuestionId::Outro,
@@ -90,6 +88,20 @@ fn a_browser_preset_skips_the_questions_it_answers() {
     let mut fresh = Flow::new();
     fresh.choose_source(Some(Source::Fresh));
     assert!(ids(&fresh, &cx).contains(&QuestionId::Tabs));
+}
+
+#[test]
+fn a_saved_search_step_skipped_by_the_preset_resumes_at_pins() {
+    let mut flow = Flow::resume(
+        Some(Step::SearchPrivacy),
+        Some(Source::Chrome),
+        Some(Source::Chrome),
+    );
+    let cx = cx();
+    flow.settle(&cx);
+    assert_eq!(flow.current(&cx), Some(QuestionId::Pins));
+    flow.back(&cx);
+    assert_eq!(flow.current(&cx), Some(QuestionId::Frame));
 }
 
 #[test]

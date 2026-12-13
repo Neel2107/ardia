@@ -47,7 +47,6 @@ pub struct Stage {
     desktop: desktop::Desktop,
     style: Motion,
     new_tab: Motion,
-    diagnostics: Motion,
     pins: Option<super::mock::Pins>,
     layers: Vec<(Overlay, bool, Motion)>,
     placed: bool,
@@ -60,7 +59,6 @@ impl Default for Stage {
             desktop: desktop::Desktop::default(),
             style: Motion::rest(0.0),
             new_tab: Motion::rest(0.0),
-            diagnostics: Motion::rest(0.0),
             pins: None,
             layers: Vec::new(),
             placed: false,
@@ -80,24 +78,15 @@ impl Stage {
         self.placed = true;
         let new_tab = question == Some(QuestionId::Outro)
             || (question == Some(QuestionId::Plugins) && overlay.is_none());
-        for (motion, active, curve) in [
-            (
-                &mut self.style,
-                question == Some(QuestionId::Style),
-                Curve::EaseInOutQuad,
-            ),
-            (&mut self.new_tab, new_tab, Curve::EaseInOutQuad),
-            (
-                &mut self.diagnostics,
-                question == Some(QuestionId::Crash),
-                Curve::EaseOut,
-            ),
+        for (motion, active) in [
+            (&mut self.style, question == Some(QuestionId::Style)),
+            (&mut self.new_tab, new_tab),
         ] {
             let target = if active { 1.0 } else { 0.0 };
             if first || still || self.mock_shown.value(now) == 0.0 {
                 motion.snap(target);
             } else if overlay.is_none() && motion.target() != target {
-                motion.go(target, PREVIEW_SWAP, curve, now);
+                motion.go(target, PREVIEW_SWAP, Curve::EaseInOutQuad, now);
             }
         }
         let mock = if overlay.is_some() { 0.0 } else { 1.0 };
@@ -131,7 +120,6 @@ impl Stage {
             .retain(|(_, live, motion)| *live || motion.running(now) || motion.value(now) > 0.0);
         self.style.running(now)
             || self.new_tab.running(now)
-            || self.diagnostics.running(now)
             || self.mock_shown.running(now)
             || self.layers.iter().any(|(_, _, m)| m.running(now))
     }
@@ -191,10 +179,7 @@ impl OnboardingWindowView {
             }
             _ => Overlay::of(current),
         };
-        let special = matches!(
-            current,
-            Some(QuestionId::Style | QuestionId::Crash | QuestionId::Pins)
-        );
+        let special = matches!(current, Some(QuestionId::Style | QuestionId::Pins));
         let mut running = self.stage.aim(overlay, current, cx.reduce_motion(), now);
         let terminal = current == Some(QuestionId::Plugins) && overlay.is_none();
         let home = (current == Some(QuestionId::Default) || terminal) && overlay.is_none();
@@ -247,8 +232,6 @@ impl OnboardingWindowView {
             );
             viewport.new_tab = self.stage.new_tab.value(now);
             viewport.dim = desktop.terminal * 0.14;
-            let diagnostics = self.stage.diagnostics.value(now);
-            viewport.diagnostics = (diagnostics > 0.0).then(|| (self.share(), diagnostics));
             if cfg!(target_os = "macos")
                 && current == Some(QuestionId::Pins)
                 && self.stage.pins.is_none()
@@ -263,7 +246,7 @@ impl OnboardingWindowView {
             if keep_pins {
                 viewport.pins = self.stage.pins.filter(|pins| !pins.is_empty());
             } else {
-                if current != Some(QuestionId::Pins) && diagnostics == 0.0 && overlay.is_none() {
+                if current != Some(QuestionId::Pins) && overlay.is_none() {
                     self.stage.pins = None;
                 }
                 viewport.pins = self.stage.pins;
@@ -549,35 +532,6 @@ mod frame_tests {
             assert_eq!(
                 stage.style.value(now + PREVIEW_SWAP),
                 if style { 1.0 } else { 0.0 }
-            );
-        }
-    }
-
-    #[test]
-    fn diagnostics_fades_inside_the_frame_in_both_directions() {
-        let start = Instant::now();
-        let mut stage = Stage::default();
-        for (i, id) in [
-            QuestionId::Frame,
-            QuestionId::Crash,
-            QuestionId::Pins,
-            QuestionId::Crash,
-            QuestionId::Frame,
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            let now = start + PREVIEW_SWAP * i as u32;
-            stage.aim(Overlay::of(Some(id)), Some(id), false, now);
-            assert!(stage.layers.is_empty());
-            assert_eq!(stage.mock_shown.value(now + PREVIEW_SWAP / 2), 1.0);
-            if i > 0 {
-                let mid = stage.diagnostics.value(now + PREVIEW_SWAP / 2);
-                assert!(mid > 0.0 && mid < 1.0);
-            }
-            assert_eq!(
-                stage.diagnostics.value(now + PREVIEW_SWAP),
-                if id == QuestionId::Crash { 1.0 } else { 0.0 }
             );
         }
     }

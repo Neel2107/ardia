@@ -172,10 +172,7 @@ impl OnboardingWindowView {
         let ink = self.ink();
         match self.setup_code.as_ref()? {
             SetupCode::Applied(_) => Some(super::screens::section_layout(
-                "You're set up",
-                Some(
-                    "Ardia now looks the way you made it on ardia.dev. Search and privacy are still yours to choose, so those come next.",
-                ),
+                "Setup code applied",
                 None,
                 Vec::new(),
                 &ink,
@@ -205,24 +202,20 @@ impl OnboardingWindowView {
                     .cursor_text()
                     .on_click(focus_click)
                     .child(div().flex_1().child(field_input));
-                let note = div()
-                    .text_size(px(crate::primitives::tokens::type_size::small()))
-                    .line_height(px(17.))
-                    .text_color(if error.is_some() {
-                        ink.title
-                    } else {
-                        ink.row_subtitle
-                    })
-                    .child(SharedString::from(error.unwrap_or(
-                        "Search, privacy and default browser stay yours to pick here.",
-                    )));
+                let mut body = vec![field.into_any_element()];
+                if let Some(error) = error {
+                    body.push(
+                        div()
+                            .text_size(px(crate::primitives::tokens::type_size::small()))
+                            .text_color(ink.title)
+                            .child(SharedString::from(error))
+                            .into_any_element(),
+                    );
+                }
                 Some(super::screens::section_layout(
-                    "Have a setup code from ardia.dev?",
-                    Some(
-                        "Paste the code from the demo. It brings the layout, look and pinned apps you picked there.",
-                    ),
+                    "Paste your setup code from ardia.dev",
                     None,
-                    vec![field.into_any_element(), note.into_any_element()],
+                    body,
                     &ink,
                 ))
             }

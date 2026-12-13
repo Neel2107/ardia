@@ -184,31 +184,16 @@ pub type Click = Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
 
 pub const STEP_TITLE_TRACKING: f32 = -0.4;
 
-pub fn step_title(title: &str, subtitle: Option<&str>, ink: &Ink) -> AnyElement {
-    div()
-        .flex()
-        .flex_col()
-        .gap(px(space::ML))
-        .child(
-            crate::primitives::tracked_text::tracked_text(
-                SharedString::from(title.to_owned()),
-                26.,
-                32.,
-                STEP_TITLE_TRACKING,
-            )
-            .weight(FontWeight::LIGHT)
-            .color(ink.title),
-        )
-        .when_some(subtitle, |this, subtitle| {
-            this.child(
-                div()
-                    .text_size(px(crate::primitives::tokens::type_size::body()))
-                    .line_height(px(18.))
-                    .text_color(ink.subtitle)
-                    .child(SharedString::from(subtitle.to_owned())),
-            )
-        })
-        .into_any_element()
+pub fn step_title(title: &str, ink: &Ink) -> AnyElement {
+    crate::primitives::tracked_text::tracked_text(
+        SharedString::from(title.to_owned()),
+        26.,
+        32.,
+        STEP_TITLE_TRACKING,
+    )
+    .weight(FontWeight::LIGHT)
+    .color(ink.title)
+    .into_any_element()
 }
 
 pub fn tag(title: impl Into<SharedString>, ink: &Ink) -> AnyElement {
@@ -422,7 +407,6 @@ fn card_shadows(selected: bool, ink: &Ink) -> Vec<gpui::BoxShadow> {
 pub fn option_radio(
     id: impl Into<SharedString>,
     title: &str,
-    subtitle: &str,
     selected: bool,
     ink: &Ink,
     on_click: Click,
@@ -436,7 +420,7 @@ pub fn option_radio(
         .a11y(Role::RadioButton, title.to_owned())
         .a11y_toggled(selected)
         .debug_selector(move || face)
-        .min_h(px(56.))
+        .min_h(px(46.))
         .py(px(space::ML))
         .px(px(space::XL))
         .rounded(px(radius::panel()))
@@ -457,38 +441,24 @@ pub fn option_radio(
         &ink,
     );
     card.child(radio_ring(selected, &ink))
-        .child(
-            div()
-                .flex_1()
-                .flex()
-                .flex_col()
-                .gap(px(space::XXS))
-                .child(
-                    div()
-                        .text_size(px(crate::primitives::tokens::type_size::body()))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(ink.title)
-                        .child(SharedString::from(title.to_owned())),
-                )
-                .when(!subtitle.is_empty(), |this| {
-                    this.child(
-                        div()
-                            .text_size(px(crate::primitives::tokens::type_size::small()))
-                            .line_height(px(crate::primitives::tokens::line_height::small()))
-                            .text_color(ink.row_subtitle)
-                            .child(SharedString::from(subtitle.to_owned())),
-                    )
-                }),
-        )
+        .child(option_title(title, &ink))
         .into_any_element()
 }
 
-#[allow(clippy::too_many_arguments)]
+fn option_title(title: &str, ink: &Ink) -> gpui::Div {
+    div()
+        .flex_1()
+        .min_w_0()
+        .text_size(px(crate::primitives::tokens::type_size::body()))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(ink.title)
+        .child(SharedString::from(title.to_owned()))
+}
+
 pub fn option_check(
     id: impl Into<SharedString>,
     glyph: Option<crate::primitives::icons::IconElement>,
     title: &str,
-    subtitle: &str,
     selected: bool,
     disabled: bool,
     ink: &Ink,
@@ -504,6 +474,7 @@ pub fn option_check(
         .a11y_toggled(selected)
         .aria_disabled(disabled)
         .debug_selector(move || face)
+        .min_h(px(46.))
         .py(px(space::M))
         .px(px(space::L))
         .rounded(px(radius::panel()))
@@ -536,31 +507,7 @@ pub fn option_check(
                 .child(glyph),
         )
     })
-    .child(
-        div()
-            .flex_1()
-            .flex()
-            .flex_col()
-            .gap(px(space::XXS))
-            .min_w_0()
-            .child(
-                div()
-                    .text_size(px(crate::primitives::tokens::type_size::body()))
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(ink.title)
-                    .child(SharedString::from(title.to_owned())),
-            )
-            .when(!subtitle.is_empty(), |this| {
-                this.child(
-                    div()
-                        .text_size(px(crate::primitives::tokens::type_size::small()))
-                        .line_height(px(crate::primitives::tokens::line_height::small()))
-                        .text_color(ink.row_subtitle)
-                        .line_clamp(2)
-                        .child(SharedString::from(subtitle.to_owned())),
-                )
-            }),
-    )
+    .child(option_title(title, &ink))
     .child(check_ring(selected, false, &ink))
     .into_any_element()
 }
