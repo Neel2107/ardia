@@ -72,8 +72,8 @@ Arc or Dia when it matches theirs, otherwise "Your mix". Setup codes store the p
 
 ## Animation rules
 
-- A card's demo plays once when its screen appears (staggered), again on hover, and again when it's selected.
-  Nothing loops forever, and nothing animates on a screen that isn't shown.
+- The preview follows the checked option on the active question. Hovering highlights the row only.
+  Moving across other options or leaving the question must keep the selected demo playing.
 - Use short, eased motion in the style of Dia's onboarding: 160–400 ms per move, ease-out, a demo of at most
   about 1.6 s.
 - The mock window animates between states (the sidebar slides away for top tabs, the address field moves to

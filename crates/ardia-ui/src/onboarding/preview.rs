@@ -211,7 +211,7 @@ impl OnboardingWindowView {
             let covered = overlay.is_some() || special || home || ending;
             let settings = self.mock_inputs_settings_in(flow_cx);
             let group = format!("{}.{}", self.flow.step.key(), self.flow.sub);
-            let want = self.mock_focus.current().filter(|_| !covered);
+            let want = self.selected_preview.filter(|_| !covered);
             let (shown, scene, waiting) = self.director.update(
                 want,
                 &settings,

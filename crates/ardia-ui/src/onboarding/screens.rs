@@ -211,11 +211,8 @@ impl OnboardingWindowView {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let ink = self.ink();
-        let key = self.section_key_in(fcx, id);
-        let active = self.flow.current(fcx) == Some(id);
-        if active {
-            let settled = super::mock::preview_for(prefix, current);
-            self.mock_focus.settle(&key, settled);
+        if self.flow.current(fcx) == Some(id) {
+            self.selected_preview = super::mock::preview_for(prefix, current);
         }
         div()
             .id(SharedString::from(format!("onboarding-choices-{prefix}")))
@@ -225,34 +222,13 @@ impl OnboardingWindowView {
             .gap(px(space::M))
             .children(choices.iter().map(|choice| {
                 let value = choice.value;
-                let preview = super::mock::preview_for(prefix, value);
-                let chosen_key = key.clone();
-                let click = self.listen(cx, move |this, _, cx| {
-                    this.pick(id, value, cx);
-                    this.mock_focus.choose(&chosen_key, preview);
-                    cx.notify();
-                });
-                let hover = cx.listener(move |this, on: &bool, _, cx| {
-                    if let Some(preview) = preview
-                        && active
-                    {
-                        this.mock_focus.hover(preview, *on);
-                        cx.notify();
-                    }
-                });
-                div()
-                    .id(SharedString::from(format!(
-                        "onboarding-hover-{prefix}-{value}"
-                    )))
-                    .on_hover(hover)
-                    .child(parts::option_radio(
-                        SharedString::from(format!("onboarding-{prefix}-{value}")),
-                        choice.title,
-                        choice.value == current,
-                        &ink,
-                        click,
-                    ))
-                    .into_any_element()
+                parts::option_radio(
+                    SharedString::from(format!("onboarding-{prefix}-{value}")),
+                    choice.title,
+                    value == current,
+                    &ink,
+                    self.listen(cx, move |this, _, cx| this.pick(id, value, cx)),
+                )
             }))
             .into_any_element()
     }

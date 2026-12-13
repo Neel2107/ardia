@@ -1147,6 +1147,91 @@ fn import_walks_the_old_choose_and_profiles_steps(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn onboarding_previews_follow_the_checked_radio_across_pointer_moves(cx: &mut TestAppContext) {
+    use crate::onboarding::flow::QuestionId;
+    use crate::onboarding::mock::preview_for;
+
+    let _clock = SteppedClock::start();
+    let mut o = Win::<OnboardingWindowView>::open_with(cx, |_| {}, crate::open_onboarding_picker);
+    let previous = crate::look::liquid_glass_available();
+    crate::look::note_liquid_glass_available(true);
+    let groups: &[(QuestionId, &str, &[&str])] = &[
+        (QuestionId::NewTab, "newtab", &["page", "commandBar"]),
+        (QuestionId::Address, "address", &["toolbar", "sidebar"]),
+        (QuestionId::Tabs, "tabs", &["sidebar", "top"]),
+        (QuestionId::Cmdl, "cmdl", &["field", "centred"]),
+        (
+            QuestionId::NewTabPosition,
+            "newtabpos",
+            &["bottom", "top", "nextToCurrent"],
+        ),
+        (QuestionId::CtrlTab, "ctrltab", &["step", "switcher"]),
+        (QuestionId::Tidy, "tidy", &["keep", "tidy"]),
+        (QuestionId::Quit, "quit", &["true", "false"]),
+        (QuestionId::Windows, "windows", &["false", "true"]),
+        (
+            QuestionId::Appearance,
+            "appearance",
+            &["auto", "light", "dark"],
+        ),
+        (QuestionId::Style, "style", &["glass", "classic"]),
+        (QuestionId::SiteColor, "sitecolor", &["true", "false"]),
+        (QuestionId::Links, "links", &["true", "false"]),
+    ];
+    for &(id, prefix, values) in groups {
+        o.update(|v, _, cx| {
+            let (step, sub, _) = v
+                .flow
+                .sections(&v.context())
+                .into_iter()
+                .find(|s| s.2 == id)
+                .unwrap();
+            v.flow.go_to(step, sub);
+            cx.notify();
+        });
+        o.settle();
+        for &value in values {
+            let row = |v: &mut VisualTestContext, name: &str| {
+                let selector = format!("onboarding-{prefix}-{name}");
+                v.update(|w, _| w.debug_bounds(&selector))
+                    .unwrap_or_else(|| panic!("{selector}"))
+                    .center()
+            };
+            let mut visual = VisualTestContext::from_window(o.handle.into(), o.cx);
+            let at = row(&mut visual, value);
+            visual.simulate_click(at, Modifiers::none());
+            o.settle();
+            let selected = preview_for(prefix, value).unwrap();
+            assert_eq!(o.read(|v| v.selected_preview), Some(selected));
+            for target in values
+                .iter()
+                .copied()
+                .filter(|other| *other != value)
+                .map(Some)
+                .chain([None])
+            {
+                let mut visual = VisualTestContext::from_window(o.handle.into(), o.cx);
+                let at = target.map_or(point(px(5.), px(5.)), |name| row(&mut visual, name));
+                visual.simulate_mouse_move(at, None, Modifiers::none());
+                visual.run_until_parked();
+                assert_eq!(
+                    o.read(|v| v.selected_preview),
+                    Some(selected),
+                    "{prefix} {value} over {target:?}"
+                );
+            }
+        }
+    }
+    crate::look::note_liquid_glass_available(previous);
+    o.update(|v, _, cx| {
+        v.flow.go_to(Step::Source, 0);
+        cx.notify();
+    });
+    o.settle();
+    assert_eq!(o.read(|v| v.selected_preview), None);
+}
+
+#[gpui::test]
 fn onboarding_picker_keeps_the_header_still_while_switching_browsers(cx: &mut TestAppContext) {
     let _clock = SteppedClock::start();
     let mut o = Win::<OnboardingWindowView>::open_with(cx, |_| {}, crate::open_onboarding_picker);
