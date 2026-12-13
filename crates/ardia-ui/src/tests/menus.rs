@@ -4,7 +4,7 @@ use ardia_state::{Action, GroupId, TabId};
 use gpui::{TestAppContext, point, px};
 
 use super::support::{Browser, remove_default_containers, window_of};
-use crate::icon_picker::symbols::fallback_icon;
+use crate::icon_picker::symbols::{assert_draws_own_bundled_glyph, fallback_icon};
 use crate::msg::{MenuTarget, Msg};
 use crate::popovers::context_menu::{MenuEntry, find, titles};
 use crate::popovers::menu_items::{
@@ -809,11 +809,7 @@ fn drawn_and_named_glyphs(
 fn new_tab_and_new_group_symbols_draw_their_own_bundled_glyph() {
     for name in ["plus.app", "folder.badge.plus"] {
         assert!(SIDEBAR_SYMBOLS.iter().any(|(_, symbol)| *symbol == name));
-        assert_eq!(
-            fallback_icon(name).map(Icon::symbol_name),
-            Some(name),
-            "{name} has no bundled glyph"
-        );
+        assert_draws_own_bundled_glyph(name);
     }
 }
 
