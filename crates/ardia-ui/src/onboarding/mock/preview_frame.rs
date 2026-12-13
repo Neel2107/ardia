@@ -22,10 +22,6 @@ pub(in crate::onboarding) struct PreviewFrame {
     offset: f32,
 }
 
-fn mix(a: f32, b: f32, t: f32) -> f32 {
-    a + (b - a) * t
-}
-
 impl PreviewFrame {
     pub fn in_window(window: &gpui::Window, style: f32) -> Self {
         let size = window.viewport_size();
@@ -115,9 +111,8 @@ impl PreviewFrame {
             .into_any_element()
     }
 
-    pub(super) fn compose(self, k: Kit, motion: &Values, inset: f32, browser: Div) -> AnyElement {
+    pub(super) fn compose(self, k: Kit, browser: Div) -> AnyElement {
         let edge = RgbaColor::hexa(if k.look.dark { 0xFFFFFF2E } else { 0x0000002A });
-        let (x, y) = light_origin(motion, inset);
         let radius = px((DEFAULT_WINDOW_CORNER_RADIUS * k.g.s - FRAME_BORDER).max(0.0));
         let source = self.source.map(
             |SourcePage {
@@ -127,8 +122,7 @@ impl PreviewFrame {
                  target,
              }| {
                 let s = k.g.s;
-                let header = source_header(motion, y);
-                let top = header * s;
+                let top = STRIP_H * s;
                 let inset = CARD_INSET * s;
                 let fit = ((self.width - 4. * inset) / crate::onboarding::source::ROW_WIDTH)
                     .min((self.height - top - 3. * inset) / height)
@@ -139,6 +133,7 @@ impl PreviewFrame {
                     .child(backdrop(k, DEFAULT_WINDOW_CORNER_RADIUS))
                     .child(
                         fill()
+                            .debug_selector(|| "onboarding-import-page".into())
                             .top(px(top))
                             .left(px(inset))
                             .right(px(inset))
@@ -158,8 +153,6 @@ impl PreviewFrame {
                                     bounds,
                                     scale,
                                     tint,
-                                    lights: (x, y),
-                                    header,
                                 }));
                             },
                             |_, _, _, _| {},
@@ -174,7 +167,9 @@ impl PreviewFrame {
             .overflow_hidden()
             .child(browser)
             .children(source)
-            .when(k.external_lights, |el| el.child(lights(k, x, y)))
+            .when(k.external_lights, |el| {
+                el.child(frame_lights(k.g.s * crate::scale::current()))
+            })
             .when(self.dim > 0., |el| {
                 el.child(fill().rounded(radius).bg(c(RgbaColor::black(self.dim))))
             });
@@ -192,18 +187,6 @@ impl PreviewFrame {
             )
             .into_any_element()
     }
-}
-
-fn source_header(motion: &Values, lights_y: f32) -> f32 {
-    mix(2. * lights_y, STRIP_H, motion.lay)
-}
-
-pub(super) fn light_origin(motion: &Values, inset: f32) -> (f32, f32) {
-    let y = LIGHTS_TOOLBAR - CARD_INSET + inset;
-    (
-        mix(25.0, LIGHTS_STRIP, motion.lay),
-        mix(y, LIGHTS_STRIP, motion.lay) + motion.addr * (LIGHTS_FIELD - y),
-    )
 }
 
 pub(super) fn page_corners(inset: f32, layout: f32) -> gpui::Corners<f32> {
@@ -258,28 +241,6 @@ impl Kit<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn the_import_page_meets_the_same_tab_strip_as_the_journal() {
-        let top = Values {
-            lay: 1.,
-            addr: 0.,
-            site: 0.,
-        };
-        let (x, y) = light_origin(&top, CARD_INSET);
-        let journal = rest_card(Geo::of(860., 600.), true, CARD_INSET);
-        assert_eq!((x, y), (LIGHTS_STRIP, LIGHTS_STRIP));
-        assert_eq!(source_header(&top, y), journal.y);
-        for addr in [0., 1.] {
-            let side = Values {
-                lay: 0.,
-                addr,
-                site: 0.,
-            };
-            let (_, y) = light_origin(&side, CARD_INSET);
-            assert_eq!(source_header(&side, y) / 2., y);
-        }
-    }
 
     #[test]
     fn flush_pages_follow_only_the_window_corners_they_touch() {

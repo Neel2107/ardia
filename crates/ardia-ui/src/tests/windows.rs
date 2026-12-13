@@ -1308,6 +1308,37 @@ fn import_walks_the_old_choose_and_profiles_steps(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn onboarding_picker_keeps_the_header_still_while_switching_browsers(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
+    let mut o = Win::<OnboardingWindowView>::open_with(cx, |_| {}, crate::open_onboarding_picker);
+    o.settle();
+    let lights = o.bounds("onboarding-preview-lights").unwrap();
+    let page = o.bounds("onboarding-import-page").unwrap();
+    for source in [
+        Source::Chrome,
+        Source::Arc,
+        Source::Dia,
+        Source::Safari,
+        Source::Fresh,
+    ] {
+        o.update(|v, _, cx| {
+            v.flow.choose_source(Some(source));
+            cx.notify();
+        });
+        for _ in 0..5 {
+            motion_clock::advance(Duration::from_millis(100));
+            o.update(|_, w, _| w.refresh());
+            assert_eq!(o.bounds("onboarding-import-page"), Some(page), "{source:?}");
+            assert_eq!(
+                o.bounds("onboarding-preview-lights"),
+                Some(lights),
+                "{source:?}"
+            );
+        }
+    }
+}
+
+#[gpui::test]
 fn onboarding_switching_browsers_replaces_the_previous_live_layout(cx: &mut TestAppContext) {
     let mut o = Win::onboarding(cx, |_| {});
     o.update(|v, w, cx| {
