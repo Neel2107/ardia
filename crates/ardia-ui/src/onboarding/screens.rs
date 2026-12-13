@@ -691,6 +691,99 @@ impl OnboardingWindowView {
             .into_any_element()
     }
 
+    fn setup_mode_selector(&mut self, cx: &mut Context<Self>) -> AnyElement {
+        use crate::primitives::a11y::Role;
+        use crate::primitives::controls::shadow;
+        use crate::primitives::tokens::{Curve, Tween, duration, type_size};
+
+        let ink = self.ink();
+        let now = crate::sidebar::motion_clock::now();
+        let target = if self.flow.mode == SetupMode::Custom {
+            0.5
+        } else {
+            0.0
+        };
+        let thumb = self.setup_thumb.get_or_insert_with(|| Tween::at(target));
+        if cx.reduce_motion() {
+            thumb.jump(target);
+        } else {
+            thumb.retarget(target, duration::BASE, Curve::Enter, now);
+        }
+        self.wants_frame |= thumb.running(now);
+        let indicator = div()
+            .debug_selector(|| "onboarding-setup-thumb".into())
+            .absolute()
+            .left(gpui::relative(thumb.value(now)))
+            .top_0()
+            .bottom_0()
+            .w(gpui::relative(0.5))
+            .rounded(px(ardia_theme::tokens::concentric(
+                radius::panel(),
+                space::XS,
+            )))
+            .bg(if ink.dark {
+                ink.icon_container
+            } else {
+                ink.card
+            })
+            .border(px(1.))
+            .border_color(ink.tile_border)
+            .shadow(vec![shadow(ink.tile_shadow, 1., 4.)]);
+        let choices = [
+            (SetupMode::Quick, "onboarding-quick", "Quick setup"),
+            (SetupMode::Custom, "onboarding-custom", "Custom setup"),
+        ];
+        let buttons = choices.into_iter().map(|(mode, id, label)| {
+            let label = crate::i18n::t(label);
+            let selected = self.flow.mode == mode;
+            let pick = self.listen(cx, move |this, _, cx| {
+                if this.flow.mode != mode {
+                    this.flow.mode = mode;
+                    this.save_progress();
+                    cx.notify();
+                }
+            });
+            div()
+                .id(id)
+                .a11y(Role::RadioButton, label)
+                .a11y_toggled(selected)
+                .flex_1()
+                .h(px(parts::BUTTON_HEIGHT))
+                .flex()
+                .items_center()
+                .justify_center()
+                .cursor_pointer()
+                .text_size(px(type_size::body()))
+                .font_weight(if selected {
+                    FontWeight::SEMIBOLD
+                } else {
+                    FontWeight::MEDIUM
+                })
+                .text_color(if selected { ink.title } else { ink.subtitle })
+                .hover(move |style| style.text_color(ink.title))
+                .on_click(pick)
+                .child(label)
+        });
+        div()
+            .id("onboarding-setup-mode")
+            .debug_selector(|| "onboarding-setup-mode".into())
+            .a11y(Role::RadioGroup, crate::i18n::t("Setup mode"))
+            .rounded(px(radius::panel()))
+            .bg(ink.title.opacity(0.05))
+            .border(px(1.))
+            .border_color(ink.tile_border)
+            .p(px(space::XS - 1.))
+            .child(
+                div()
+                    .relative()
+                    .flex()
+                    .flex_row()
+                    .child(indicator)
+                    .children(buttons),
+            )
+            .into_any_element()
+    }
+
     fn source_section(&mut self, cx: &mut Context<Self>) -> AnyElement {
         if let Some(page) = self.setup_code_section(cx) {
             return page;
@@ -699,35 +792,7 @@ impl OnboardingWindowView {
         let found = super::source::found_tiles(&self.tiles);
         let others: Vec<SourceTile> = self.tiles.iter().filter(|t| !t.found).cloned().collect();
         let selected = self.flow.source;
-        let weak = cx.weak_entity();
-        let mode = crate::primitives::controls::Segmented::new(
-            "onboarding-setup-mode",
-            usize::from(self.flow.mode == SetupMode::Custom),
-            &self.look.p,
-        )
-        .option("Quick setup", None)
-        .option("Custom setup", None)
-        .fill(true)
-        .on_select(move |index, _, cx| {
-            let _ = weak.update(cx, |this, cx| {
-                let mode = if index == 1 {
-                    SetupMode::Custom
-                } else {
-                    SetupMode::Quick
-                };
-                if this.flow.mode != mode {
-                    this.flow.mode = mode;
-                    this.save_progress();
-                    cx.notify();
-                }
-            });
-        });
-        let mut body = vec![
-            div()
-                .debug_selector(|| "onboarding-setup-mode".into())
-                .child(mode)
-                .into_any_element(),
-        ];
+        let mut body = vec![self.setup_mode_selector(cx)];
         if !found.is_empty() {
             body.push(
                 div()
