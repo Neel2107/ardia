@@ -130,7 +130,7 @@ impl Stage {
 }
 
 impl OnboardingWindowView {
-    fn mock_inputs_settings_in(
+    pub(crate) fn mock_inputs_settings_in(
         &self,
         fcx: &super::flow::Context,
     ) -> ardia_state::settings::Settings {
@@ -143,6 +143,14 @@ impl OnboardingWindowView {
                     if !value.is_null() || *key == "cleanUpInactiveTabsAfterMinutes" {
                         let _ = settings.set(key, &value);
                     }
+                }
+            }
+        }
+        if self.flow.step == super::flow::Step::Source {
+            let preset = self.flow.source_values();
+            for key in ["tabLayout", "addressBar"] {
+                if let Some(value) = preset.get(key) {
+                    let _ = settings.set(key, value);
                 }
             }
         }
