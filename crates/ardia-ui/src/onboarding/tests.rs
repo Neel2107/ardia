@@ -126,6 +126,25 @@ fn returning_to_the_same_browser_keeps_custom_edits_in_quick_setup() {
 }
 
 #[test]
+fn reselecting_a_browser_after_applying_a_setup_code_reapplies_its_preset() {
+    let cx = cx();
+    let mut flow = Flow::new();
+    flow.go_to(Step::Source, 0);
+    flow.choose_source(Some(Source::Arc));
+    let initial = flow.source_patch(&cx);
+    assert_eq!(initial.get("newTabOpens"), Some(&json!("commandBar")));
+    flow.confirm(QuestionId::Source, initial, vec![], &cx);
+    flow.back(&cx);
+    assert!(flow.source_patch(&cx).is_empty());
+    flow.adopt_setup_code(None);
+    flow.choose_source(Some(Source::Arc));
+    assert_eq!(
+        flow.source_patch(&cx).get("newTabOpens"),
+        Some(&json!("commandBar"))
+    );
+}
+
+#[test]
 fn a_saved_search_step_skipped_by_the_preset_resumes_at_pins() {
     let mut flow = Flow::resume(
         Some(Step::SearchPrivacy),

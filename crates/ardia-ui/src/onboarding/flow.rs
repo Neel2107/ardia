@@ -687,6 +687,15 @@ impl Flow {
         self.source = source;
     }
 
+    pub(super) fn adopt_setup_code(&mut self, preset: Option<Source>) {
+        if let Some(preset) = preset {
+            self.preset = preset;
+        }
+        self.source = None;
+        self.applied_source = None;
+        self.prefill_preset = false;
+    }
+
     pub(super) fn source_values(&self) -> Map<String, Value> {
         if !self.prefill_preset
             || self.source == self.applied_source

@@ -143,15 +143,12 @@ impl OnboardingWindowView {
             self.flow.color_baseline = None;
             self.look_baseline = None;
         }
-        if let Some(preset) = choices
-            .preset
-            .as_deref()
-            .and_then(super::flow::Source::from_key)
-        {
-            self.flow.preset = preset;
-        }
-        self.flow.source = None;
-        self.flow.prefill_preset = false;
+        self.flow.adopt_setup_code(
+            choices
+                .preset
+                .as_deref()
+                .and_then(super::flow::Source::from_key),
+        );
         if let Some(pins) = &choices.pins {
             self.flow.extras.pins = Some(pins.clone());
         }
