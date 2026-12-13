@@ -975,6 +975,40 @@ fn settings_slash_hint_only_offers_an_available_shortcut(cx: &mut TestAppContext
 }
 
 #[gpui::test]
+fn settings_slash_hint_tracks_interface_style_and_focus(cx: &mut TestAppContext) {
+    use super::support::MacGlass;
+    use ardia_state::settings::SettingsPatch;
+
+    let mut s = Win::settings(cx);
+    VisualTestContext::from_window(s.handle.into(), s.cx).composite_mac_glass(true);
+    crate::look::note_liquid_glass_available(true);
+    let hint = s.bounds("settings-search-hint").expect("slash hint");
+    let has_glass = |s: &mut Win<SettingsWindowView>| {
+        s.update(|_, window, _| {
+            window
+                .rendered_scene()
+                .liquid_glass_regions
+                .iter()
+                .any(|region| region.bounds == hint.inset(px(1.)).scale(window.scale_factor()))
+        })
+    };
+    for style in ["classic", "glass", "classic"] {
+        s.dispatch(Action::UpdateSettings {
+            patch: SettingsPatch::new().set("interfaceStyle", style),
+            from_sync: false,
+        });
+        assert_eq!(s.bounds("settings-search-hint"), Some(hint));
+        assert_eq!(has_glass(&mut s), style == "glass");
+        if style == "glass" {
+            s.keys("/");
+            assert!(!has_glass(&mut s));
+            s.keys("escape");
+            assert!(has_glass(&mut s));
+        }
+    }
+}
+
+#[gpui::test]
 fn settings_slash_keeps_focus_inside_a_sheet(cx: &mut TestAppContext) {
     let mut s = Win::settings(cx);
     s.update(|v, window, cx| v.open_kept_site_sheet(window, cx));

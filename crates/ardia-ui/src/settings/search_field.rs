@@ -5,6 +5,7 @@ use gpui::{
 
 use super::SettingsWindowView;
 use crate::primitives::controls::field_box;
+use crate::primitives::glass::{GlassState, control_glass};
 use crate::primitives::icons::{Icon, icon};
 use crate::primitives::text_input;
 use crate::primitives::tokens::type_size;
@@ -51,13 +52,25 @@ impl SettingsWindowView {
         let p = self.look.p;
         let hint =
             (self.query.is_empty() && self.can_focus_search_with_slash(window, cx)).then(|| {
+                let radius = 4.;
                 div()
                     .debug_selector(|| "settings-search-hint".into())
+                    .relative()
                     .flex_none()
                     .size(px(16.))
                     .mr(px(-2.))
-                    .rounded(px(4.))
-                    .bg(p.text.opacity(if p.dark { 0.09 } else { 0.057 }))
+                    .when_else(
+                        p.glass,
+                        |hint| {
+                            hint.child(
+                                control_glass(&self.look, radius, GlassState::Rest).inset(px(1.)),
+                            )
+                        },
+                        |hint| {
+                            let fill = p.text.opacity(if p.dark { 0.09 } else { 0.057 });
+                            hint.rounded(px(radius)).bg(fill)
+                        },
+                    )
                     .flex()
                     .items_center()
                     .justify_center()
