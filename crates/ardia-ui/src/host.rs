@@ -322,6 +322,9 @@ pub trait UiHost: Send + Sync + 'static {
     fn extension_command(&self, _command: ExtensionCommand) {}
     fn open_little_ardia_in_main(&self, window_id: WindowId);
     fn open_utility_window(&self, kind: UtilityWindowKind);
+    fn open_onboarding_picker(&self) {
+        self.open_utility_window(UtilityWindowKind::Onboarding);
+    }
     fn request_window_close(&self, window_id: WindowId);
     fn register_gpui_window(&self, window_id: WindowId, handle: AnyWindowHandle);
     fn unregister_gpui_window(&self, window_id: WindowId);

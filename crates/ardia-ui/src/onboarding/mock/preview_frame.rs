@@ -1,9 +1,19 @@
 use super::*;
 
-#[derive(Clone, Copy)]
+use crate::onboarding::intro_window::{LandingFrame, LandingTarget};
+use crate::onboarding::parts::{COLUMN, MOCK_ASPECT, MOCK_MAX_WIDTH, PANE_MARGIN, PANE_PAD};
+
+struct SourcePage {
+    body: AnyElement,
+    height: f32,
+    opacity: f32,
+    target: LandingTarget,
+}
+
 pub(in crate::onboarding) struct PreviewFrame {
     pub(super) browser: Geo,
     pub pins: Option<Pins>,
+    source: Option<SourcePage>,
     pub width: f32,
     pub height: f32,
     pub style: f32,
@@ -17,6 +27,20 @@ fn mix(a: f32, b: f32, t: f32) -> f32 {
 }
 
 impl PreviewFrame {
+    pub fn in_window(window: &gpui::Window, style: f32) -> Self {
+        let size = window.viewport_size();
+        let room_w =
+            f32::from(size.width) / crate::scale::current() - COLUMN - PANE_MARGIN - PANE_PAD * 2.;
+        let room_h =
+            f32::from(size.height) / crate::scale::current() - (PANE_MARGIN + PANE_PAD) * 2.;
+        let width = MOCK_MAX_WIDTH.min(room_w).min(room_h * MOCK_ASPECT).max(0.);
+        Self::new(width, width / MOCK_ASPECT, style)
+    }
+
+    pub fn total_width(&self) -> f32 {
+        self.width + INSET_X * 2.
+    }
+
     pub fn new(width: f32, height: f32, style: f32) -> Self {
         let w = (width - INSET_X * 2.0).max(1.0);
         let h = (height - INSET_TOP - INSET_BOTTOM).max(1.0);
@@ -24,6 +48,7 @@ impl PreviewFrame {
         Self {
             browser,
             pins: None,
+            source: None,
             width: w,
             height: h,
             new_tab: 0.0,
@@ -33,13 +58,30 @@ impl PreviewFrame {
         }
     }
 
+    pub fn show_source(
+        &mut self,
+        (body, height): (AnyElement, f32),
+        opacity: f32,
+        target: LandingTarget,
+    ) {
+        self.source = Some(SourcePage {
+            body,
+            height,
+            opacity,
+            target,
+        });
+    }
+
     pub(super) fn browser_content(
-        self,
+        &self,
         k: Kit,
         motion: &Values,
         inset: f32,
         accent: RgbaColor,
     ) -> AnyElement {
+        if self.source.as_ref().is_some_and(|page| page.opacity == 1.) {
+            return fill().into_any_element();
+        }
         let slots = |active| {
             self.pins
                 .map(|pins| pins.slots(k, motion, active))
@@ -76,11 +118,61 @@ impl PreviewFrame {
     pub(super) fn compose(self, k: Kit, motion: &Values, inset: f32, browser: Div) -> AnyElement {
         let edge = RgbaColor::hexa(if k.look.dark { 0xFFFFFF2E } else { 0x0000002A });
         let (x, y) = light_origin(motion, inset);
+        let t = self.source.as_ref().map_or(0., |page| page.opacity);
+        let (x, y) = (mix(x, 25., t), mix(y, LIGHTS_FIELD, t));
         let radius = px((DEFAULT_WINDOW_CORNER_RADIUS * k.g.s - FRAME_BORDER).max(0.0));
+        let source = self.source.map(
+            |SourcePage {
+                 body,
+                 height,
+                 opacity,
+                 target,
+             }| {
+                let s = k.g.s;
+                let top = 2. * LIGHTS_FIELD * s;
+                let inset = CARD_INSET * s;
+                let fit = ((self.width - 4. * inset) / crate::onboarding::source::ROW_WIDTH)
+                    .min((self.height - top - 3. * inset) / height)
+                    .clamp(0.01, 1.);
+                let tint = k.look.tint.map(c);
+                let scale = s * crate::scale::current();
+                fading_layer(opacity)
+                    .child(backdrop(k, DEFAULT_WINDOW_CORNER_RADIUS))
+                    .child(
+                        fill()
+                            .top(px(top))
+                            .left(px(inset))
+                            .right(px(inset))
+                            .bottom(px(inset))
+                            .rounded(px(card_radius(CARD_INSET) * s))
+                            .bg(c(k.look.page))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .child(div().flex_none().scale(fit).child(body)),
+                    )
+                    .child(
+                        gpui::canvas(
+                            move |mut bounds, window, _| {
+                                bounds.origin += window.bounds().origin;
+                                target.set(Some(LandingFrame {
+                                    bounds,
+                                    scale,
+                                    tint,
+                                }));
+                            },
+                            |_, _, _, _| {},
+                        )
+                        .absolute()
+                        .inset_0(),
+                    )
+            },
+        );
         let content = fill()
             .rounded(radius)
             .overflow_hidden()
             .child(browser)
+            .children(source)
             .when(k.external_lights, |el| el.child(lights(k, x, y)))
             .when(self.dim > 0., |el| {
                 el.child(fill().rounded(radius).bg(c(RgbaColor::black(self.dim))))

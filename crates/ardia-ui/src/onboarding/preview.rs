@@ -13,14 +13,13 @@ use gpui::{
 
 use super::OnboardingWindowView;
 use super::flow::QuestionId;
-use super::parts::{self, MOCK_ASPECT, MOCK_MAX_WIDTH, PANE_MARGIN, PANE_PAD};
+use super::parts::{self, MOCK_ASPECT, PANE_MARGIN, PANE_PAD};
 use crate::primitives::controls::shadow;
 use crate::primitives::icons::{Icon, icon};
 use crate::scale::px;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Overlay {
-    Source,
     SetupBrings,
     SetupApplied,
     Default,
@@ -30,7 +29,6 @@ pub enum Overlay {
 impl Overlay {
     pub fn of(question: Option<QuestionId>) -> Option<Overlay> {
         Some(match question? {
-            QuestionId::Source => Overlay::Source,
             QuestionId::Default if !cfg!(target_os = "macos") => Overlay::Default,
             QuestionId::Plugins if !cfg!(target_os = "macos") => Overlay::Plugins,
             _ => return None,
@@ -44,6 +42,8 @@ pub const PREVIEW_SWAP: Duration = Duration::from_millis(400);
 #[derive(Clone, Debug)]
 pub struct Stage {
     mock_shown: Motion,
+    source: Motion,
+    pub(super) landing: super::intro_window::LandingTarget,
     desktop: desktop::Desktop,
     style: Motion,
     new_tab: Motion,
@@ -56,6 +56,8 @@ impl Default for Stage {
     fn default() -> Self {
         Stage {
             mock_shown: Motion::rest(1.0),
+            source: Motion::rest(0.),
+            landing: Default::default(),
             desktop: desktop::Desktop::default(),
             style: Motion::rest(0.0),
             new_tab: Motion::rest(0.0),
@@ -79,6 +81,7 @@ impl Stage {
         let new_tab = question == Some(QuestionId::Outro)
             || (question == Some(QuestionId::Plugins) && overlay.is_none());
         for (motion, active) in [
+            (&mut self.source, question == Some(QuestionId::Source)),
             (&mut self.style, question == Some(QuestionId::Style)),
             (&mut self.new_tab, new_tab),
         ] {
@@ -118,7 +121,8 @@ impl Stage {
         }
         self.layers
             .retain(|(_, live, motion)| *live || motion.running(now) || motion.value(now) > 0.0);
-        self.style.running(now)
+        self.source.running(now)
+            || self.style.running(now)
             || self.new_tab.running(now)
             || self.mock_shown.running(now)
             || self.layers.iter().any(|(_, _, m)| m.running(now))
@@ -145,14 +149,8 @@ impl OnboardingWindowView {
         settings
     }
 
-    fn overlay_body(
-        &mut self,
-        overlay: Overlay,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
+    fn overlay_body(&mut self, overlay: Overlay) -> AnyElement {
         match overlay {
-            Overlay::Source => self.source_preview(window, cx),
             Overlay::SetupBrings | Overlay::SetupApplied => self
                 .setup_code_preview()
                 .unwrap_or_else(|| div().into_any_element()),
@@ -179,7 +177,10 @@ impl OnboardingWindowView {
             }
             _ => Overlay::of(current),
         };
-        let special = matches!(current, Some(QuestionId::Style | QuestionId::Pins));
+        let special = matches!(
+            current,
+            Some(QuestionId::Source | QuestionId::Style | QuestionId::Pins)
+        );
         let mut running = self.stage.aim(overlay, current, cx.reduce_motion(), now);
         let terminal = current == Some(QuestionId::Plugins) && overlay.is_none();
         let home = (current == Some(QuestionId::Default) || terminal) && overlay.is_none();
@@ -187,18 +188,17 @@ impl OnboardingWindowView {
         running |= desktop.running;
         let mock_opacity = self.stage.mock_shown.value(now);
         let mock_layer = (mock_opacity > 0.0 || self.stage.mock_shown.running(now)).then(|| {
-            let size = window.viewport_size();
-            let stage_w =
-                (f32::from(size.width) / crate::scale::current() - parts::COLUMN - PANE_MARGIN)
-                    .max(0.0);
-            let stage_h =
-                (f32::from(size.height) / crate::scale::current() - PANE_MARGIN * 2.0).max(0.0);
-            let room_w = stage_w - PANE_PAD * 2.0;
-            let room_h = stage_h - PANE_PAD * 2.0;
-            let width = MOCK_MAX_WIDTH
-                .min(room_w)
-                .min(room_h * MOCK_ASPECT)
-                .max(0.0);
+            let mut viewport =
+                super::mock::PreviewFrame::in_window(window, self.stage.style.value(now));
+            let width = viewport.total_width();
+            let source = self.stage.source.value(now);
+            if source > 0. {
+                viewport.show_source(
+                    self.source_preview(window, cx),
+                    source,
+                    self.stage.landing.clone(),
+                );
+            }
             let ending = current == Some(QuestionId::Outro);
             let covered = overlay.is_some() || special || home || ending;
             let settings = self.mock_inputs_settings_in(flow_cx);
@@ -225,11 +225,6 @@ impl OnboardingWindowView {
                 system_dark: crate::look::system_dark(window.appearance()),
             };
             let host = self.host.clone();
-            let mut viewport = super::mock::PreviewFrame::new(
-                width,
-                width / MOCK_ASPECT,
-                self.stage.style.value(now),
-            );
             viewport.new_tab = self.stage.new_tab.value(now);
             viewport.dim = desktop.terminal * 0.14;
             if cfg!(target_os = "macos")
@@ -279,7 +274,7 @@ impl OnboardingWindowView {
         let overlays: Vec<AnyElement> = layers
             .into_iter()
             .map(|(key, live, t)| {
-                let body = self.overlay_body(key, window, cx);
+                let body = self.overlay_body(key);
                 let scale = LAYER_RISE + (1.0 - LAYER_RISE) * t;
                 super::mock::fading_layer(t)
                     .p(px(PANE_PAD))
@@ -459,6 +454,25 @@ impl OnboardingWindowView {
 #[cfg(test)]
 mod frame_tests {
     use super::*;
+
+    #[test]
+    fn the_import_page_changes_inside_the_same_opaque_frame() {
+        let start = Instant::now();
+        let mut stage = Stage::default();
+        let source = Some(QuestionId::Source);
+        stage.aim(Overlay::of(source), source, false, start);
+        assert_eq!(stage.source.value(start), 1.);
+        for next in [Some(QuestionId::Color), Some(QuestionId::Style)] {
+            stage.aim(Overlay::of(next), next, false, start);
+            let turn = start + PREVIEW_SWAP / 2;
+            assert_eq!(stage.source.value(turn), 0.5);
+            stage.aim(Overlay::of(source), source, false, turn);
+            assert_eq!(stage.source.value(turn), 0.5);
+            assert_eq!(stage.mock_shown.value(turn), 1.);
+            assert!(stage.layers.is_empty());
+            stage.aim(None, source, true, turn);
+        }
+    }
 
     #[test]
     fn terminal_prepares_the_same_new_tab_that_expands_on_welcome() {
