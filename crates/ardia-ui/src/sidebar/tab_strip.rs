@@ -482,15 +482,6 @@ fn selected_shape_on(
         .into_any_element()
 }
 
-fn item_row(
-    c: &Chrome,
-    id: SharedString,
-    hoverable: bool,
-    inset: Option<f32>,
-) -> gpui::Stateful<gpui::Div> {
-    chip_row(c.p, id, hoverable, inset)
-}
-
 pub(crate) fn chip_row(
     p: &crate::look::Palette,
     id: SharedString,
@@ -1414,8 +1405,8 @@ fn tab_chip_tucked(c: &Chrome, tab: &Tab, width: f32, tuck: Option<TabId>) -> An
         None
     };
     let lift = chip_favicon_lift(c, &favicon, active, band, surface_wash);
-    let row = item_row(
-        c,
+    let row = chip_row(
+        c.p,
         SharedString::from(format!("strip-row:{}", tab.id)),
         !active,
         inset,
@@ -1740,8 +1731,8 @@ fn split_chip(c: &Chrome, tabs: &[TabId], width: f32) -> AnyElement {
             this.child(selected_shape(c, width, band, None))
         })
         .child(
-            item_row(
-                c,
+            chip_row(
+                c.p,
                 SharedString::from(format!("strip-split-row:{first}")),
                 !active,
                 Some(0.0),
