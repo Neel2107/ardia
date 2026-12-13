@@ -422,11 +422,28 @@ impl OnboardingWindowView {
         desktop.update(home, choices, now, still)
     }
 
-    fn demo_click(&self, action: Action, cx: &mut Context<Self>) -> parts::Click {
-        self.listen(cx, move |this, _, cx| {
-            this.stage.desktop.show(action, motion_clock::now());
-            cx.notify();
-        })
+    fn demo_interactive(&self, frame: Frame) -> bool {
+        let desktop = &self.stage.desktop;
+        desktop.reveal.target() > 0. && desktop.terminal.target() == 0. && frame.terminal == 0.
+    }
+
+    fn demo_button(
+        &self,
+        button: gpui::Stateful<Div>,
+        action: Action,
+        cx: &mut Context<Self>,
+    ) -> gpui::Stateful<Div> {
+        let mut ring = shadow(self.ink().ring_on, 0., 1.);
+        ring.spread_radius = px(3.);
+        button
+            .focusable()
+            .tab_stop(true)
+            .focus_visible(move |style| style.shadow(vec![ring]))
+            .cursor_pointer()
+            .on_click(self.listen(cx, move |this, _, cx| {
+                this.stage.desktop.show(action, motion_clock::now());
+                cx.notify();
+            }))
     }
 
     pub(super) fn warm_desktop_icons(&self) {
@@ -523,12 +540,15 @@ impl OnboardingWindowView {
                 el.child(
                     icon.tile()
                         .id("onboarding-preview-launch")
-                        .a11y_button("Preview opening Ardia from the Dock")
                         .debug_selector(|| "onboarding-preview-launch".into())
                         .opacity(dock.visibility)
-                        .when(frame.terminal == 0.0, |el| {
-                            el.cursor_pointer()
-                                .on_click(self.demo_click(Action::Launch, cx))
+                        .rounded(px(radius::panel()))
+                        .when(self.demo_interactive(frame), |el| {
+                            self.demo_button(
+                                el.a11y_button("Preview opening Ardia from the Dock"),
+                                Action::Launch,
+                                cx,
+                            )
                         })
                         .when(editable, |el| {
                             el.on_drag(DockDrag { scale }, |_, _, _, cx| {
@@ -571,6 +591,43 @@ mod tests {
         dock: true,
         login: false,
     };
+
+    #[cfg(target_os = "macos")]
+    #[gpui::test]
+    fn desktop_buttons_follow_tab_order_and_activate_on_key_up(cx: &mut gpui::TestAppContext) {
+        cx.update(crate::bind_global_keybindings);
+        let host = crate::mock::MockUiHost::fresh();
+        let handle = cx.add_window(|window, cx| {
+            cx.set_reduce_motion(true);
+            let mut view = OnboardingWindowView::open(host, true, window, cx);
+            view.system.in_dock = true;
+            view.flow.go_to(crate::onboarding::Step::Home, 0);
+            view
+        });
+        let mut visual = gpui::VisualTestContext::from_window(handle.into(), cx);
+        visual.simulate_resize(gpui::size(gpui::px(1360.), gpui::px(860.)));
+        visual.run_until_parked();
+        assert!(visual.debug_bounds("onboarding-preview-launch").is_some());
+        assert!(visual.debug_bounds("onboarding-replay-login").is_some());
+        for (tab, key, expected) in [
+            ("tab", "enter", Action::Launch),
+            ("tab", "space", Action::Login),
+            ("shift-tab", "space", Action::Launch),
+        ] {
+            visual.simulate_keystrokes(tab);
+            visual.run_until_parked();
+            visual.simulate_keystrokes(key);
+            visual.simulate_event(gpui::KeyUpEvent {
+                keystroke: gpui::Keystroke::parse(key).unwrap(),
+            });
+            visual.run_until_parked();
+            handle
+                .read_with(&visual, |view, _| {
+                    assert_eq!(view.stage.desktop.action, expected);
+                })
+                .unwrap();
+        }
+    }
 
     #[test]
     fn the_desktop_reverses_in_place_and_preserves_the_page() {

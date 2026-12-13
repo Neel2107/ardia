@@ -55,7 +55,7 @@ impl OnboardingWindowView {
         let shell = div()
             .p(px(18.))
             .font_family(crate::look::mono_font())
-            .text_size(px(17.))
+            .text_size(px(crate::primitives::tokens::type_size::large()))
             .line_height(px(25.))
             .children(lines.into_iter().enumerate().map(|(index, line)| {
                 div()
@@ -190,10 +190,15 @@ impl OnboardingWindowView {
                                     .child(
                                         div()
                                             .id("onboarding-replay-login")
-                                            .a11y_button("Replay sign-in")
                                             .debug_selector(|| "onboarding-replay-login".into())
-                                            .cursor_pointer()
-                                            .on_click(self.demo_click(Action::Login, cx))
+                                            .rounded(px(radius::control()))
+                                            .when(self.demo_interactive(frame), |el| {
+                                                self.demo_button(
+                                                    el.a11y_button("Replay sign-in"),
+                                                    Action::Login,
+                                                    cx,
+                                                )
+                                            })
                                             .hover(|el| el.text_color(ink.title))
                                             .child(text(
                                                 "↻  Replay sign-in",

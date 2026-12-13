@@ -1,4 +1,13 @@
-use super::{Flow, OnboardingRecord, Source, Step};
+use super::{Flow, Source, Step};
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct OnboardingRecord {
+    pub mode: super::flow::SetupMode,
+    pub completed: bool,
+    pub step: Option<String>,
+    pub source: Option<String>,
+    pub preset: Option<String>,
+}
 
 pub(super) fn flow(record: Option<&OnboardingRecord>, picker: bool) -> Flow {
     let source = record

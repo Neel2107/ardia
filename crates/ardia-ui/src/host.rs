@@ -9,6 +9,7 @@ use ardia_theme::IconTheme;
 use futures::channel::oneshot;
 use gpui::{AnyWindowHandle, App, ExternalWindowHandle, Image, Window};
 
+pub use crate::onboarding::OnboardingRecord;
 use crate::pages::reader::ReaderStatus;
 
 pub const SETTINGS_WINDOW_ID: &str = "settings";
@@ -1457,15 +1458,6 @@ pub struct DownloadSettings {
 pub struct LoginItemState {
     pub on: bool,
     pub needs_approval: bool,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct OnboardingRecord {
-    pub mode: crate::onboarding::flow::SetupMode,
-    pub completed: bool,
-    pub step: Option<String>,
-    pub source: Option<String>,
-    pub preset: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

@@ -822,10 +822,9 @@ pub struct MockWindow {
     lay: Motion,
     addr: Motion,
     site: Motion,
-    dark: Option<bool>,
-    dark_fade: Option<(bool, Instant)>,
-    accent: Option<RgbaColor>,
-    accent_fade: Option<(RgbaColor, Instant)>,
+    last_look: Option<MockLook>,
+    preset: Option<RgbaColor>,
+    fade_from: Option<(MockLook, Instant)>,
     layers: Vec<SceneLayer>,
     looks: Vec<(bool, RgbaColor, MockLook)>,
 }
@@ -842,10 +841,9 @@ impl MockWindow {
             lay: Motion::rest(0.0),
             addr: Motion::rest(0.0),
             site: Motion::rest(1.0),
-            dark: None,
-            dark_fade: None,
-            accent: None,
-            accent_fade: None,
+            last_look: None,
+            preset: None,
+            fade_from: None,
             layers: Vec::new(),
             looks: Vec::new(),
         }
@@ -872,15 +870,8 @@ impl MockWindow {
         look
     }
 
-    fn aim(
-        &mut self,
-        shape: &Shape,
-        dark: bool,
-        accent: RgbaColor,
-        focus: Option<PreviewId>,
-        now: Instant,
-    ) {
-        let first = self.dark.is_none();
+    fn aim(&mut self, shape: &Shape, focus: Option<PreviewId>, now: Instant) {
+        let first = self.last_look.is_none();
         let target = |motion: &mut Motion, value: f32, duration: Duration| {
             if first {
                 motion.snap(value);
@@ -899,18 +890,6 @@ impl MockWindow {
             if shape.site_color { 1.0 } else { 0.0 },
             FADE,
         );
-        if let Some(previous) = self.dark
-            && previous != dark
-        {
-            self.dark_fade = Some((previous, now));
-        }
-        self.dark = Some(dark);
-        if let Some(previous) = self.accent
-            && previous != accent
-        {
-            self.accent_fade = Some((previous, now));
-        }
-        self.accent = Some(accent);
         if self.layers.iter().find(|l| l.live).map(|l| l.id) != focus {
             for layer in &mut self.layers {
                 if layer.live {
@@ -934,18 +913,24 @@ impl MockWindow {
             }
         }
         self.layers.retain(|l| l.live || l.opacity.running(now));
-        if self
-            .dark_fade
-            .is_some_and(|(_, at)| now.duration_since(at) >= FADE)
-        {
-            self.dark_fade = None;
+    }
+
+    fn update_look(&mut self, dark: bool, inputs: &MockInputs, now: Instant) {
+        let look = self.look(dark, inputs);
+        let preset = inputs.custom.is_none().then_some(inputs.accent);
+        if let Some(previous) = self.last_look.replace(look) {
+            if previous.dark != dark || preset.is_some() && self.preset != preset {
+                self.fade_from = Some((previous, now));
+            } else if self.preset != preset
+                || self
+                    .fade_from
+                    .as_ref()
+                    .is_some_and(|(_, at)| now.duration_since(*at) >= FADE)
+            {
+                self.fade_from = None;
+            }
         }
-        if self
-            .accent_fade
-            .is_some_and(|(_, at)| now.duration_since(at) >= FADE)
-        {
-            self.accent_fade = None;
-        }
+        self.preset = preset;
     }
 
     pub(super) fn render(
@@ -958,13 +943,10 @@ impl MockWindow {
     ) -> (AnyElement, bool) {
         let shape = Shape::of(inputs.settings);
         let dark = shape.dark_mode.unwrap_or(inputs.system_dark);
-        self.aim(&shape, dark, inputs.accent, focus, now);
+        self.aim(&shape, focus, now);
+        self.update_look(dark, inputs, now);
+        let look = self.last_look.as_ref().unwrap();
         let g = viewport.browser;
-        let look = self.look(dark, inputs);
-        if inputs.custom.is_some() {
-            self.accent = None;
-            self.accent_fade = None;
-        }
         let motion = Values {
             lay: self.lay.value(now),
             addr: self.addr.value(now),
@@ -973,13 +955,12 @@ impl MockWindow {
         let mut running = self.lay.running(now)
             || self.addr.running(now)
             || self.site.running(now)
-            || self.dark_fade.is_some()
-            || self.accent_fade.is_some();
+            || self.fade_from.is_some();
         let frame = Kit {
             g,
             glass_tint: appearance::glass_tint(inputs.settings),
             external_lights: viewport.new_tab > 0.0 || self.layers.is_empty(),
-            look: &look,
+            look,
             host,
             page_corners: preview_frame::page_corners(shape.frame, motion.lay),
             toolbar_height: TOOLBAR_H * (1.0 - motion.addr),
@@ -988,22 +969,16 @@ impl MockWindow {
             let k = frame.with_look(look);
             viewport.browser_content(k, &motion, shape.frame, inputs.accent)
         };
-        let previous = if let Some((dark, at)) = self.dark_fade {
-            Some((self.look(dark, inputs), at))
-        } else {
-            self.accent_fade
-                .map(|(accent, at)| (self.preset_look(dark, accent), at))
-        };
         let mut window = fill();
-        if let Some((previous, at)) = previous {
+        if let Some((previous, at)) = &self.fade_from {
             let t = ease_out_cubic(
-                (now.duration_since(at).as_secs_f32() / FADE.as_secs_f32()).min(1.0),
+                (now.duration_since(*at).as_secs_f32() / FADE.as_secs_f32()).min(1.0),
             );
             window = window
-                .child(base(&previous))
-                .child(fading_layer(t).child(base(&look)));
+                .child(base(previous))
+                .child(fading_layer(t).child(base(look)));
         } else {
-            window = window.child(base(&look));
+            window = window.child(base(look));
         }
         let opts = SceneOpts {
             top: shape.top,
@@ -1769,9 +1744,10 @@ fn window_state(k: Kit, v: &Values, frame: f32, slots: Slots) -> AnyElement {
         .child(
             div()
                 .absolute()
+                .debug_selector(|| "onboarding-breadcrumb".into())
                 .left(px(crumb_left * s))
                 .top(px(crumb_top * s))
-                .w(px(address.w - FIELD_CRUMB.x * 2. * s))
+                .w(px((address.w - FIELD_CRUMB.x * 2.) * s))
                 .h(px(FIELD_CRUMB.h * s))
                 .overflow_hidden()
                 .children(crumb_el),
@@ -4094,6 +4070,88 @@ mod tests {
                         }
                     }
                     assert_eq!(painted, [true; 4]);
+                })
+                .unwrap();
+        }
+    }
+
+    #[test]
+    fn a_preset_fades_from_the_last_live_custom_edit() {
+        let host = crate::mock::MockUiHost::fresh();
+        let mut mock = MockWindow::new();
+        let now = Instant::now();
+        let blue = ProfileColor::Blue.spec().swatch;
+        let mut theme = crate::theme_editor::preset_starting_theme(blue);
+        let frame = |mock: &mut MockWindow, accent, custom, at| {
+            let inputs = MockInputs {
+                settings: &Settings::default(),
+                accent,
+                custom,
+                system_dark: true,
+            };
+            mock.render(
+                host.as_ref(),
+                &inputs,
+                None,
+                PreviewFrame::new(DESIGN_W, DESIGN_H),
+                at,
+            )
+            .1
+        };
+        assert!(!frame(&mut mock, blue, Some(Arc::new(theme.clone())), now));
+        theme.look.intensity = 0.;
+        let edited = theme.look.opaque_tint(true);
+        assert!(!frame(
+            &mut mock,
+            blue,
+            Some(Arc::new(theme)),
+            now + FADE / 4
+        ));
+        let plum = ProfileColor::Plum.spec().swatch;
+        assert!(frame(&mut mock, plum, None, now + FADE / 2));
+        assert!(frame(&mut mock, plum, None, now + FADE));
+        assert_eq!(mock.fade_from.as_ref().unwrap().0.tint, edited);
+        assert!(!frame(&mut mock, plum, None, now + FADE * 2));
+    }
+
+    #[gpui::test]
+    fn the_breadcrumb_clip_scales_with_the_address_field(cx: &mut gpui::TestAppContext) {
+        struct Preview(f32);
+
+        impl Render for Preview {
+            fn render(&mut self, _: &mut gpui::Window, _: &mut Context<Self>) -> impl IntoElement {
+                let inputs = MockInputs {
+                    settings: &Settings {
+                        tab_layout: ardia_state::model::TabLayout::Top,
+                        ..Settings::default()
+                    },
+                    accent: ProfileColor::Blue.spec().swatch,
+                    custom: None,
+                    system_dark: true,
+                };
+                let viewport = PreviewFrame::new(
+                    DESIGN_W * self.0 + 2. * INSET_X,
+                    DESIGN_H * self.0 + INSET_TOP + INSET_BOTTOM,
+                );
+                MockWindow::new()
+                    .render(
+                        crate::mock::MockUiHost::fresh().as_ref(),
+                        &inputs,
+                        None,
+                        viewport,
+                        Instant::now(),
+                    )
+                    .0
+            }
+        }
+
+        for scale in [1., 0.5] {
+            let handle = cx.add_window(|_, _| Preview(scale));
+            cx.run_until_parked();
+            handle
+                .update(cx, |_, window, _| {
+                    let clip = window.debug_bounds("onboarding-breadcrumb").unwrap();
+                    assert_eq!(clip.size.width, px((320. - 2. * FIELD_CRUMB.x) * scale));
                 })
                 .unwrap();
         }

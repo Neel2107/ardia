@@ -37,7 +37,7 @@ impl SourceMotion {
     ) {
         if let Some(source) = selected {
             if self.marks.key.as_deref() == Some(source.key())
-                || self.marks.key.is_some() && self.list_opacity.running(now)
+                || !self.marks.layers.is_empty() && self.list_opacity.running(now)
             {
                 return;
             }
@@ -73,6 +73,25 @@ pub(super) fn mark_frame(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn starting_fresh_does_not_redirect_the_outgoing_icon() {
+        let now = Instant::now();
+        let mut motion = SourceMotion::default();
+        motion.list_opacity.snap(1.0);
+        super::super::glide(&mut motion.list_opacity, 0.0, now);
+        let arc = Some(pick_position(0, 4));
+        let dia = Some(pick_position(1, 4));
+        motion.update_mark(Some(Source::Arc), arc, now);
+        motion.update_mark(None, None, now + super::super::LAYOUT_SHIFT / 4);
+        motion.update_mark(Some(Source::Dia), dia, now + super::super::LAYOUT_SHIFT / 3);
+        assert_eq!(motion.mark_origin, arc);
+        assert_eq!(motion.marks.layers.len(), 1);
+        assert!(!motion.marks.layers[0].live);
+        motion.update_mark(Some(Source::Dia), dia, now + super::super::LAYOUT_SHIFT);
+        assert_eq!(motion.mark_origin, dia);
+        assert_eq!(motion.marks.key.as_deref(), Some(Source::Dia.key()));
+    }
 
     #[test]
     fn discovery_and_fast_switches_do_not_redirect_a_moving_icon() {

@@ -32,9 +32,7 @@ use gpui::{
 };
 use serde_json::{Map, Value};
 
-use crate::host::{
-    OnboardingRecord, OnboardingSystem, OnboardingSystemChoice, UiHost, UtilityWindowKind,
-};
+use crate::host::{OnboardingSystem, OnboardingSystemChoice, UiHost, UtilityWindowKind};
 use crate::keybindings::{Dismiss, RunCommand, RunReservedCommand};
 use crate::look::{Look, ui_font};
 use crate::ntp::mark_image;
@@ -51,6 +49,7 @@ use parts::{
 };
 use section_pager::{SectionPager, Stops, Turn};
 
+pub use entry::OnboardingRecord;
 pub use flow::Step;
 
 pub const ONBOARDING_SIZE: [f32; 2] = [1360.0, 860.0];
@@ -1020,6 +1019,13 @@ impl OnboardingWindowView {
             return;
         }
         match keystroke.key.as_str() {
+            "tab" if self.current() == Some(QuestionId::Default) && cfg!(target_os = "macos") => {
+                if keystroke.modifiers.shift {
+                    window.focus_prev_in(&self.focus, cx);
+                } else {
+                    window.focus_next_in(&self.focus, cx);
+                }
+            }
             "escape" => self.dismiss_preview(window, cx),
             "down" | "pagedown" if self.flow.step != Step::Intro => {
                 self.counted_move("onboarding_key_moves", true, window, cx)
