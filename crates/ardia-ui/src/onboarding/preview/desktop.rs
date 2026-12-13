@@ -373,10 +373,7 @@ fn demo_button(
         .a11y_button(label)
         .tab_index(0)
         .focus_visible(|style| {
-            style.shadow(vec![gpui::BoxShadow {
-                spread_radius: px(2.),
-                ..shadow(ring, 0., 0.)
-            }])
+            style.shadow(vec![shadow(ring, 0., 0.).spread_radius(px(2.)).inset()])
         })
         .cursor_pointer()
         .on_click(click)
@@ -548,7 +545,7 @@ impl OnboardingWindowView {
                         .opacity(dock.visibility)
                         .when(frame.interactive, |el| {
                             demo_button(
-                                el,
+                                el.rounded(px(12.)),
                                 "Preview opening Ardia from the Dock",
                                 gpui::white(),
                                 self.demo_click(Action::Launch, cx),

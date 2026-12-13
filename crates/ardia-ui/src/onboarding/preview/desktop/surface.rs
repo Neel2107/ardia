@@ -193,7 +193,7 @@ impl OnboardingWindowView {
                                             .debug_selector(|| "onboarding-replay-login".into())
                                             .when(frame.interactive, |el| {
                                                 demo_button(
-                                                    el,
+                                                    el.px(px(6.)).py(px(2.)).rounded(px(6.)),
                                                     "Replay sign-in",
                                                     ink.title,
                                                     self.demo_click(Action::Login, cx),
