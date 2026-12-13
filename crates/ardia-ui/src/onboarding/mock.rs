@@ -61,7 +61,6 @@ pub const CHIP_GAP: f32 = space::XS;
 pub const CHIP_TOP: f32 = 5.0;
 pub const CHIP_STEP: f32 = CHIP_W + CHIP_GAP;
 pub const LIGHTS_TOOLBAR: f32 = CARD_INSET + 21.0;
-pub const LIGHTS_FIELD: f32 = 24.0;
 pub const LIGHTS_STRIP: f32 = 20.75;
 pub const TOOLBAR_ICONS: [f32; 4] = [21.0, 57.0, 93.0, 129.0];
 pub const SIDEBAR_ICONS: [f32; 3] = [98.0, 133.0, 168.0];
@@ -1071,7 +1070,7 @@ impl MockWindow {
                 fading_layer(layer.opacity.value(now)).child(scene(layer.id, k, phase, &opts)),
             );
         }
-        let element = viewport.compose(frame, &motion, shape.frame, window);
+        let element = viewport.compose(frame, window);
         (element, running)
     }
 }
@@ -1261,10 +1260,15 @@ fn backdrop(k: Kit, corner: f32) -> Div {
 }
 
 fn lights(k: Kit, x: f32, y: f32) -> Div {
-    frame_lights(k.g.s * crate::scale::current(), x, y)
+    lights_at(k.g.s * crate::scale::current(), x, y)
 }
 
-pub(super) fn frame_lights(scale: f32, x: f32, y: f32) -> Div {
+pub(super) fn frame_lights(scale: f32) -> Div {
+    lights_at(scale, LIGHTS_STRIP, LIGHTS_STRIP)
+        .debug_selector(|| "onboarding-preview-lights".into())
+}
+
+fn lights_at(scale: f32, x: f32, y: f32) -> Div {
     use gpui::px;
     const COLORS: [u32; 3] = [0xFF5F57, 0xFEBC2E, 0x28C840];
     div()
@@ -1708,8 +1712,7 @@ fn window_state(k: Kit, v: &Values, frame: f32, slots: Slots) -> AnyElement {
     fill()
         .child(backdrop(k, DEFAULT_WINDOW_CORNER_RADIUS))
         .when(!k.external_lights, |el| {
-            let (x, y) = preview_frame::light_origin(v, frame);
-            el.child(lights(k, x, y))
+            el.child(frame_lights(k.g.s * crate::scale::current()))
         })
         .child(
             fill()
@@ -1720,7 +1723,7 @@ fn window_state(k: Kit, v: &Values, frame: f32, slots: Slots) -> AnyElement {
                         k,
                         look.t.icon,
                         &SIDEBAR_ICONS,
-                        LIGHTS_FIELD,
+                        LIGHTS_STRIP,
                         &["sidebar.left", "chevron.left", "chevron.right"],
                     )
                     .opacity(v.addr),

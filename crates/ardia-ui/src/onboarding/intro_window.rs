@@ -12,7 +12,7 @@ use gpui::{
 use ardia_theme::layout::{CARD_INSET, DEFAULT_WINDOW_CORNER_RADIUS};
 
 use super::intro;
-use super::mock::frame_lights;
+use super::mock::{STRIP_H, frame_lights};
 use crate::host::UiHost;
 use crate::look::system_dark;
 
@@ -110,8 +110,6 @@ pub(super) struct LandingFrame {
     pub bounds: gpui::Bounds<gpui::Pixels>,
     pub scale: f32,
     pub tint: [gpui::Hsla; 2],
-    pub lights: (f32, f32),
-    pub header: f32,
 }
 
 pub(super) type LandingTarget = std::rc::Rc<std::cell::Cell<Option<LandingFrame>>>;
@@ -189,10 +187,7 @@ fn window_frame(
             gpui::linear_color_stop(browser.tint[0], 0.),
             gpui::linear_color_stop(browser.tint[1], 1.),
         ))
-        .child(
-            frame_lights(scale, browser.lights.0, browser.lights.1)
-                .opacity(handoff_curve((reveal - 0.4) / 0.6)),
-        )
+        .child(frame_lights(scale).opacity(handoff_curve((reveal - 0.4) / 0.6)))
 }
 
 pub struct IntroWindowView {
@@ -479,7 +474,7 @@ impl Render for IntroWindowView {
             .browser
             .map_or(1., |b| 1. + (b.scale - 1.) * landing_progress(progress));
         let inset = gpui::px(CARD_INSET * scale * reveal);
-        let title = gpui::px(self.browser.map_or(0., |b| b.header * scale * reveal));
+        let title = gpui::px(STRIP_H * scale * reveal);
         let sx = (bounds.size.width - inset * 2.) / size.width.max(gpui::px(1.0));
         let sy = (bounds.size.height - title - inset) / size.height.max(gpui::px(1.0));
         let offset =
