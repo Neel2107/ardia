@@ -1318,8 +1318,13 @@ fn onboarding_switching_browsers_replaces_the_previous_live_layout(cx: &mut Test
             (Source::Arc, TabLayout::Sidebar),
         ] {
             v.flow.choose_source(Some(source));
+            let preview = v.mock_inputs_settings_in(&v.context());
+            assert_eq!(preview.tab_layout, layout);
             v.forward(w, cx);
             let context = v.context();
+            let journal = v.mock_inputs_settings_in(&context);
+            assert_eq!(preview.tab_layout, journal.tab_layout);
+            assert_eq!(preview.address_bar, journal.address_bar);
             assert_eq!(v.step(), Step::Layout);
             assert_eq!(context.window_layout, Some(layout));
             for key in ["tabLayout", "addressBar", "commandBarPlacement"] {

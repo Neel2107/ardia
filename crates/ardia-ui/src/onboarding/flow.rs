@@ -686,11 +686,15 @@ impl Flow {
         self.source = source;
     }
 
-    pub fn source_patch(&self, cx: &Context) -> Map<String, Value> {
+    pub(super) fn source_values(&self) -> Map<String, Value> {
         if !self.prefill_preset || !Source::sets_up_like_browser(self.source) {
             return Map::new();
         }
-        let mut values = self.source.map(Source::preset).unwrap_or_default();
+        self.source.map(Source::preset).unwrap_or_default()
+    }
+
+    pub fn source_patch(&self, cx: &Context) -> Map<String, Value> {
+        let mut values = self.source_values();
         if cx.inferred.iter().any(|k| k == "searchEngine")
             && values.remove("searchEngine").is_some()
         {
