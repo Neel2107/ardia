@@ -930,6 +930,76 @@ fn shortcut_recorder_captures_keyboard_mouse_and_ignores_other_windows(cx: &mut 
 }
 
 #[gpui::test]
+fn settings_slash_focuses_search_once_and_leaves_typing_alone(cx: &mut TestAppContext) {
+    let mut s = Win::settings(cx);
+    s.keys("cmd-,");
+    s.keys("/");
+    assert!(s.update(|v, window, cx| v.search.read(cx).is_focused(window)));
+    assert!(s.read(|v| v.query.is_empty()));
+    assert!(!s.has("settings-search-hint"));
+    s.typed("tabs/");
+    assert_eq!(s.read(|v| v.query.clone()), "tabs/");
+    s.keys("tab");
+    assert!(!s.update(|v, window, cx| v.search.read(cx).is_focused(window)));
+    assert!(!s.has("settings-search-hint"));
+    s.keys("escape");
+    assert!(s.has("settings-search-hint"));
+}
+
+#[gpui::test]
+fn settings_slash_hint_only_offers_an_available_shortcut(cx: &mut TestAppContext) {
+    let mut s = Win::settings(cx);
+    assert!(s.has("settings-search-hint"));
+    for keys in ["cmd-/", "ctrl-/", "alt-/", "shift-/"] {
+        s.keys(keys);
+        assert!(s.has("settings-search-hint"), "{keys}");
+        assert!(s.update(|v, window, _| v.focus.is_focused(window)));
+    }
+    s.click("settings-search-hint");
+    assert!(!s.has("settings-search-hint"));
+    s.keys("/");
+    assert_eq!(s.read(|v| v.query.clone()), "/");
+
+    let mut s = Win::settings_on(cx, "settings-pane:Profiles");
+    s.click("profile-name");
+    s.keys("cmd-a /");
+    assert_eq!(s.profile_field(), "/");
+
+    let mut s = Win::settings_on(cx, "settings-pane:Shortcuts");
+    s.click("shortcuts-search");
+    assert!(!s.has("settings-search-hint"));
+    s.typed("a/b");
+    assert_eq!(s.read(|v| v.shortcut_query.clone()), "a/b");
+    assert!(s.read(|v| v.query.is_empty()));
+}
+
+#[gpui::test]
+fn settings_slash_keeps_focus_inside_a_sheet(cx: &mut TestAppContext) {
+    let mut s = Win::settings(cx);
+    s.update(|v, window, cx| v.open_kept_site_sheet(window, cx));
+    s.cx.run_until_parked();
+    s.keys("tab");
+    let button = s.update(|_, window, cx| window.focused(cx).expect("Cancel"));
+    s.keys("/");
+    assert!(s.update(|_, window, _| button.is_focused(window)));
+    assert!(!s.has("settings-search-hint"));
+}
+
+#[gpui::test]
+fn settings_slash_leaves_both_shortcut_capture_modes_in_charge(cx: &mut TestAppContext) {
+    for selector in ["shortcut:newTab", "shortcuts-key-search"] {
+        let mut s = Win::settings_on(cx, "settings-pane:Shortcuts");
+        s.click(selector);
+        assert!(!s.has("settings-search-hint"));
+        s.keys("/");
+        assert!(!s.update(|v, window, cx| v.search.read(cx).is_focused(window)));
+        assert!(s.read(|v| v.recording().is_some() || v.key_searching));
+        s.keys("escape");
+        assert!(s.has("settings-search-hint"));
+    }
+}
+
+#[gpui::test]
 fn settings_search_finds_commands_and_counts_usage(cx: &mut TestAppContext) {
     let mut s = Win::settings_search(cx, "⌘T");
     assert!(s.has("settings-keys:newTab"));

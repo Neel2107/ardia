@@ -41,7 +41,7 @@ use crate::host_data::{HostLink, HostTopics, SyncStatus};
 use crate::keybindings::{self, Dismiss, RunCommand, RunReservedCommand};
 use crate::look::{Look, ui_font};
 use crate::msg::{Emit, Msg};
-use crate::primitives::controls::{IconButton, field_box};
+use crate::primitives::controls::{IconButton, KeyCap, field_box};
 use crate::primitives::icons::{Icon, icon};
 use crate::primitives::text_input::{InputEvent, InputStyle, TextInput};
 use crate::settings::rows::Pane;
@@ -2205,12 +2205,41 @@ impl SettingsWindowView {
         self.run_command(&action.id, window, cx);
     }
 
-    fn tab_through(
+    fn can_focus_search_with_slash(&self, window: &Window, cx: &App) -> bool {
+        self.recording.is_none()
+            && !self.key_searching
+            && self.menu.is_none()
+            && !self.scale_menu
+            && self.clean_up_sheet.is_none()
+            && !self.site_sheet.is_open()
+            && self.rename_sheet.is_none()
+            && self.container_sheet.is_none()
+            && !self.automations.has_sheet()
+            && !self.sub.sheet_open()
+            && self.sync.sheet.is_none()
+            && !self.people.read(cx).is_open()
+            && (self.focus.is_focused(window)
+                || !window
+                    .context_stack()
+                    .iter()
+                    .any(|context| context.contains(crate::primitives::text_input::CONTEXT)))
+    }
+
+    fn on_key_down(
         &mut self,
         event: &gpui::KeyDownEvent,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if event.keystroke.key == "/"
+            && !event.keystroke.modifiers.modified()
+            && self.can_focus_search_with_slash(window, cx)
+        {
+            cx.stop_propagation();
+            crate::primitives::text_input::focus_input(&self.search, window, cx);
+            ardia_telemetry::counts::count("settings_search_slash_focuses");
+            return;
+        }
         let Some(back) = crate::primitives::sheets::sheet_tab_back(&event.keystroke) else {
             return;
         };
@@ -2557,9 +2586,23 @@ impl SettingsWindowView {
             .into_any_element()
     }
 
-    fn nav(&self) -> AnyElement {
+    fn nav(&self, window: &Window, cx: &Context<Self>) -> AnyElement {
         let p = self.look.p;
         let searching = !self.query.trim().is_empty();
+        let hint =
+            (self.query.is_empty() && self.can_focus_search_with_slash(window, cx)).then(|| {
+                div()
+                    .debug_selector(|| "settings-search-hint".into())
+                    .cursor_text()
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|view, _, window, cx| {
+                            window.prevent_default();
+                            crate::primitives::text_input::focus_input(&view.search, window, cx);
+                        }),
+                    )
+                    .child(KeyCap::new("/", &p).scale(0.75))
+            });
         div()
             .id("settings-nav")
             .flex_none()
@@ -2575,7 +2618,8 @@ impl SettingsWindowView {
                         .debug_selector(|| "settings-search".into())
                         .gap(px(6.))
                         .child(icon(Icon::Search, 11., p.text_tertiary))
-                        .child(div().flex_1().min_w_0().child(self.search.clone())),
+                        .child(div().flex_1().min_w_0().child(self.search.clone()))
+                        .children(hint),
                 ),
             )
             .child(if searching {
@@ -2707,7 +2751,7 @@ impl SettingsWindowView {
             .flex()
             .font_family(ui_font())
             .text_color(p.text)
-            .on_key_down(cx.listener(Self::tab_through))
+            .on_key_down(cx.listener(Self::on_key_down))
             .on_action(cx.listener(Self::on_run_command))
             .on_action(cx.listener(Self::on_reserved_command))
             .on_action(cx.listener(Self::on_dismiss))
@@ -2735,7 +2779,7 @@ impl SettingsWindowView {
                         crate::sidebar::header::titlebar_press(event, window)
                     }),
             )
-            .child(self.nav())
+            .child(self.nav(window, cx))
             .child(
                 div()
                     .flex_none()
