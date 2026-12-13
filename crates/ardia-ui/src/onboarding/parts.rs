@@ -326,23 +326,15 @@ pub fn secondary_button(
         .into_any_element()
 }
 
-pub fn circle_button(
-    id: impl Into<SharedString>,
-    glyph: Icon,
-    glyph_size: f32,
-    ink: &Ink,
-    on_click: Click,
-) -> AnyElement {
+pub fn back_button(id: impl Into<SharedString>, ink: &Ink, on_click: Option<Click>) -> AnyElement {
     let ink = *ink;
     let id: SharedString = id.into();
     let selector = id.to_string();
     div()
         .id(id)
-        .a11y_button(if glyph == Icon::ChevronLeft {
-            "Back"
-        } else {
-            ""
-        })
+        .a11y_button("Back")
+        .aria_disabled(on_click.is_none())
+        .flex_none()
         .debug_selector(move || selector)
         .size(px(BUTTON_HEIGHT))
         .rounded_full()
@@ -356,11 +348,15 @@ pub fn circle_button(
         .when(!ink.glass, |this| {
             this.border(px(1.)).border_color(ink.no_thanks_border)
         })
-        .cursor_pointer()
-        .hover(move |s| s.bg(ink.outlined_hover))
-        .active(|s| s.scale(CIRCLE_PRESS_SCALE))
-        .on_click(on_click)
-        .child(icon(glyph, glyph_size, ink.no_thanks_text))
+        .map(|this| match on_click {
+            Some(click) => this
+                .cursor_pointer()
+                .hover(move |s| s.bg(ink.outlined_hover))
+                .active(|s| s.scale(CIRCLE_PRESS_SCALE))
+                .on_click(click),
+            None => this.opacity(DISABLED_OPACITY),
+        })
+        .child(icon(Icon::ChevronLeft, 12., ink.no_thanks_text))
         .into_any_element()
 }
 

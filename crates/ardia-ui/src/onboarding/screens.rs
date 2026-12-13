@@ -1402,17 +1402,9 @@ impl OnboardingWindowView {
         {
             return actions;
         }
-        let mut out = Vec::new();
-        if !self.flow.is_first(fcx) {
-            let back = self.listen(cx, |this, window, cx| this.back(window, cx));
-            out.push(parts::circle_button(
-                "onboarding-back",
-                Icon::ChevronLeft,
-                12.,
-                &ink,
-                back,
-            ));
-        }
+        let back = (!self.flow.is_first(fcx))
+            .then(|| self.listen(cx, |this, window, cx| this.back(window, cx)));
+        let mut out = vec![parts::back_button("onboarding-back", &ink, back)];
         let title = match id {
             QuestionId::Pins => match self.chosen_pins().len() {
                 0 => "Continue".to_owned(),

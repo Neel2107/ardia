@@ -13,7 +13,6 @@ use super::flow::{QuestionId, Step};
 use super::parts::{self, BUTTON_HEIGHT};
 use super::setup_code::{self, SetupChoices};
 use super::source::app_icon;
-use crate::primitives::icons::Icon;
 use crate::primitives::text_input::{InputEvent, InputStyle, TextInput, focus_input};
 use crate::scale::px;
 
@@ -256,13 +255,7 @@ impl OnboardingWindowView {
                 let back = self.listen(cx, |this, window, cx| this.close_setup_code(window, cx));
                 let apply = self.listen(cx, |this, window, cx| this.apply_setup_code(window, cx));
                 Some(vec![
-                    parts::circle_button(
-                        "onboarding-setup-back",
-                        Icon::ChevronLeft,
-                        12.,
-                        &ink,
-                        back,
-                    ),
+                    parts::back_button("onboarding-setup-back", &ink, Some(back)),
                     parts::primary_button(
                         "onboarding-setup-apply",
                         "Apply Code",
