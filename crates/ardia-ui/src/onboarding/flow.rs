@@ -137,7 +137,7 @@ const TABS_QUESTIONS: &[Question] = &[
 ];
 const LOOK_QUESTIONS: &[Question] = &[
     ask(QuestionId::Appearance, &["appearance"]),
-    quick(QuestionId::Frame, &["pageFrame", "borderlessMode"]),
+    ask(QuestionId::Frame, &["pageFrame", "borderlessMode"]),
     ask(QuestionId::SiteColor, &["extendWebsiteColor"]),
     ask(
         QuestionId::LookMore,

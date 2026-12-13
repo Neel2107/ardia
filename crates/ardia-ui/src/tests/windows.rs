@@ -1332,12 +1332,13 @@ fn onboarding_keeps_the_selected_style_on_later_preview_controls(cx: &mut TestAp
             o.click(option);
             o.settle();
             assert!(o.has(expected), "{option} on Style");
-            for question in [QuestionId::Frame, QuestionId::Pins] {
-                o.click("onboarding-next");
-                o.settle();
-                assert_eq!(o.read(OnboardingWindowView::current), Some(question));
-                assert!(o.has(expected), "{source:?} {option} on {question:?}");
-            }
+            o.click("onboarding-next");
+            o.settle();
+            assert_eq!(
+                o.read(OnboardingWindowView::current),
+                Some(QuestionId::Pins)
+            );
+            assert!(o.has(expected), "{source:?} {option} on Pins");
             o.update(|v, w, cx| v.back(w, cx));
             o.settle();
             assert!(o.has(expected), "{source:?} {option} after Back");
@@ -1430,6 +1431,43 @@ fn onboarding_previews_follow_the_checked_radio_across_pointer_moves(cx: &mut Te
     });
     o.settle();
     assert_eq!(o.read(|v| v.selected_preview), None);
+}
+
+#[gpui::test]
+fn onboarding_continue_stays_under_the_pointer_when_back_becomes_available(
+    cx: &mut TestAppContext,
+) {
+    use crate::onboarding::flow::{QuestionId, SetupMode};
+    let _clock = SteppedClock::start();
+    let mut o = Win::<OnboardingWindowView>::open_with(cx, |_| {}, crate::open_onboarding_picker);
+    for mode in [SetupMode::Quick, SetupMode::Custom] {
+        o.update(|v, _, cx| {
+            v.flow.go_to(Step::Source, 0);
+            v.flow.mode = mode;
+            v.flow.choose_source(Some(Source::Chrome));
+            cx.notify();
+        });
+        o.settle();
+        let back = o.bounds("onboarding-back").unwrap();
+        let next = o.bounds("onboarding-next").unwrap();
+        o.click_at(back.center());
+        o.settle();
+        assert_eq!(
+            o.read(OnboardingWindowView::current),
+            Some(QuestionId::Source)
+        );
+        let at = point(next.left() + px(16.), next.center().y);
+        for index in 1..=2 {
+            o.click_at(at);
+            o.settle();
+            assert_eq!(o.read(|v| v.flow.section_index(&v.context())), index);
+            assert_eq!(o.bounds("onboarding-back"), Some(back));
+            assert_eq!(o.bounds("onboarding-next"), Some(next));
+        }
+        o.click_at(back.center());
+        o.settle();
+        assert_eq!(o.read(|v| v.flow.section_index(&v.context())), 1);
+    }
 }
 
 #[gpui::test]

@@ -82,7 +82,6 @@ fn setup_modes_keep_the_same_browser_defaults_and_offer_the_right_questions() {
                 QuestionId::Source,
                 QuestionId::Color,
                 QuestionId::Style,
-                QuestionId::Frame,
                 QuestionId::Pins,
                 QuestionId::Default,
                 QuestionId::Plugins,
@@ -100,6 +99,7 @@ fn setup_modes_keep_the_same_browser_defaults_and_offer_the_right_questions() {
                 23
             }
         );
+        assert!(questions.contains(&QuestionId::Frame));
         assert!(questions.contains(&QuestionId::Tabs));
         assert!(questions.contains(&QuestionId::CtrlTab));
         assert_eq!(flow.source_patch(&cx), preset);
@@ -136,7 +136,7 @@ fn a_saved_search_step_skipped_by_the_preset_resumes_at_pins() {
     flow.settle(&cx);
     assert_eq!(flow.current(&cx), Some(QuestionId::Pins));
     flow.back(&cx);
-    assert_eq!(flow.current(&cx), Some(QuestionId::Frame));
+    assert_eq!(flow.current(&cx), Some(QuestionId::Style));
 }
 
 #[test]
