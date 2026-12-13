@@ -181,7 +181,7 @@ impl FoldedPins {
             second,
             at: std::cell::Cell::new(latest),
         };
-        pins.activate(cx, &pins.second.clone());
+        pins.activate(cx, &pins.second);
         let profile = pins
             .browser
             .state()
@@ -257,7 +257,7 @@ fn a_folded_pinned_section_keeps_the_last_pinned_tab_after_switching_to_today(
 ) {
     let pins = FoldedPins::open(cx);
     assert!(pins.shows(cx, &pins.second));
-    pins.activate(cx, &pins.today.clone());
+    pins.activate(cx, &pins.today);
     assert!(
         pins.shows(cx, &pins.second),
         "the pinned tab you just left stays under the folded section"
@@ -268,9 +268,9 @@ fn a_folded_pinned_section_keeps_the_last_pinned_tab_after_switching_to_today(
 #[gpui::test]
 fn a_folded_pinned_section_swaps_its_kept_tab_when_another_pin_is_used(cx: &mut TestAppContext) {
     let pins = FoldedPins::open(cx);
-    pins.activate(cx, &pins.today.clone());
-    pins.activate(cx, &pins.first.clone());
-    pins.activate(cx, &pins.today.clone());
+    pins.activate(cx, &pins.today);
+    pins.activate(cx, &pins.first);
+    pins.activate(cx, &pins.today);
     assert!(pins.shows(cx, &pins.first));
     assert!(
         !pins.shows(cx, &pins.second),
@@ -281,7 +281,7 @@ fn a_folded_pinned_section_swaps_its_kept_tab_when_another_pin_is_used(cx: &mut 
 #[gpui::test]
 fn a_folded_pinned_section_drops_its_kept_tab_once_that_tab_is_closed(cx: &mut TestAppContext) {
     let pins = FoldedPins::open(cx);
-    pins.activate(cx, &pins.today.clone());
+    pins.activate(cx, &pins.today);
     assert!(pins.shows(cx, &pins.second));
     send(
         &pins.browser,
@@ -311,7 +311,7 @@ fn a_folded_pinned_section_keeps_the_last_used_tab_of_a_pinned_group_after_switc
     cx: &mut TestAppContext,
 ) {
     let pins = FoldedPins::grouped(cx);
-    pins.activate(cx, &pins.today.clone());
+    pins.activate(cx, &pins.today);
     pins.fold_group(cx, false);
     assert_eq!(pins.shown(cx), [true, true], "group open");
     pins.fold_group(cx, true);

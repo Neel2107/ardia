@@ -1236,41 +1236,36 @@ pub fn pinned_list(
         .collect();
     let folded = (!pinned.is_empty() || !shown.is_empty())
         && crate::sidebar::clear_divider::pinned_collapsed(c, profile);
-    let holds = |tab: &ardia_state::tabs::Tab, slot: usize| {
-        if slot < pinned.len() {
-            pinned[slot].tab_ids().contains(&tab.id)
-        } else {
-            tab.live_item.as_ref().is_some_and(|live| {
-                folders
-                    .get(usize::MAX - slot)
-                    .is_some_and(|(folder, _)| folder.id == live.folder_id)
-            })
-        }
-    };
-    let kept_tab = folded.then(|| {
-        let in_section = |tab: &ardia_state::tabs::Tab| {
-            (0..pinned.len())
-                .chain(shown.iter().map(|(_, slot)| *slot))
-                .any(|slot| holds(tab, slot))
-        };
-        let last_pinned = || {
+    let kept = if folded {
+        let active = c.active.map(|tab| &tab.id);
+        let live = c.active.and_then(|tab| {
+            let item = tab.live_item.as_ref()?;
+            shown
+                .iter()
+                .find(|(folder, _)| folder.id == item.folder_id)
+                .map(|(_, slot)| (*slot, &tab.id))
+        });
+        live.or_else(|| {
             pinned
                 .iter()
-                .flat_map(crate::sidebar::model::Entry::tab_ids)
-                .filter_map(|id| c.state.tab(id.as_str()))
-                .max_by_key(|tab| tab.last_active_at)
-                .filter(|tab| !ardia_state::closed::is_closed_pin(c.state, &tab.id))
-        };
-        c.active.filter(|tab| in_section(tab)).or_else(last_pinned)
-    });
-    let kept = |slot: usize| kept_tab.flatten().is_some_and(|tab| holds(tab, slot));
-    let kept_id = kept_tab.flatten().map(|tab| tab.id.clone());
+                .enumerate()
+                .filter_map(|(slot, entry)| Some((slot, entry.most_recent_tab(active)?)))
+                .max_by_key(|(_, tab)| (Some(&tab.id) == active, tab.last_active_at))
+                .filter(|(_, tab)| {
+                    Some(&tab.id) == active || !ardia_state::closed::is_closed_pin(c.state, &tab.id)
+                })
+                .map(|(slot, tab)| (slot, &tab.id))
+        })
+    } else {
+        None
+    };
+    let kept_id = kept.map(|(_, id)| id);
     let (placed, tail_from) = place_live(entries, &shown);
     let trailing: HashSet<usize> = placed[tail_from..].iter().copied().collect();
     let slots: Vec<usize> = placed
         .into_iter()
         .filter(|slot| *slot < pinned.len() || folders.get(usize::MAX - slot).is_some())
-        .filter(|slot| !folded || kept(*slot))
+        .filter(|slot| !folded || kept.is_some_and(|(index, _)| index == *slot))
         .collect();
     if slots.is_empty() {
         return None;
@@ -1286,7 +1281,7 @@ pub fn pinned_list(
             if slot < pinned.len() {
                 crate::primitives::virtual_list::VirtualItem::new(
                     crate::sidebar::entry_key(&pinned[slot]),
-                    crate::sidebar::model::with_folded_pin_kept(kept_id.as_ref(), || {
+                    crate::sidebar::model::with_folded_pin_kept(kept_id, || {
                         crate::sidebar::model::entry_height(c.state, window, &pinned[slot])
                     }),
                 )
@@ -1318,7 +1313,7 @@ pub fn pinned_list(
         .render(|ix, _| {
             let slot = slots[ix];
             if slot < pinned.len() {
-                crate::sidebar::model::with_folded_pin_kept(kept_id.as_ref(), || {
+                crate::sidebar::model::with_folded_pin_kept(kept_id, || {
                     crate::sidebar::group_list::entry(c, &pinned[slot])
                 })
             } else {

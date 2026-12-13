@@ -34,6 +34,18 @@ impl Entry {
         }
     }
 
+    pub fn most_recent_tab(&self, active: Option<&TabId>) -> Option<&Tab> {
+        let rank = |tab: &&Tab| (Some(&tab.id) == active, tab.last_active_at);
+        match self {
+            Entry::Tab { tab, .. } => Some(tab),
+            Entry::Split { tabs, .. } => tabs.iter().map(Arc::as_ref).max_by_key(rank),
+            Entry::Group { children, .. } => children
+                .iter()
+                .filter_map(|child| child.most_recent_tab(active))
+                .max_by_key(rank),
+        }
+    }
+
     pub fn tab_count(&self) -> usize {
         match self {
             Entry::Tab { .. } => 1,
@@ -369,6 +381,9 @@ thread_local! {
 }
 
 pub fn with_folded_pin_kept<R>(tab: Option<&TabId>, run: impl FnOnce() -> R) -> R {
+    if tab.is_none() {
+        return run();
+    }
     struct Restore(Option<TabId>);
     impl Drop for Restore {
         fn drop(&mut self) {
