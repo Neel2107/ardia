@@ -688,7 +688,7 @@ impl OnboardingWindowView {
         &mut self,
         window: &mut gpui::Window,
         cx: &mut Context<Self>,
-    ) -> AnyElement {
+    ) -> (AnyElement, f32) {
         let now = motion_clock::now();
         let ink = self.ink();
         let source = self.flow.source;
@@ -1057,18 +1057,21 @@ impl OnboardingWindowView {
                     .into_any_element()
             })
             .collect();
-        div()
-            .id("onboarding-source-preview")
-            .debug_selector(|| "onboarding-source-preview".into())
-            .relative()
-            .w(px(ROW_WIDTH))
-            .h(px(layout.stage))
-            .children(pick_list)
-            .child(glyph_flow)
-            .children(marks_el)
-            .child(ardia)
-            .children(captions_el)
-            .into_any_element()
+        (
+            div()
+                .id("onboarding-source-preview")
+                .debug_selector(|| "onboarding-source-preview".into())
+                .relative()
+                .w(px(ROW_WIDTH))
+                .h(px(layout.stage))
+                .children(pick_list)
+                .child(glyph_flow)
+                .children(marks_el)
+                .child(ardia)
+                .children(captions_el)
+                .into_any_element(),
+            layout.stage,
+        )
     }
 }
 

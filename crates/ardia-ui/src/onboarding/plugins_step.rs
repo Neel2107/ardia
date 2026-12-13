@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::time::Duration;
 
 use ardia_theme::tokens::{radius, space};
 use gpui::{
@@ -460,7 +461,11 @@ impl OnboardingWindowView {
                     )
                     .when(soon, |this| this.child(parts::tag("Coming soon", &ink)))
                     .when(working, |this| {
-                        this.child(crate::primitives::controls::spinner(16., ink.subtitle))
+                        this.child(crate::primitives::controls::spinner_with_period(
+                            16.,
+                            ink.subtitle,
+                            Duration::from_millis(ardia_theme::motion::SPINNER_PERIOD_MS / 2),
+                        ))
                     })
                     .when(installed && failure.is_none() && !working, |this| {
                         this.child(parts::check_ring(true, false, &ink))

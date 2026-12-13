@@ -1,4 +1,5 @@
 pub mod copy;
+mod entry;
 pub mod flow;
 pub mod intro_window;
 pub mod mock;
@@ -146,6 +147,15 @@ impl Focusable for OnboardingWindowView {
 
 impl OnboardingWindowView {
     pub fn new(host: Arc<dyn UiHost>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        Self::open(host, false, window, cx)
+    }
+
+    pub(crate) fn open(
+        host: Arc<dyn UiHost>,
+        picker: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let state = crate::store_link::utility_snapshot(host.store());
         crate::scale::sync(&state, cx);
         crate::look::note_window_glass(window);
@@ -173,21 +183,10 @@ impl OnboardingWindowView {
         }
         let target = state.main_window_for(None).cloned();
         let record = host.onboarding_record();
-        let flow = match &record {
-            Some(saved) if saved.completed => {
-                ardia_telemetry::counts::count("onboarding_redo_opened");
-                Flow::redo(
-                    saved.source.as_deref().and_then(Source::from_key),
-                    saved.preset.as_deref().and_then(Source::from_key),
-                )
-            }
-            Some(saved) if saved.step.is_some() => Flow::resume(
-                saved.step.as_deref().and_then(Step::from_key),
-                saved.source.as_deref().and_then(Source::from_key),
-                saved.preset.as_deref().and_then(Source::from_key),
-            ),
-            _ => Flow::new(),
-        };
+        let flow = entry::flow(record.as_ref(), picker);
+        if flow.redo {
+            ardia_telemetry::counts::count("onboarding_redo_opened");
+        }
         cx.set_global(crate::import::FirstSetupOpen(!flow.redo));
         cx.on_release(|_: &mut OnboardingWindowView, cx| {
             cx.set_global(crate::import::FirstSetupOpen(false));
@@ -210,7 +209,11 @@ impl OnboardingWindowView {
             stage: preview::Stage::default(),
             setup_code: None,
             leaving: None,
-            overlay: overlay_motion::OverlayMotion::new(crate::sidebar::motion_clock::now()),
+            overlay: if picker {
+                overlay_motion::OverlayMotion::settled()
+            } else {
+                overlay_motion::OverlayMotion::new(crate::sidebar::motion_clock::now())
+            },
             ring_themes: Vec::new(),
             editor_shown: None,
             theme_stop: 0,
