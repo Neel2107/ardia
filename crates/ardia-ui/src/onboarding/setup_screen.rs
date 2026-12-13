@@ -158,14 +158,7 @@ impl OnboardingWindowView {
         }
         self.flow.picked.retain(|(q, _)| *q != QuestionId::Source);
         self.flow.picked.push((QuestionId::Source, lines));
-        if !self.flow.redo {
-            self.host.save_onboarding(crate::host::OnboardingRecord {
-                completed: false,
-                step: Some(self.flow.step.key().to_owned()),
-                source: None,
-                preset: Some(self.flow.preset.key().to_owned()),
-            });
-        }
+        self.save_progress();
     }
 
     pub(crate) fn setup_code_section(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -230,11 +223,13 @@ impl OnboardingWindowView {
                     this.setup_code = None;
                     let before = this.flow.section_index(&this.context());
                     this.flow.go_to(Step::SearchPrivacy, 0);
+                    this.flow.settle(&this.context());
                     this.after_step(before, window, cx);
                 });
                 let review = self.listen(cx, |this, window, cx| {
                     this.setup_code = None;
                     let before = this.flow.section_index(&this.context());
+                    this.flow.mode = super::flow::SetupMode::Custom;
                     this.flow.go_to(Step::Layout, 0);
                     this.after_step(before, window, cx);
                 });

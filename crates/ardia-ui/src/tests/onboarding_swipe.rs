@@ -45,7 +45,10 @@ impl Onboarding {
             .expect("an onboarding window");
         cx.run_until_parked();
         handle
-            .update(cx, |view, _, _| view.flow.go_to(Step::Layout, 0))
+            .update(cx, |view, _, _| {
+                view.flow.mode = crate::onboarding::flow::SetupMode::Custom;
+                view.flow.go_to(Step::Layout, 0)
+            })
             .expect("open");
         let mut onboarding = Onboarding {
             handle,

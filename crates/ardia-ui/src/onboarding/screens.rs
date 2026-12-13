@@ -12,7 +12,7 @@ use serde_json::{Map, Value, json};
 
 use super::OnboardingWindowView;
 use super::copy::{self, Choice};
-use super::flow::{self, QuestionId, Source};
+use super::flow::{self, QuestionId, SetupMode, Source};
 use super::parts::{self, Ink, Segment, TILE_WIDTH};
 use super::plugins_step;
 use super::source::SourceTile;
@@ -699,7 +699,35 @@ impl OnboardingWindowView {
         let found = super::source::found_tiles(&self.tiles);
         let others: Vec<SourceTile> = self.tiles.iter().filter(|t| !t.found).cloned().collect();
         let selected = self.flow.source;
-        let mut body = Vec::new();
+        let weak = cx.weak_entity();
+        let mode = crate::primitives::controls::Segmented::new(
+            "onboarding-setup-mode",
+            usize::from(self.flow.mode == SetupMode::Custom),
+            &self.look.p,
+        )
+        .option("Quick setup", None)
+        .option("Custom setup", None)
+        .fill(true)
+        .on_select(move |index, _, cx| {
+            let _ = weak.update(cx, |this, cx| {
+                let mode = if index == 1 {
+                    SetupMode::Custom
+                } else {
+                    SetupMode::Quick
+                };
+                if this.flow.mode != mode {
+                    this.flow.mode = mode;
+                    this.save_progress();
+                    cx.notify();
+                }
+            });
+        });
+        let mut body = vec![
+            div()
+                .debug_selector(|| "onboarding-setup-mode".into())
+                .child(mode)
+                .into_any_element(),
+        ];
         if !found.is_empty() {
             body.push(
                 div()
@@ -763,7 +791,7 @@ impl OnboardingWindowView {
             .children(items.into_iter().map(|(source, name, tile)| {
                 let click = self.listen(cx, move |this, _, cx| {
                     this.flow.choose_source(Some(source));
-                    this.save_source();
+                    this.save_progress();
                     cx.notify();
                 });
                 let ring = if selected == Some(source) {
@@ -785,18 +813,6 @@ impl OnboardingWindowView {
                 )
             }))
             .into_any_element()
-    }
-
-    fn save_source(&self) {
-        if self.flow.redo {
-            return;
-        }
-        self.host.save_onboarding(crate::host::OnboardingRecord {
-            completed: false,
-            step: Some(self.flow.step.key().to_owned()),
-            source: self.flow.source.map(|s| s.key().to_owned()),
-            preset: Some(self.flow.preset.key().to_owned()),
-        });
     }
 
     fn color_section(&mut self, cx: &mut Context<Self>) -> AnyElement {

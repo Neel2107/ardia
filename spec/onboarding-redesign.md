@@ -15,27 +15,30 @@ reflects every choice so far and animates from one state to the next.
 | # | Screen | Choices |
 |---|---|---|
 | 1 | Intro | unchanged |
-| 2 | Where are you coming from? | Arc · Dia · Chrome · Safari · Firefox · Brave/Edge · Starting fresh. Browsers found on this Mac come first ("Found on this Mac"). Picking one sets that browser's preset (see Presets) and, unless it's "Starting fresh", offers the import for that browser, which runs while the next screens are shown. |
+| 2 | Which browser are you coming from? | Quick setup (default) or Custom setup · Arc · Dia · Chrome · Safari · Firefox · Brave/Edge · Starting fresh. Browsers found on this Mac come first ("Found on this Mac"). Picking one sets that browser's preset (see Presets) and, unless it's "Starting fresh", offers the import for that browser, which runs while the next screens are shown. |
 | 3 | Layout | Tabs: Sidebar / Top · Address bar: Toolbar / Sidebar (hidden with top tabs) · ⌘L: Under the address / Centred. A tag shows "Arc-style", "Dia-style" or "Your mix". |
 | 4 | Tabs | ⌘T: New Tab page / Command bar · New tabs: Bottom / Top · Old tabs: Keep / Tidy after 12 h, 1 day, 1 week · On quit: Restore / Start fresh · Windows: Separate / Shared tabs. More options: Top Apps grid, peek modifier, ⌘Z reopens closed tab, ⌘-click tab groups. |
 | 5 | Look | Theme color · Auto / Light / Dark · Page frame: Framed / Thin / Edge to edge and a slider (asked with every preset) · Website color in the tab bar on / off. More options: app icon, hide toolbar while scrolling, bookmarks bar. |
-| 6 | Search | Choose a search engine if the preset leaves it open. |
+| 6 | Search | Choose a search engine in Custom setup. |
 | 7 | Pin your apps | today's step, preselected from the imported history once the import has finished |
 | 8 | Make it home | Default browser (7-day trial), Dock, open at login, links from other apps in Little Ardia / a tab |
 | 9 | Want the extras? | Official plugins (`spec/plugins-v3.md`): Command Line, ticked. Install downloads the pinned archive; a fresh install is then turned on in Settings › Plugins before it runs. Left out where no official plugin can be offered. |
 | 10 | Outro | New Tab in the selected theme and layout · Get Started / Take the Tour |
 
-Every screen has Skip, which keeps the preset, and the progress dots. Going back keeps your choices. The `ardia`
-command is offered as an official plugin on screen 9 and in Settings › Plugins.
+Quick setup asks for the browser, theme color, interface style when available, page frame, pins, system defaults
+and any available extras, then opens the welcome screen. Custom setup includes the detailed questions in the table.
+The setup control sits under the browser question. Switching modes keeps the selected browser and previous answers.
+Review Each Step after applying a setup code opens Custom setup.
+
+The `ardia` command is offered as an official plugin on screen 9 and in Settings › Plugins.
 
 ## Presets
 
-Every browser on the "Where are you coming from?" screen has its own preset (`PRESETS` in
-`state/onboarding/onboarding.ts`), so each screen starts out the way that browser behaves. "Starting fresh" keeps
-Ardia's defaults except where its column says otherwise. Chrome, Firefox, Safari, Brave and Edge share one classic-tabs base.
+Both modes use the selected browser's preset in `crates/ardia-ui/src/onboarding/flow.rs`. Continue applies
+the preset when the selected browser changes. Custom setup lets you edit those defaults. Starting fresh and Skip
+use the selected setup mode without applying an imported browser preset.
 
-Picking a browser applies its whole preset when you press Continue and skips every question the preset answers, so
-the flow can go straight from the last appearance question to pinned apps. Each heading and option label stands on its own. Keep status, errors and permission prompts visible. "Starting fresh" or skipping the Source screen keeps the full questionnaire.
+Each heading and option label stands on its own. Keep status, errors and permission prompts visible.
 
 | Setting | Arc | Dia | Zen | Chrome | Firefox | Safari | Brave | Edge | Starting fresh |
 |---|---|---|---|---|---|---|---|---|---|

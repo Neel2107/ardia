@@ -5,7 +5,7 @@ use ardia_state::settings::Settings;
 use serde_json::{Value, json};
 
 use super::copy;
-use super::flow::{Context, Effect, Flow, QuestionId, Source, Step, layout_tag};
+use super::flow::{Context, Effect, Flow, QuestionId, SetupMode, Source, Step, layout_tag};
 use super::intro;
 use super::screens::{ctrl_tab_answer, ctrl_tab_patch, preselected_sites, tidy_label};
 
@@ -35,9 +35,10 @@ fn every_preset_value_is_a_valid_setting() {
 }
 
 #[test]
-fn fresh_flow_asks_the_whole_questionnaire_in_order() {
+fn custom_setup_asks_the_whole_questionnaire_in_order() {
     let cx = cx();
-    let flow = Flow::new();
+    let mut flow = Flow::new();
+    flow.mode = SetupMode::Custom;
     assert_eq!(
         ids(&flow, &cx),
         vec![
@@ -68,26 +69,60 @@ fn fresh_flow_asks_the_whole_questionnaire_in_order() {
 }
 
 #[test]
-fn a_browser_preset_skips_the_questions_it_answers() {
+fn setup_modes_keep_the_same_browser_defaults_and_offer_the_right_questions() {
+    let mut cx = cx();
+    cx.plugins_offered = true;
+    for source in Source::ALL.into_iter().map(Some).chain([None]) {
+        let mut flow = Flow::new();
+        flow.choose_source(source);
+        let preset = flow.source_patch(&cx);
+        assert_eq!(
+            ids(&flow, &cx),
+            vec![
+                QuestionId::Source,
+                QuestionId::Color,
+                QuestionId::Style,
+                QuestionId::Frame,
+                QuestionId::Pins,
+                QuestionId::Default,
+                QuestionId::Plugins,
+                QuestionId::Outro,
+            ],
+            "{source:?}"
+        );
+        flow.mode = SetupMode::Custom;
+        let questions = ids(&flow, &cx);
+        assert_eq!(
+            questions.len(),
+            if flow.resolve_str("tabLayout", &cx) == "top" {
+                22
+            } else {
+                23
+            }
+        );
+        assert!(questions.contains(&QuestionId::Tabs));
+        assert!(questions.contains(&QuestionId::CtrlTab));
+        assert_eq!(flow.source_patch(&cx), preset);
+    }
+}
+
+#[test]
+fn returning_to_the_same_browser_keeps_custom_edits_in_quick_setup() {
     let cx = cx();
     let mut flow = Flow::new();
+    flow.mode = SetupMode::Custom;
+    flow.go_to(Step::Source, 0);
     flow.choose_source(Some(Source::Chrome));
-    assert_eq!(
-        ids(&flow, &cx),
-        vec![
-            QuestionId::Source,
-            QuestionId::Color,
-            QuestionId::Style,
-            QuestionId::CtrlTab,
-            QuestionId::Frame,
-            QuestionId::Pins,
-            QuestionId::Default,
-            QuestionId::Outro,
-        ]
-    );
-    let mut fresh = Flow::new();
-    fresh.choose_source(Some(Source::Fresh));
-    assert!(ids(&fresh, &cx).contains(&QuestionId::Tabs));
+    flow.confirm(QuestionId::Source, flow.source_patch(&cx), vec![], &cx);
+    let layout = super::flow::patch(&[("tabLayout", json!("sidebar"))]);
+    flow.change(layout.clone());
+    flow.confirm(QuestionId::Tabs, layout, vec![], &cx);
+    flow.back(&cx);
+    flow.back(&cx);
+    flow.mode = SetupMode::Quick;
+    flow.confirm(QuestionId::Source, flow.source_patch(&cx), vec![], &cx);
+    assert_eq!(flow.resolve_str("tabLayout", &cx), "sidebar");
+    assert_eq!(flow.current(&cx), Some(QuestionId::Color));
 }
 
 #[test]
@@ -108,6 +143,7 @@ fn a_saved_search_step_skipped_by_the_preset_resumes_at_pins() {
 fn top_tabs_drop_the_address_question() {
     let cx = cx();
     let mut flow = Flow::new();
+    flow.mode = SetupMode::Custom;
     flow.change(super::flow::patch(&[("tabLayout", json!("top"))]));
     assert!(!ids(&flow, &cx).contains(&QuestionId::Address));
 }
@@ -123,6 +159,7 @@ fn style_question_needs_liquid_glass() {
 fn next_back_and_skip_walk_the_sections() {
     let cx = cx();
     let mut flow = Flow::new();
+    flow.mode = SetupMode::Custom;
     flow.next(&cx);
     assert_eq!((flow.step, flow.sub), (Step::Source, 0));
     assert!(flow.is_first(&cx));
@@ -154,6 +191,7 @@ fn next_back_and_skip_walk_the_sections() {
 fn live_previews_revert_on_skip_and_stay_on_confirm() {
     let cx = cx();
     let mut flow = Flow::new();
+    flow.mode = SetupMode::Custom;
     flow.go_to(Step::Look, 0);
     let effects = flow.live(super::flow::patch(&[("appearance", json!("dark"))]), &cx);
     assert_eq!(
@@ -175,6 +213,7 @@ fn live_previews_revert_on_skip_and_stay_on_confirm() {
     assert!(!flow.draft.contains_key("appearance"));
 
     let mut kept = Flow::new();
+    kept.mode = SetupMode::Custom;
     kept.go_to(Step::Layout, 0);
     kept.live(super::flow::patch(&[("tabLayout", json!("top"))]), &cx);
     let confirmed = kept.confirm(

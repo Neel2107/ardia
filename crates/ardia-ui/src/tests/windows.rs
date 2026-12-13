@@ -1332,7 +1332,7 @@ fn onboarding_keeps_the_selected_style_on_later_preview_controls(cx: &mut TestAp
             o.click(option);
             o.settle();
             assert!(o.has(expected), "{option} on Style");
-            for question in [QuestionId::CtrlTab, QuestionId::Frame, QuestionId::Pins] {
+            for question in [QuestionId::Frame, QuestionId::Pins] {
                 o.click("onboarding-next");
                 o.settle();
                 assert_eq!(o.read(OnboardingWindowView::current), Some(question));
@@ -1380,6 +1380,7 @@ fn onboarding_previews_follow_the_checked_radio_across_pointer_moves(cx: &mut Te
     ];
     for &(id, prefix, values) in groups {
         o.update(|v, _, cx| {
+            v.flow.mode = crate::onboarding::flow::SetupMode::Custom;
             let (step, sub, _) = v
                 .flow
                 .sections(&v.context())
@@ -1429,6 +1430,38 @@ fn onboarding_previews_follow_the_checked_radio_across_pointer_moves(cx: &mut Te
     });
     o.settle();
     assert_eq!(o.read(|v| v.selected_preview), None);
+}
+
+#[gpui::test]
+fn onboarding_setup_mode_changes_the_next_question_without_resetting_the_browser(
+    cx: &mut TestAppContext,
+) {
+    use crate::onboarding::flow::QuestionId;
+    let _clock = SteppedClock::start();
+    let mut o = Win::<OnboardingWindowView>::open_with(cx, |_| {}, crate::open_onboarding_picker);
+    o.update(|v, _, cx| {
+        v.flow.choose_source(Some(Source::Chrome));
+        cx.notify();
+    });
+    o.settle();
+    assert_eq!(
+        o.read(|v| v.flow.mode),
+        crate::onboarding::flow::SetupMode::Quick
+    );
+    for (fraction, question) in [(0.75, QuestionId::Tabs), (0.25, QuestionId::Color)] {
+        let mode = o.bounds("onboarding-setup-mode").unwrap();
+        o.click_at(point(
+            mode.left() + mode.size.width * fraction,
+            mode.center().y,
+        ));
+        o.settle();
+        assert_eq!(o.read(|v| v.flow.source), Some(Source::Chrome));
+        o.click("onboarding-next");
+        o.settle();
+        assert_eq!(o.read(OnboardingWindowView::current), Some(question));
+        o.update(|v, w, cx| v.back(w, cx));
+        o.settle();
+    }
 }
 
 #[gpui::test]
@@ -1546,6 +1579,7 @@ fn onboarding_intro_search_and_theme_fade_work_end_to_end(cx: &mut TestAppContex
     }
 
     o.update(|v, w, cx| {
+        v.flow.mode = crate::onboarding::flow::SetupMode::Custom;
         v.flow.go_to(Step::SearchPrivacy, 0);
         v.forward(w, cx);
         assert_eq!(v.step(), Step::Pins);

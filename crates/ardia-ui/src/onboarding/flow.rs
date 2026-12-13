@@ -82,30 +82,30 @@ pub enum QuestionId {
 pub struct Question {
     pub id: QuestionId,
     pub keys: &'static [&'static str],
-    pub asked_with_preset: bool,
+    pub in_quick_setup: bool,
 }
 
 const fn ask(id: QuestionId, keys: &'static [&'static str]) -> Question {
     Question {
         id,
         keys,
-        asked_with_preset: false,
+        in_quick_setup: false,
     }
 }
 
-const fn always(id: QuestionId, keys: &'static [&'static str]) -> Question {
+const fn quick(id: QuestionId, keys: &'static [&'static str]) -> Question {
     Question {
         id,
         keys,
-        asked_with_preset: true,
+        in_quick_setup: true,
     }
 }
 
-const SOURCE_QUESTIONS: &[Question] = &[ask(QuestionId::Source, &[])];
+const SOURCE_QUESTIONS: &[Question] = &[quick(QuestionId::Source, &[])];
 const LAYOUT_QUESTIONS: &[Question] = &[
     ask(QuestionId::Tabs, &["tabLayout"]),
-    ask(QuestionId::Color, &[]),
-    always(
+    quick(QuestionId::Color, &[]),
+    quick(
         QuestionId::Style,
         &["interfaceStyle", "glassTintWithTheme", "glassTintAmount"],
     ),
@@ -118,7 +118,7 @@ const TABS_QUESTIONS: &[Question] = &[
         QuestionId::NewTabPosition,
         &["newTabPosition", "newTabButtonPosition"],
     ),
-    always(
+    ask(
         QuestionId::CtrlTab,
         &["tabSwitcherOrder", "tabSwitcherView"],
     ),
@@ -137,7 +137,7 @@ const TABS_QUESTIONS: &[Question] = &[
 ];
 const LOOK_QUESTIONS: &[Question] = &[
     ask(QuestionId::Appearance, &["appearance"]),
-    always(QuestionId::Frame, &["pageFrame", "borderlessMode"]),
+    quick(QuestionId::Frame, &["pageFrame", "borderlessMode"]),
     ask(QuestionId::SiteColor, &["extendWebsiteColor"]),
     ask(
         QuestionId::LookMore,
@@ -145,13 +145,13 @@ const LOOK_QUESTIONS: &[Question] = &[
     ),
 ];
 const SEARCH_QUESTIONS: &[Question] = &[ask(QuestionId::Engine, &["searchEngine"])];
-const PINS_QUESTIONS: &[Question] = &[ask(QuestionId::Pins, &[])];
+const PINS_QUESTIONS: &[Question] = &[quick(QuestionId::Pins, &[])];
 const HOME_QUESTIONS: &[Question] = &[
-    ask(QuestionId::Default, &[]),
+    quick(QuestionId::Default, &[]),
     ask(QuestionId::Links, &["openLinksInLittleArdia"]),
 ];
-const PLUGINS_QUESTIONS: &[Question] = &[ask(QuestionId::Plugins, &[])];
-const OUTRO_QUESTIONS: &[Question] = &[ask(QuestionId::Outro, &[])];
+const PLUGINS_QUESTIONS: &[Question] = &[quick(QuestionId::Plugins, &[])];
+const OUTRO_QUESTIONS: &[Question] = &[quick(QuestionId::Outro, &[])];
 
 pub fn all_questions(step: Step) -> &'static [Question] {
     match step {
@@ -461,12 +461,21 @@ impl Context {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SetupMode {
+    #[default]
+    Quick,
+    Custom,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Flow {
     pub step: Step,
     pub sub: usize,
     pub source: Option<Source>,
     pub preset: Source,
+    pub mode: SetupMode,
+    applied_source: Option<Source>,
     pub prefill_preset: bool,
     pub redo: bool,
     pub redo_source: Option<Source>,
@@ -491,6 +500,8 @@ impl Flow {
             sub: 0,
             source: None,
             preset: Source::Dia,
+            mode: SetupMode::Quick,
+            applied_source: None,
             prefill_preset: true,
             redo: false,
             redo_source: None,
@@ -575,19 +586,9 @@ impl Flow {
         if step == Step::Intro || (step == Step::Plugins && !cx.plugins_offered) {
             return Vec::new();
         }
-        let preset = self.draft_preset();
-        let answered = |q: &Question| {
-            preset.is_some_and(|p| {
-                let values = p.preset();
-                !q.asked_with_preset
-                    && !q.keys.is_empty()
-                    && q.keys.iter().all(|k| values.contains_key(*k))
-            })
-        };
-        let filter_preset = preset.is_some() && Source::sets_up_like_browser(self.source);
         let list: Vec<Question> = all_questions(step)
             .iter()
-            .filter(|q| !(filter_preset && answered(q)))
+            .filter(|q| self.mode == SetupMode::Custom || q.in_quick_setup)
             .filter(|q| cx.glass || q.id != QuestionId::Style)
             .copied()
             .collect();
@@ -687,7 +688,10 @@ impl Flow {
     }
 
     pub(super) fn source_values(&self) -> Map<String, Value> {
-        if !self.prefill_preset || !Source::sets_up_like_browser(self.source) {
+        if !self.prefill_preset
+            || self.source == self.applied_source
+            || !Source::sets_up_like_browser(self.source)
+        {
             return Map::new();
         }
         self.source.map(Source::preset).unwrap_or_default()
@@ -732,6 +736,7 @@ impl Flow {
     ) -> Vec<Effect> {
         self.baseline.retain(|key, _| !patch.contains_key(key));
         if question == QuestionId::Source {
+            self.applied_source = self.source;
             self.draft.retain(|key, _| !patch.contains_key(key));
         }
         if question == QuestionId::Color {

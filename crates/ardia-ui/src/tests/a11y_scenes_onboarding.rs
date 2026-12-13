@@ -33,6 +33,7 @@ pub fn show_question(
 ) {
     handle
         .update(cx, |view, _, cx| {
+            view.flow.mode = crate::onboarding::flow::SetupMode::Custom;
             let (step, sub, _) = view
                 .flow
                 .sections(&view.context())

@@ -400,6 +400,7 @@ fn onboarding_at(
     cx.run_until_parked();
     handle
         .update(cx, |view, _, cx| {
+            view.flow.mode = crate::onboarding::flow::SetupMode::Custom;
             view.flow.go_to(step, sub);
             cx.notify();
         })
