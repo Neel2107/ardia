@@ -45,7 +45,6 @@ pub struct Stage {
     source: Motion,
     pub(super) landing: super::intro_window::LandingTarget,
     desktop: desktop::Desktop,
-    style: Motion,
     new_tab: Motion,
     pins: Option<super::mock::Pins>,
     layers: Vec<(Overlay, bool, Motion)>,
@@ -59,7 +58,6 @@ impl Default for Stage {
             source: Motion::rest(0.),
             landing: Default::default(),
             desktop: desktop::Desktop::default(),
-            style: Motion::rest(0.0),
             new_tab: Motion::rest(0.0),
             pins: None,
             layers: Vec::new(),
@@ -82,7 +80,6 @@ impl Stage {
             || (question == Some(QuestionId::Plugins) && overlay.is_none());
         for (motion, active) in [
             (&mut self.source, question == Some(QuestionId::Source)),
-            (&mut self.style, question == Some(QuestionId::Style)),
             (&mut self.new_tab, new_tab),
         ] {
             let target = if active { 1.0 } else { 0.0 };
@@ -122,7 +119,6 @@ impl Stage {
         self.layers
             .retain(|(_, live, motion)| *live || motion.running(now) || motion.value(now) > 0.0);
         self.source.running(now)
-            || self.style.running(now)
             || self.new_tab.running(now)
             || self.mock_shown.running(now)
             || self.layers.iter().any(|(_, _, m)| m.running(now))
@@ -196,8 +192,7 @@ impl OnboardingWindowView {
         running |= desktop.running;
         let mock_opacity = self.stage.mock_shown.value(now);
         let mock_layer = (mock_opacity > 0.0 || self.stage.mock_shown.running(now)).then(|| {
-            let mut viewport =
-                super::mock::PreviewFrame::in_window(window, self.stage.style.value(now));
+            let mut viewport = super::mock::PreviewFrame::in_window(window);
             let width = viewport.total_width();
             let source = self.stage.source.value(now);
             if source > 0. {
@@ -542,34 +537,26 @@ mod frame_tests {
         .enumerate()
         {
             let now = start + PREVIEW_SWAP * i as u32;
-            let style = id == QuestionId::Style;
             stage.aim(Overlay::of(Some(id)), Some(id), false, now);
             assert!(stage.layers.is_empty());
             for t in [now, now + PREVIEW_SWAP / 2, now + PREVIEW_SWAP] {
                 assert_eq!(stage.mock_shown.value(t), 1.0);
             }
-            if i > 0 {
-                assert_eq!(stage.style.value(now + PREVIEW_SWAP / 2), 0.5);
-            }
-            assert_eq!(
-                stage.style.value(now + PREVIEW_SWAP),
-                if style { 1.0 } else { 0.0 }
-            );
         }
     }
 
     #[test]
-    fn reversing_keeps_the_current_size_and_reduced_motion_settles_immediately() {
+    fn reversing_keeps_the_source_opacity_and_reduced_motion_settles_immediately() {
         let mut stage = Stage::default();
         let start = Instant::now();
         stage.aim(None, Some(QuestionId::Color), false, start);
-        stage.aim(None, Some(QuestionId::Style), false, start);
+        stage.aim(None, Some(QuestionId::Source), false, start);
         let turn = start + PREVIEW_SWAP / 3;
-        let current = stage.style.value(turn);
+        let current = stage.source.value(turn);
         assert!(current > 0.0 && current < 1.0);
         stage.aim(None, Some(QuestionId::Color), false, turn);
-        assert_eq!(stage.style.value(turn), current);
-        assert!(!stage.aim(None, Some(QuestionId::Style), true, turn));
-        assert_eq!(stage.style.value(turn), 1.0);
+        assert_eq!(stage.source.value(turn), current);
+        assert!(!stage.aim(None, Some(QuestionId::Source), true, turn));
+        assert_eq!(stage.source.value(turn), 1.0);
     }
 }

@@ -977,7 +977,7 @@ impl MockWindow {
             || self.accent_fade.is_some();
         let frame = Kit {
             g,
-            controls: appearance::Controls::new(inputs.settings, viewport.style),
+            glass_tint: appearance::glass_tint(inputs.settings),
             external_lights: viewport.new_tab > 0.0 || self.layers.is_empty(),
             look: &look,
             host,
@@ -1038,7 +1038,7 @@ impl MockWindow {
 
 #[derive(Clone, Copy)]
 struct Kit<'a> {
-    controls: appearance::Controls,
+    glass_tint: Option<f32>,
     g: Geo,
     external_lights: bool,
     page_corners: gpui::Corners<f32>,
@@ -1293,6 +1293,7 @@ fn highlight(k: Kit, x: f32, y: f32, w: f32, h: f32) -> Div {
     at(k.g, x, y, w, h)
         .rounded(px(radius::chrome() * s))
         .bg(c(t.tab_selected))
+        .child(k.surface(radius::chrome()))
         .child(crate::primitives::outer_glow::outer_glow(
             px(radius::chrome() * s),
             vec![shadow(
@@ -1392,8 +1393,8 @@ fn tab_row(
         .when(selected, |this| {
             this.child(highlight(rk, 0.0, 0.0, w, ROW_H))
         })
-        .when(selected || t.icon == "plus", |el| {
-            el.children(rk.control(radius::chrome()))
+        .when(!selected && t.icon == "plus", |el| {
+            el.child(rk.surface(radius::chrome()))
         })
         .child(
             fill()
@@ -1464,7 +1465,7 @@ fn nav_icons(k: Kit, color: RgbaColor, xs: &[f32], y: f32, names: &[&str]) -> Di
             NAV_RADIUS * 2.,
             NAV_RADIUS * 2.,
         )
-        .children(k.control(NAV_RADIUS))
+        .child(k.surface(NAV_RADIUS))
         .flex()
         .items_center()
         .justify_center()
@@ -1528,9 +1529,8 @@ fn toolbar_band(
         })
 }
 
-fn site_band(look: &MockLook, site: f32, corner: f32) -> Div {
+fn site_band(look: &MockLook, site: f32) -> Div {
     fill()
-        .rounded_t(px(corner))
         .opacity(site.clamp(0.0, 1.0))
         .bg(c(look.site.background.unwrap_or(look.card)))
 }
@@ -1538,20 +1538,13 @@ fn site_band(look: &MockLook, site: f32, corner: f32) -> Div {
 fn top_tab_plate(k: Kit, x: f32, site: f32, fx: Fx) -> AnyElement {
     let s = k.g.s;
     let x = x + fx.dx / s;
-    let y = fx.dy / s;
-    let radius = radius::chrome() * s;
+    let y = CHIP_TOP - 1.0 + fx.dy / s;
     fx.apply(
-        fill()
-            .child(
-                at(k.g, x, 3.0 + y, CHIP_W, STRIP_H - 2.0)
-                    .rounded_t(px(radius))
-                    .bg(c(k.look.card))
-                    .opacity(1.0 - k.controls.opacity)
-                    .child(site_band(k.look, site, radius)),
-            )
-            .when_some(k.control(radius::chrome()), |el, surface| {
-                el.child(at(k.g, x, CHIP_TOP - 1.0 + y, CHIP_W, ROW_H).child(surface))
-            }),
+        at(k.g, x, y, CHIP_W, ROW_H)
+            .when(site > 0.0, |el| {
+                el.child(site_band(k.look, site).rounded(px(radius::chrome() * s)))
+            })
+            .child(k.surface(radius::chrome())),
     )
     .into_any_element()
 }
@@ -1733,7 +1726,7 @@ fn window_state(k: Kit, v: &Values, frame: f32, slots: Slots) -> AnyElement {
                     )
                     .map(|el| k.toolbar_corners(el))
                     .opacity(1.0 - v.addr)
-                    .child(k.toolbar_corners(site_band(look, v.site, 0.)))
+                    .child(k.toolbar_corners(site_band(look, v.site)))
                     .child(
                         nav_icons(
                             ck,
@@ -1762,8 +1755,11 @@ fn window_state(k: Kit, v: &Values, frame: f32, slots: Slots) -> AnyElement {
                 )
                 .children(slots.card),
         )
-        .when_some(k.control(radius::chrome()), |el, surface| {
-            el.child(at(g, address.x, address.y, address.w, address.h).child(surface))
+        .when(crumb_el.is_some(), |el| {
+            el.child(
+                at(g, address.x, address.y, address.w, address.h)
+                    .child(k.surface(radius::chrome())),
+            )
         })
         .child(
             div()
@@ -3851,7 +3847,7 @@ mod tests {
                         self.host.as_ref(),
                         &inputs,
                         self.focus,
-                        PreviewFrame::new(DESIGN_W, DESIGN_H, 0.0),
+                        PreviewFrame::new(DESIGN_W, DESIGN_H),
                         self.now,
                     )
                     .0
@@ -3955,7 +3951,7 @@ mod tests {
                         self.host.as_ref(),
                         &inputs,
                         Some(self.focus),
-                        PreviewFrame::new(DESIGN_W, DESIGN_H, 0.0),
+                        PreviewFrame::new(DESIGN_W, DESIGN_H),
                         self.now,
                     )
                     .0
@@ -4036,7 +4032,7 @@ mod tests {
                             self.0.as_ref(),
                             &inputs,
                             None,
-                            PreviewFrame::new(DESIGN_W, DESIGN_H, 0.0),
+                            PreviewFrame::new(DESIGN_W, DESIGN_H),
                             Instant::now(),
                         )
                         .0,
@@ -4150,7 +4146,7 @@ mod tests {
                         self.host.as_ref(),
                         &inputs,
                         Some(PreviewId::AppearanceAuto),
-                        PreviewFrame::new(DESIGN_W, DESIGN_H, 0.0),
+                        PreviewFrame::new(DESIGN_W, DESIGN_H),
                         self.now,
                     )
                     .0
