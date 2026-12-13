@@ -1,5 +1,5 @@
 use ardia_theme::RgbaColor;
-use ardia_theme::tokens::{radius, space};
+use ardia_theme::tokens::{concentric, radius, space};
 use gpui::{
     AnyElement, App, ClickEvent, FontWeight, Hsla, IntoElement, ParentElement, SharedString,
     Styled, Window, div, prelude::*,
@@ -24,6 +24,8 @@ pub const MOCK_ASPECT: f32 = 1.42;
 pub const MOCK_MAX_WIDTH: f32 = 760.0;
 pub const BAR_HEIGHT: f32 = 84.0;
 pub const BUTTON_HEIGHT: f32 = 36.0;
+const BUTTON_RADIUS: f32 = BUTTON_HEIGHT / 2.;
+pub const PANEL_BORDER: f32 = 1.;
 pub const CONTENT_WIDTH: f32 = 368.0;
 pub const TILE_WIDTH: f32 = (CONTENT_WIDTH - space::M * 3.0) / 4.0;
 pub const DISABLED_OPACITY: f32 = 0.4;
@@ -234,6 +236,46 @@ pub fn card_symbol(name: &str, ink: &Ink) -> crate::primitives::icons::IconEleme
 pub const PRESS_SCALE: f32 = 0.98;
 pub const CIRCLE_PRESS_SCALE: f32 = 0.96;
 
+fn button(id: SharedString, title: SharedString) -> gpui::Stateful<gpui::Div> {
+    let selector = id.to_string();
+    div()
+        .id(id)
+        .a11y_button(title)
+        .debug_selector(move || selector)
+        .h(px(BUTTON_HEIGHT))
+        .rounded(px(BUTTON_RADIUS))
+        .relative()
+        .flex()
+        .items_center()
+        .justify_center()
+        .text_size(px(crate::primitives::tokens::type_size::body()))
+}
+
+pub fn circle_button(
+    id: impl Into<SharedString>,
+    title: &'static str,
+    ink: &Ink,
+    on_click: Option<Click>,
+) -> gpui::Stateful<gpui::Div> {
+    let ink = *ink;
+    button(id.into(), title.into())
+        .aria_disabled(on_click.is_none())
+        .flex_none()
+        .w(px(BUTTON_HEIGHT))
+        .when(ink.glass, |this| this.child(button_glass()))
+        .when(!ink.glass, |this| {
+            this.border(px(1.)).border_color(ink.no_thanks_border)
+        })
+        .map(|this| match on_click {
+            Some(click) => this
+                .cursor_pointer()
+                .hover(move |s| s.bg(ink.outlined_hover))
+                .active(|s| s.scale(CIRCLE_PRESS_SCALE))
+                .on_click(click),
+            None => this.opacity(DISABLED_OPACITY),
+        })
+}
+
 pub fn primary_button(
     id: impl Into<SharedString>,
     title: impl Into<SharedString>,
@@ -243,23 +285,11 @@ pub fn primary_button(
     on_click: Click,
 ) -> AnyElement {
     let ink = *ink;
-    let id: SharedString = id.into();
-    let title: SharedString = title.into();
-    let selector = id.to_string();
-    div()
-        .id(id)
-        .a11y_button(title.clone())
+    let title = title.into();
+    button(id.into(), title.clone())
         .aria_disabled(disabled)
-        .debug_selector(move || selector)
-        .h(px(BUTTON_HEIGHT))
         .px(px(space::XXL))
-        .rounded(px(BUTTON_HEIGHT / 2.))
-        .flex()
-        .flex_row()
-        .items_center()
-        .justify_center()
         .gap(px(space::S))
-        .relative()
         .bg(ink.primary)
         .when(disabled, |this| this.opacity(DISABLED_OPACITY))
         .when(!disabled, |this| {
@@ -268,7 +298,6 @@ pub fn primary_button(
                 .active(|s| s.scale(PRESS_SCALE))
                 .on_click(on_click)
         })
-        .text_size(px(crate::primitives::tokens::type_size::body()))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(ink.primary_text)
         .child(title)
@@ -286,23 +315,12 @@ pub fn secondary_button(
     on_click: Click,
 ) -> AnyElement {
     let ink = *ink;
-    let id: SharedString = id.into();
-    let title: SharedString = title.into();
-    let selector = id.to_string();
-    div()
-        .id(id)
-        .a11y_button(title.clone())
-        .debug_selector(move || selector)
-        .h(px(BUTTON_HEIGHT))
+    let title = title.into();
+    button(id.into(), title.clone())
         .px(px(space::XL))
-        .rounded(px(BUTTON_HEIGHT / 2.))
-        .flex()
-        .items_center()
-        .justify_center()
         .cursor_pointer()
-        .relative()
         .when(ink.glass, |this| {
-            this.child(glass_fill(BUTTON_HEIGHT / 2., None))
+            this.child(button_glass())
                 .hover(move |s| s.bg(ink.outlined_hover))
         })
         .when(filled && !ink.glass, |this| {
@@ -313,7 +331,6 @@ pub fn secondary_button(
                 .border_color(ink.no_thanks_border)
                 .hover(move |s| s.bg(ink.outlined_hover))
         })
-        .text_size(px(crate::primitives::tokens::type_size::body()))
         .font_weight(FontWeight::MEDIUM)
         .text_color(if filled {
             ink.button_text
@@ -327,35 +344,7 @@ pub fn secondary_button(
 }
 
 pub fn back_button(id: impl Into<SharedString>, ink: &Ink, on_click: Option<Click>) -> AnyElement {
-    let ink = *ink;
-    let id: SharedString = id.into();
-    let selector = id.to_string();
-    div()
-        .id(id)
-        .a11y_button("Back")
-        .aria_disabled(on_click.is_none())
-        .flex_none()
-        .debug_selector(move || selector)
-        .size(px(BUTTON_HEIGHT))
-        .rounded_full()
-        .flex()
-        .items_center()
-        .justify_center()
-        .relative()
-        .when(ink.glass, |this| {
-            this.child(glass_fill(BUTTON_HEIGHT / 2., None))
-        })
-        .when(!ink.glass, |this| {
-            this.border(px(1.)).border_color(ink.no_thanks_border)
-        })
-        .map(|this| match on_click {
-            Some(click) => this
-                .cursor_pointer()
-                .hover(move |s| s.bg(ink.outlined_hover))
-                .active(|s| s.scale(CIRCLE_PRESS_SCALE))
-                .on_click(click),
-            None => this.opacity(DISABLED_OPACITY),
-        })
+    circle_button(id, "Back", ink, on_click)
         .child(icon(Icon::ChevronLeft, 12., ink.no_thanks_text))
         .into_any_element()
 }
@@ -400,6 +389,43 @@ fn card_shadows(selected: bool, ink: &Ink) -> Vec<gpui::BoxShadow> {
     }
 }
 
+pub fn panel(ink: &Ink) -> gpui::Div {
+    div()
+        .rounded(px(radius::panel()))
+        .border(px(PANEL_BORDER))
+        .border_color(ink.tile_border)
+}
+
+fn panel_overlay() -> gpui::Div {
+    div()
+        .absolute()
+        .top(px(-PANEL_BORDER))
+        .left(px(-PANEL_BORDER))
+        .right(px(-PANEL_BORDER))
+        .bottom(px(-PANEL_BORDER))
+        .rounded(px(radius::panel()))
+}
+
+pub fn icon_box(side: f32, ink: &Ink) -> gpui::Div {
+    div()
+        .flex_none()
+        .size(px(side))
+        .rounded(px(radius::tile()))
+        .bg(ink.icon_container)
+        .flex()
+        .items_center()
+        .justify_center()
+}
+
+pub fn option_panel(ink: &Ink) -> gpui::Div {
+    panel(ink)
+        .min_h(px(46.))
+        .py(px(space::M))
+        .px(px(space::L))
+        .flex()
+        .gap(px(space::L))
+}
+
 pub fn option_radio(
     id: impl Into<SharedString>,
     title: &str,
@@ -411,29 +437,18 @@ pub fn option_radio(
     let id: SharedString = id.into();
     let selector = id.to_string();
     let face = selector.clone();
-    let card = div()
+    let card = option_panel(&ink)
         .id(id)
         .a11y(Role::RadioButton, title.to_owned())
         .a11y_toggled(selected)
         .debug_selector(move || face)
-        .min_h(px(46.))
-        .py(px(space::ML))
-        .px(px(space::XL))
-        .rounded(px(radius::panel()))
-        .flex()
-        .flex_row()
         .items_center()
-        .gap(px(space::L))
-        .border(px(1.))
-        .border_color(ink.tile_border)
         .cursor_pointer()
         .on_click(on_click);
     let card = card_face(
         card,
         SharedString::from(format!("{selector}-face")),
-        radius::panel(),
-        selected,
-        selected,
+        CardState::choice(selected),
         &ink,
     );
     card.child(radio_ring(selected, &ink))
@@ -464,44 +479,27 @@ pub fn option_check(
     let id: SharedString = id.into();
     let selector = id.to_string();
     let face = selector.clone();
-    let card = div()
+    let card = option_panel(&ink)
         .id(id)
         .a11y(Role::CheckBox, title.to_owned())
         .a11y_toggled(selected)
         .aria_disabled(disabled)
         .debug_selector(move || face)
-        .min_h(px(46.))
-        .py(px(space::M))
-        .px(px(space::L))
-        .rounded(px(radius::panel()))
-        .flex()
-        .flex_row()
-        .items_center()
-        .gap(px(space::L))
-        .border(px(1.))
-        .border_color(ink.tile_border);
+        .items_center();
     card_face(
         card,
         SharedString::from(format!("{selector}-face")),
-        radius::panel(),
-        false,
-        false,
+        if disabled {
+            CardState::Disabled
+        } else {
+            CardState::choice(selected)
+        },
         &ink,
     )
-    .when(disabled, |this| this.opacity(0.5))
+    .when(disabled, |this| this.opacity(DISABLED_OPACITY))
     .when(!disabled, |this| this.cursor_pointer().on_click(on_click))
     .when_some(glyph, |this, glyph| {
-        this.child(
-            div()
-                .flex_none()
-                .size(px(28.))
-                .rounded(px(radius::tile()))
-                .bg(ink.icon_container)
-                .flex()
-                .items_center()
-                .justify_center()
-                .child(glyph),
-        )
+        this.child(icon_box(28., &ink).child(glyph))
     })
     .child(option_title(title, &ink))
     .child(check_ring(selected, false, &ink))
@@ -601,7 +599,7 @@ fn role_tile(
     let id: SharedString = id.into();
     let selector = id.to_string();
     let face = selector.clone();
-    let tile = div()
+    let tile = panel(&ink)
         .id(id)
         .a11y(role, title.to_owned())
         .a11y_toggled(selected)
@@ -610,13 +608,11 @@ fn role_tile(
         .flex_none()
         .w(px(width))
         .h(px(height))
-        .rounded(px(radius::panel()))
         .flex()
         .flex_col()
         .items_center()
         .justify_center()
         .gap(px(space::S))
-        .border(px(1.))
         .border_color(if ring.is_some() {
             gpui::transparent_black()
         } else if selected {
@@ -629,31 +625,19 @@ fn role_tile(
     let tile = card_face(
         tile,
         SharedString::from(format!("{selector}-face")),
-        radius::panel(),
-        selected,
-        selected,
+        CardState::choice(selected),
         &ink,
     )
     .when_some(ring.filter(|_| !ink.glass), |this, r| this.bg(r.fill));
     tile.when_some(ring.and_then(|r| r.ring), |this, (color, width)| {
-        this.child(
-            div()
-                .absolute()
-                .top(px(-1.))
-                .left(px(-1.))
-                .right(px(-1.))
-                .bottom(px(-1.))
-                .rounded(px(radius::panel()))
-                .border(px(width))
-                .border_color(color),
-        )
+        this.child(panel_overlay().border(px(width)).border_color(color))
     })
     .when_some(ring.and_then(|r| r.inner), |this, (color, width)| {
         this.child(
             div()
                 .absolute()
                 .inset_0()
-                .rounded(px(radius::panel() - 1.))
+                .rounded(px(concentric(radius::panel(), PANEL_BORDER)))
                 .border(px(width))
                 .border_color(color),
         )
@@ -682,6 +666,46 @@ fn role_tile(
     .into_any_element()
 }
 
+#[derive(Clone, Copy)]
+pub enum SegmentSize {
+    Regular,
+    Compact,
+}
+
+impl SegmentSize {
+    fn geometry(self) -> (f32, f32) {
+        match self {
+            Self::Regular => (radius::panel(), space::XS),
+            Self::Compact => (radius::tile(), space::XXS),
+        }
+    }
+
+    pub fn track(self, ink: &Ink) -> gpui::Div {
+        let (outer, inset) = self.geometry();
+        panel(ink)
+            .rounded(px(outer))
+            .bg(ink.title.opacity(0.05))
+            .p(px(inset - PANEL_BORDER))
+    }
+
+    pub fn indicator(self, ink: &Ink, selected: bool) -> gpui::Div {
+        let (outer, inset) = self.geometry();
+        div()
+            .rounded(px(concentric(outer, inset)))
+            .border(px(PANEL_BORDER))
+            .border_color(gpui::transparent_black())
+            .when(selected, |el| {
+                el.bg(if ink.dark {
+                    ink.icon_container
+                } else {
+                    ink.card
+                })
+                .border_color(ink.tile_border)
+                .shadow(vec![shadow(ink.tile_shadow, 1., 4.)])
+            })
+    }
+}
+
 pub struct Segment {
     pub title: String,
     pub selected: bool,
@@ -694,13 +718,8 @@ pub fn option_row(id: &str, title: &str, segments: Vec<Segment>, ink: &Ink) -> A
     let card = id.to_owned();
     let heading = format!("{id}:title");
     let stacked = segments.iter().any(|segment| segment.image.is_some());
-    div()
+    option_panel(&ink)
         .debug_selector(move || card)
-        .min_h(px(36.))
-        .py(px(space::S))
-        .px(px(space::L))
-        .rounded(px(radius::panel()))
-        .flex()
         .map(|this| {
             if stacked {
                 this.flex_col().items_start().gap(px(space::S))
@@ -709,27 +728,23 @@ pub fn option_row(id: &str, title: &str, segments: Vec<Segment>, ink: &Ink) -> A
             }
         })
         .bg(ink.tile)
-        .border(px(1.))
-        .border_color(ink.tile_border)
         .shadow(card_shadows(false, &ink))
         .child(
             div()
                 .debug_selector(move || heading)
                 .when(!stacked, |this| this.flex_1().min_w_0())
-                .text_size(px(crate::primitives::tokens::type_size::small()))
+                .text_size(px(crate::primitives::tokens::type_size::body()))
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(ink.title)
                 .child(SharedString::from(title.to_owned())),
         )
         .child(
-            div()
+            SegmentSize::Compact
+                .track(&ink)
                 .flex()
                 .flex_row()
                 .when(stacked, |this| this.flex_wrap().max_w_full())
                 .gap(px(space::XXS))
-                .p(px(space::XXS))
-                .rounded(px(radius::tile()))
-                .bg(ink.button)
                 .id(SharedString::from(format!("{id}:choices")))
                 .a11y(Role::RadioGroup, title.to_owned())
                 .children(segments.into_iter().enumerate().map(|(index, segment)| {
@@ -737,7 +752,8 @@ pub fn option_row(id: &str, title: &str, segments: Vec<Segment>, ink: &Ink) -> A
                     let name = format!("{id}:{index}");
                     let selector = name.clone();
                     let image = segment.image.clone();
-                    div()
+                    SegmentSize::Compact
+                        .indicator(&ink, selected)
                         .id(SharedString::from(name))
                         .a11y(Role::RadioButton, segment.title.clone())
                         .a11y_toggled(selected)
@@ -749,26 +765,16 @@ pub fn option_row(id: &str, title: &str, segments: Vec<Segment>, ink: &Ink) -> A
                         } else {
                             space::M
                         }))
-                        .rounded(px(radius::tile() - space::XXS))
                         .flex()
                         .items_center()
                         .justify_center()
                         .cursor_pointer()
-                        .when(selected, |this| {
-                            this.bg(ink.card)
-                                .border(px(1.))
-                                .border_color(ink.row_border)
-                        })
                         .when(!selected, |this| {
                             this.hover(move |s| s.bg(ink.outlined_hover))
                         })
                         .on_click(segment.on_click)
                         .text_size(px(crate::primitives::tokens::type_size::caption()))
-                        .font_weight(if selected {
-                            FontWeight::SEMIBOLD
-                        } else {
-                            FontWeight::MEDIUM
-                        })
+                        .font_weight(FontWeight::MEDIUM)
                         .text_color(if selected { ink.title } else { ink.subtitle })
                         .map(|this| match image {
                             Some(image) => this.child(gpui::img(image).size(px(26.))),
@@ -779,25 +785,19 @@ pub fn option_row(id: &str, title: &str, segments: Vec<Segment>, ink: &Ink) -> A
         .into_any_element()
 }
 
-pub fn choice_card(radius: f32, selected: bool, hovered: bool, ink: &Ink) -> gpui::Div {
-    let lit = selected || hovered;
-    div()
-        .rounded(px(radius))
-        .bg(if lit { ink.tile_lit } else { ink.tile })
-        .border(px(1.))
-        .border_color(if selected {
-            ink.tile_border_selected
-        } else {
-            ink.tile_border
-        })
-        .shadow(card_shadows(selected, ink))
+pub fn round_badge(ink: &Ink) -> gpui::Div {
+    panel(ink)
+        .rounded_full()
+        .bg(ink.card.blend(ink.tile))
+        .shadow(card_shadows(false, ink))
 }
 
-pub fn glass_fill(radius: f32, tint: Option<Hsla>) -> AnyElement {
-    crate::primitives::glass::regular_glass_fill(radius, tint)
+fn button_glass() -> AnyElement {
+    crate::primitives::glass::regular_glass_fill(BUTTON_RADIUS, None)
 }
 
-pub fn card_glass(radius: f32, tint: Hsla) -> AnyElement {
+fn card_glass(tint: Hsla) -> AnyElement {
+    let radius = concentric(radius::panel(), PANEL_BORDER);
     div()
         .absolute()
         .inset_0()
@@ -811,39 +811,47 @@ pub fn card_glass(radius: f32, tint: Hsla) -> AnyElement {
         .into_any_element()
 }
 
+#[derive(Clone, Copy, PartialEq)]
+pub enum CardState {
+    Rest,
+    Selected,
+    Disabled,
+    Editor,
+}
+
+impl CardState {
+    fn choice(selected: bool) -> Self {
+        if selected { Self::Selected } else { Self::Rest }
+    }
+}
+
 pub fn card_face(
     el: gpui::Stateful<gpui::Div>,
     group: SharedString,
-    radius: f32,
-    raised: bool,
-    lit: bool,
+    state: CardState,
     ink: &Ink,
 ) -> gpui::Stateful<gpui::Div> {
     let ink = *ink;
+    let lit = state == CardState::Selected;
+    let raised = lit || state == CardState::Editor;
+    let interactive = matches!(state, CardState::Rest | CardState::Selected);
     if ink.glass {
-        let overlay = div()
-            .absolute()
-            .top(px(-1.))
-            .left(px(-1.))
-            .right(px(-1.))
-            .bottom(px(-1.))
-            .rounded(px(radius))
+        let overlay = panel_overlay()
             .when(lit, |this| this.bg(ink.outlined_hover))
-            .group_hover(group.clone(), move |s| s.bg(ink.outlined_hover));
+            .when(interactive, |el| {
+                el.group_hover(group.clone(), move |s| s.bg(ink.outlined_hover))
+            });
         el.relative()
             .group(group)
-            .child(card_glass(
-                radius,
-                if raised {
-                    ink.glass_active
-                } else {
-                    ink.glass_rest
-                },
-            ))
+            .child(card_glass(if raised {
+                ink.glass_active
+            } else {
+                ink.glass_rest
+            }))
             .child(overlay)
     } else {
         el.bg(if lit { ink.tile_lit } else { ink.tile })
             .shadow(card_shadows(raised, &ink))
-            .hover(move |s| s.bg(ink.tile_lit))
+            .when(interactive, |el| el.hover(move |s| s.bg(ink.tile_lit)))
     }
 }

@@ -49,6 +49,7 @@ pub struct Stage {
     pins: Option<super::mock::Pins>,
     layers: Vec<(Overlay, bool, Motion)>,
     placed: bool,
+    dock_icons_requested: bool,
 }
 
 impl Default for Stage {
@@ -62,6 +63,7 @@ impl Default for Stage {
             pins: None,
             layers: Vec::new(),
             placed: false,
+            dock_icons_requested: false,
         }
     }
 }
@@ -90,9 +92,15 @@ impl Stage {
             }
         }
         let mock = if overlay.is_some() { 0.0 } else { 1.0 };
-        if first {
+        if first || still {
             self.mock_shown.snap(mock);
-        } else if (self.mock_shown.target() - mock).abs() > f32::EPSILON {
+            self.layers.clear();
+            if let Some(key) = overlay {
+                self.layers.push((key, true, Motion::rest(1.)));
+            }
+            return false;
+        }
+        if (self.mock_shown.target() - mock).abs() > f32::EPSILON {
             self.mock_shown.go(mock, PREVIEW_SWAP, Curve::EaseOut, now);
         }
         for (key, live, motion) in &mut self.layers {
@@ -110,10 +118,8 @@ impl Stage {
         if let Some(key) = overlay
             && !self.layers.iter().any(|(k, _, _)| *k == key)
         {
-            let mut motion = Motion::rest(if first { 1.0 } else { 0.0 });
-            if !first {
-                motion.go(1.0, PREVIEW_SWAP, Curve::EaseOut, now);
-            }
+            let mut motion = Motion::rest(0.);
+            motion.go(1.0, PREVIEW_SWAP, Curve::EaseOut, now);
             self.layers.push((key, true, motion));
         }
         self.layers
@@ -231,10 +237,11 @@ impl OnboardingWindowView {
             viewport.new_tab = self.stage.new_tab.value(now);
             viewport.dim = desktop.terminal * 0.14;
             if cfg!(target_os = "macos")
-                && current == Some(QuestionId::Pins)
-                && self.stage.pins.is_none()
+                && !self.stage.dock_icons_requested
+                && !matches!(current, None | Some(QuestionId::Source | QuestionId::Outro))
             {
                 self.warm_desktop_icons();
+                self.stage.dock_icons_requested = true;
             }
             let keep_pins = home || ending || viewport.new_tab > 0.0;
             if current == Some(QuestionId::Pins) || keep_pins && self.stage.pins.is_none() {
@@ -302,14 +309,17 @@ impl OnboardingWindowView {
             .ml_0()
             .rounded(px(radius::sheet()))
             .bg(ink.stage)
-            .border(px(1.))
+            .border(px(parts::PANEL_BORDER))
             .border_color(ink.tile_border)
             .shadow(vec![shadow(ink.pane_shadow, 10., 24.)])
             .child(
                 div()
                     .absolute()
                     .inset_0()
-                    .rounded(px(radius::sheet()))
+                    .rounded(px(ardia_theme::tokens::concentric(
+                        radius::sheet(),
+                        parts::PANEL_BORDER,
+                    )))
                     .overflow_hidden()
                     .children(mock_layer)
                     .children(overlays),
@@ -327,14 +337,12 @@ impl OnboardingWindowView {
         let dock = system.in_dock || (extras.dock.unwrap_or(true) && system.dock_available);
         let login = extras.login.unwrap_or(system.login_enabled);
         let chip = |on: bool, glyph: Icon, label: &'static str| {
-            div()
+            parts::panel(&ink)
                 .h(px(34.))
                 .pl(px(space::L))
                 .pr(px(space::ML))
-                .rounded(px(17.))
+                .rounded_full()
                 .bg(ink.tile)
-                .border(px(1.))
-                .border_color(ink.tile_border)
                 .flex()
                 .flex_row()
                 .items_center()
@@ -411,11 +419,9 @@ impl OnboardingWindowView {
     fn terminal_preview(&self) -> AnyElement {
         let ink = self.ink();
         let lines = self.terminal_commands();
-        div()
+        parts::panel(&ink)
             .w(px(320.))
-            .rounded(px(radius::panel()))
             .bg(ink.card)
-            .border(px(1.))
             .border_color(ink.row_border)
             .overflow_hidden()
             .child(
@@ -543,6 +549,26 @@ mod frame_tests {
                 assert_eq!(stage.mock_shown.value(t), 1.0);
             }
         }
+    }
+
+    #[test]
+    fn reduced_motion_settles_setup_code_layers_even_mid_transition() {
+        let mut stage = Stage::default();
+        let now = Instant::now();
+        let source = Some(QuestionId::Source);
+        stage.aim(None, source, false, now);
+        stage.aim(Some(Overlay::SetupBrings), source, false, now);
+        let turn = now + PREVIEW_SWAP / 2;
+        for overlay in [Overlay::SetupBrings, Overlay::SetupApplied] {
+            assert!(!stage.aim(Some(overlay), source, true, turn));
+            assert_eq!(stage.layers.len(), 1);
+            assert_eq!(stage.layers[0].0, overlay);
+            assert_eq!(stage.layers[0].2.value(turn), 1.);
+            assert_eq!(stage.mock_shown.value(turn), 0.);
+        }
+        assert!(!stage.aim(None, source, true, turn));
+        assert!(stage.layers.is_empty());
+        assert_eq!(stage.mock_shown.value(turn), 1.);
     }
 
     #[test]

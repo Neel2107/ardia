@@ -1471,6 +1471,138 @@ fn onboarding_continue_stays_under_the_pointer_when_back_becomes_available(
 }
 
 #[gpui::test]
+fn onboarding_actions_and_section_gaps_stay_aligned_through_both_flows(cx: &mut TestAppContext) {
+    use crate::onboarding::flow::SetupMode;
+    use crate::onboarding::parts::{BUTTON_HEIGHT, SECTION_GAP};
+
+    let _clock = SteppedClock::start();
+    let cli = official_cli("Command Line", Some("0.8.0"));
+    let mut o = Win::<OnboardingWindowView>::open_with(
+        cx,
+        |h| h.set_official_plugins(Some(cli), None),
+        crate::open_onboarding_picker,
+    );
+    let previous = crate::look::liquid_glass_available();
+    crate::look::note_liquid_glass_available(true);
+    for (mode, source, width, height) in [
+        (SetupMode::Quick, Source::Chrome, 1360., 860.),
+        (SetupMode::Custom, Source::Arc, 1360., 860.),
+        (SetupMode::Custom, Source::Chrome, 780., 540.),
+    ] {
+        VisualTestContext::from_window(o.handle.into(), o.cx)
+            .simulate_resize(gpui::size(px(width), px(height)));
+        let steps = o.update(|v, _, cx| {
+            v.flow.mode = mode;
+            v.flow.choose_source(Some(source));
+            cx.set_reduce_motion(true);
+            v.flow.sections(&v.context())
+        });
+        let mut anchor = None;
+        for (step, sub, id) in steps {
+            o.update(|v, _, cx| {
+                v.flow.go_to(step, sub);
+                cx.notify();
+            });
+            o.settle();
+            let back = o.bounds("onboarding-back").unwrap();
+            let next = o.bounds("onboarding-next").unwrap();
+            assert_eq!(back.size.width, px(BUTTON_HEIGHT));
+            assert_eq!(back.size.height, next.size.height);
+            assert_eq!(back.center().y, next.center().y);
+            assert_eq!(next.origin, *anchor.get_or_insert(next.origin), "{id:?}");
+            if id == crate::onboarding::flow::QuestionId::LookMore {
+                let choices = [
+                    "onboarding-bookmarks-bar:0",
+                    "onboarding-bookmarks-bar:1",
+                    "onboarding-bookmarks-bar:2",
+                ];
+                let initial = choices.map(|key| o.bounds(key).unwrap());
+                for key in choices {
+                    o.click(key);
+                    o.settle();
+                    assert_eq!(choices.map(|name| o.bounds(name).unwrap()), initial);
+                }
+            }
+            let active = o.bounds("onboarding-active").unwrap();
+            if let Some(after) = o.bounds("onboarding-peek-after") {
+                let gap = f32::from(after.top() - active.bottom());
+                assert!((gap - SECTION_GAP).abs() <= 1., "{id:?} gap {gap}");
+            }
+        }
+    }
+    crate::look::note_liquid_glass_available(previous);
+}
+
+#[gpui::test]
+fn onboarding_setup_code_keeps_the_primary_action_in_place(cx: &mut TestAppContext) {
+    use crate::onboarding::setup_code::{SetupChoices, encode};
+    let _clock = SteppedClock::start();
+    let mut o = Win::<OnboardingWindowView>::open_with(cx, |_| {}, crate::open_onboarding_picker);
+    o.settle();
+    let next = o.bounds("onboarding-next").unwrap();
+    o.click("onboarding-setup-code-link");
+    o.settle();
+    let apply = o.bounds("onboarding-setup-apply").unwrap();
+    assert_eq!(next.origin, apply.origin);
+    o.typed("invalid");
+    o.click("onboarding-setup-apply");
+    o.settle();
+    assert_eq!(o.bounds("onboarding-setup-apply"), Some(apply));
+    o.click("onboarding-setup-back");
+    o.click("onboarding-setup-code-link");
+    o.typed(&encode(&SetupChoices {
+        color: Some("blue".into()),
+        ..Default::default()
+    }));
+    o.click("onboarding-setup-apply");
+    o.settle();
+    assert_eq!(
+        o.bounds("onboarding-setup-continue").unwrap().origin,
+        next.origin
+    );
+}
+
+#[gpui::test]
+fn onboarding_card_glass_follows_the_inside_of_the_border(cx: &mut TestAppContext) {
+    use super::support::MacGlass;
+
+    let _clock = SteppedClock::start();
+    let mut o = Win::<OnboardingWindowView>::open_with(cx, |_| {}, crate::open_onboarding_picker);
+    o.update(|v, _, cx| {
+        v.look.glass = false;
+        cx.notify();
+    });
+    o.settle();
+    let card = o.bounds("onboarding-source-chrome").unwrap();
+    VisualTestContext::from_window(o.handle.into(), o.cx).composite_mac_glass(true);
+    o.update(|v, _, cx| {
+        v.look.glass = true;
+        cx.notify();
+    });
+    for selected in [false, true] {
+        if selected {
+            o.click("onboarding-source-chrome");
+        }
+        o.settle();
+        assert_eq!(o.bounds("onboarding-source-chrome"), Some(card));
+        o.update(|_, window, _| {
+            let scale = window.scale_factor();
+            let inside = card.inset(px(1.)).scale(scale);
+            let glass = window
+                .rendered_scene()
+                .liquid_glass_regions
+                .iter()
+                .find(|region| region.bounds == inside)
+                .expect("glass inset by the card border");
+            assert_eq!(
+                glass.corner_radius,
+                px(ardia_theme::tokens::radius::panel() - 1.).scale(scale)
+            );
+        });
+    }
+}
+
+#[gpui::test]
 fn onboarding_setup_thumb_slides_inside_the_track_and_respects_reduced_motion(
     cx: &mut TestAppContext,
 ) {

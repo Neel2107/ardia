@@ -179,14 +179,13 @@ impl OnboardingWindowView {
                     Some(SetupCode::Entering { input, .. }) => input.clone(),
                     _ => return None,
                 };
-                let field = div()
+                let field = parts::panel(&ink)
                     .id("onboarding-setup-code-field")
                     .h(px(CODE_FIELD_HEIGHT))
                     .px(px(space::XL))
-                    .rounded(px(radius::panel()))
                     .bg(ink.row)
                     .when(error.is_some(), |this| {
-                        this.border(px(1.)).border_color(ink.tile_border_selected)
+                        this.border_color(ink.tile_border_selected)
                     })
                     .flex()
                     .items_center()
@@ -233,6 +232,7 @@ impl OnboardingWindowView {
                     this.after_step(before, window, cx);
                 });
                 Some(vec![
+                    parts::back_button("onboarding-setup-back", &ink, None),
                     parts::primary_button(
                         "onboarding-setup-continue",
                         "Continue",
