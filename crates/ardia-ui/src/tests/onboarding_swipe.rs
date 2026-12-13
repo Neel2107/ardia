@@ -127,6 +127,59 @@ impl Onboarding {
 }
 
 #[gpui::test]
+fn onboarding_swipe_skips_an_empty_picker_and_keeps_a_chosen_browser(cx: &mut TestAppContext) {
+    use crate::onboarding::flow::{QuestionId, SetupMode, Source};
+
+    let mut onboarding = Onboarding::sized(cx, Some((1360., 860.)));
+    for (mode, source, next) in [
+        (SetupMode::Quick, None, QuestionId::Color),
+        (SetupMode::Custom, None, QuestionId::Tabs),
+        (SetupMode::Quick, Some(Source::Chrome), QuestionId::Color),
+    ] {
+        onboarding
+            .handle
+            .update(&mut onboarding.visual, |view, _, cx| {
+                view.flow.mode = mode;
+                view.flow.go_to(Step::Source, 0);
+                view.flow.choose_source(source);
+                cx.notify();
+            })
+            .unwrap();
+        onboarding.settle();
+        onboarding.swipe(&[-3., -8., -16., -24., -28.]);
+        onboarding.scroll(0., 0., ScrollPhase::Ended);
+        onboarding.settle();
+        onboarding
+            .handle
+            .update(&mut onboarding.visual, |view, _, _| {
+                assert_eq!(view.flow.current(&view.context()), Some(next));
+                assert_eq!(view.flow.source, source);
+                assert_eq!(
+                    view.flow
+                        .picked
+                        .iter()
+                        .any(|(id, _)| *id == QuestionId::Source),
+                    source.is_some()
+                );
+            })
+            .unwrap();
+    }
+    onboarding.visual.simulate_keystrokes("up");
+    onboarding.settle();
+    onboarding
+        .handle
+        .update(&mut onboarding.visual, |view, window, cx| {
+            view.open_setup_code(window, cx);
+        })
+        .unwrap();
+    onboarding.settle();
+    onboarding.swipe(&[-3., -8., -16., -24., -28.]);
+    onboarding.scroll(0., 0., ScrollPhase::Ended);
+    onboarding.settle();
+    assert_eq!(onboarding.index(), 0);
+}
+
+#[gpui::test]
 fn a_swipe_moves_the_section_at_the_profile_swipes_rate_without_jumping_to_the_next(
     cx: &mut TestAppContext,
 ) {
