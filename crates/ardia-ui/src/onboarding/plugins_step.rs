@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use ardia_theme::tokens::{radius, space};
+use ardia_theme::tokens::space;
 use gpui::{
     AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div,
     prelude::*,
@@ -400,15 +400,9 @@ impl OnboardingWindowView {
                 click,
             ))
         });
-        div()
-            .py(px(space::M))
-            .px(px(space::L))
-            .rounded(px(radius::panel()))
+        parts::option_panel(&ink)
             .bg(ink.tile)
-            .border(px(1.))
-            .border_color(ink.tile_border)
             .opacity(if soon { SOON_OPACITY } else { 1.0 })
-            .flex()
             .flex_col()
             .gap(px(space::M))
             .child(
@@ -417,23 +411,14 @@ impl OnboardingWindowView {
                     .flex_row()
                     .items_center()
                     .gap(px(space::L))
-                    .child(
-                        div()
-                            .size(px(28.))
-                            .rounded(px(radius::tile()))
-                            .bg(ink.icon_container)
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .child(symbol(
-                                self.host.as_ref(),
-                                &plugin.icon,
-                                13.,
-                                16.,
-                                SymbolWeight::Regular,
-                                ink.title,
-                            )),
-                    )
+                    .child(parts::icon_box(28., &ink).child(symbol(
+                        self.host.as_ref(),
+                        &plugin.icon,
+                        13.,
+                        16.,
+                        SymbolWeight::Regular,
+                        ink.title,
+                    )))
                     .child(
                         div()
                             .flex_1()

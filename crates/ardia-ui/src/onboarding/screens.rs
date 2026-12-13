@@ -692,8 +692,8 @@ impl OnboardingWindowView {
     }
 
     fn setup_mode_selector(&mut self, cx: &mut Context<Self>) -> AnyElement {
+        use super::parts::SegmentSize;
         use crate::primitives::a11y::Role;
-        use crate::primitives::controls::shadow;
         use crate::primitives::tokens::{Curve, Tween, duration, type_size};
 
         let ink = self.ink();
@@ -710,25 +710,14 @@ impl OnboardingWindowView {
             thumb.retarget(target, duration::BASE, Curve::Enter, now);
         }
         self.wants_frame |= thumb.running(now);
-        let indicator = div()
+        let indicator = SegmentSize::Regular
+            .indicator(&ink, true)
             .debug_selector(|| "onboarding-setup-thumb".into())
             .absolute()
             .left(gpui::relative(thumb.value(now)))
             .top_0()
             .bottom_0()
-            .w(gpui::relative(0.5))
-            .rounded(px(ardia_theme::tokens::concentric(
-                radius::panel(),
-                space::XS,
-            )))
-            .bg(if ink.dark {
-                ink.icon_container
-            } else {
-                ink.card
-            })
-            .border(px(1.))
-            .border_color(ink.tile_border)
-            .shadow(vec![shadow(ink.tile_shadow, 1., 4.)]);
+            .w(gpui::relative(0.5));
         let choices = [
             (SetupMode::Quick, "onboarding-quick", "Quick setup"),
             (SetupMode::Custom, "onboarding-custom", "Custom setup"),
@@ -764,15 +753,11 @@ impl OnboardingWindowView {
                 .on_click(pick)
                 .child(label)
         });
-        div()
+        SegmentSize::Regular
+            .track(&ink)
             .id("onboarding-setup-mode")
             .debug_selector(|| "onboarding-setup-mode".into())
             .a11y(Role::RadioGroup, crate::i18n::t("Setup mode"))
-            .rounded(px(radius::panel()))
-            .bg(ink.title.opacity(0.05))
-            .border(px(1.))
-            .border_color(ink.tile_border)
-            .p(px(space::XS - 1.))
             .child(
                 div()
                     .relative()

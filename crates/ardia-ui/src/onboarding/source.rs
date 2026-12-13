@@ -664,14 +664,8 @@ impl OnboardingWindowView {
                 .size(px(SOURCE_TILE_ICON))
                 .flex_none()
                 .into_any_element(),
-            None => div()
+            None => parts::icon_box(26., ink)
                 .m(px(space::XXS))
-                .size(px(26.))
-                .rounded(px(radius::tile()))
-                .bg(ink.icon_container)
-                .flex()
-                .items_center()
-                .justify_center()
                 .child(symbol(
                     self.host.as_ref(),
                     if tile.is_some() { "globe" } else { "sparkles" },

@@ -7,8 +7,8 @@ instead of reading about it.
 
 Ardia is Dia's polish with Arc's sidebar, and many settings already say "as in Arc" or "as in Dia". Onboarding
 asks once which browser feels like home, uses the answer to fill in a preset, and then shows this-or-that cards.
-Each card has a small animated illustration that plays its demo. The panel on the right is a mock window that
-reflects every choice so far and animates from one state to the next.
+The preview on the right keeps the same browser frame across questions. It follows the selected answer
+even when the pointer moves over another choice.
 
 ## Flow
 
@@ -31,6 +31,16 @@ The setup control sits under the browser question. Switching modes keeps the sel
 Review Each Step after applying a setup code opens Custom setup.
 
 The `ardia` command is offered as an official plugin on screen 9 and in Settings › Plugins.
+
+## Shared controls
+
+Use the controls in `crates/ardia-ui/src/onboarding/parts.rs` for every setup path, including setup codes
+and plugin states. Cards and the setup selector use the panel radius. Inset surfaces subtract their inset
+from the outer radius so glass, selection rings and segment backgrounds follow the same curve.
+Keep the border space reserved when a control changes state.
+
+Back and the intro audio control are round. Primary and secondary actions are capsules of the same height.
+Keep the Back slot in the footer even when disabled so the primary action stays under the pointer.
 
 ## Presets
 

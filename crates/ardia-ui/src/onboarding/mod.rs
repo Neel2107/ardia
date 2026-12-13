@@ -570,16 +570,11 @@ impl OnboardingWindowView {
         .render();
         Some(
             parts::card_face(
-                div()
+                parts::panel(&ink)
                     .id("onboarding-theme-card")
-                    .p(px(ardia_theme::tokens::space::XL))
-                    .rounded(px(ardia_theme::tokens::radius::panel()))
-                    .border(px(1.))
-                    .border_color(ink.tile_border),
+                    .p(px(ardia_theme::tokens::space::XL)),
                 "onboarding-theme-card-face".into(),
-                ardia_theme::tokens::radius::panel(),
-                true,
-                false,
+                parts::CardState::Editor,
                 &ink,
             )
             .opacity(t)
@@ -1090,40 +1085,24 @@ impl OnboardingWindowView {
         } else {
             "Mute intro music"
         };
-        let mute_button = div()
-            .id("onboarding-intro-mute")
-            .debug_selector(|| "onboarding-intro-mute".into())
-            .size(px(parts::BUTTON_HEIGHT))
-            .rounded_full()
-            .relative()
-            .flex()
-            .items_center()
-            .justify_center()
-            .cursor_pointer()
-            .when(ink.glass, |this| {
-                this.child(parts::glass_fill(parts::BUTTON_HEIGHT / 2., None))
-            })
-            .when(!ink.glass, |this| {
-                this.border(px(1.)).border_color(ink.no_thanks_border)
-            })
-            .hover(move |s| s.bg(ink.outlined_hover))
-            .tooltip(crate::primitives::controls::tooltip(
-                mute_label.into(),
-                &self.look.p,
-            ))
-            .on_click(mute)
-            .child(crate::icon_picker::symbols::symbol(
-                self.host.as_ref(),
-                if muted {
-                    "speaker.slash.fill"
-                } else {
-                    "speaker.wave.3.fill"
-                },
-                13.,
-                20.,
-                crate::icon_picker::symbols::SymbolWeight::Medium,
-                ink.no_thanks_text,
-            ));
+        let mute_button =
+            parts::circle_button("onboarding-intro-mute", mute_label, &ink, Some(mute))
+                .tooltip(crate::primitives::controls::tooltip(
+                    mute_label.into(),
+                    &self.look.p,
+                ))
+                .child(crate::icon_picker::symbols::symbol(
+                    self.host.as_ref(),
+                    if muted {
+                        "speaker.slash.fill"
+                    } else {
+                        "speaker.wave.3.fill"
+                    },
+                    13.,
+                    20.,
+                    crate::icon_picker::symbols::SymbolWeight::Medium,
+                    ink.no_thanks_text,
+                ));
         let skip = self.listen(cx, |this, _, cx| this.skip_intro(cx));
         div()
             .id("onboarding-intro")

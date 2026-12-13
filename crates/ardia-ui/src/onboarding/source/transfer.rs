@@ -61,12 +61,11 @@ pub(super) fn path(
                 .bg(ink.progress_track)
         }))
         .children(badges.iter().map(|badge| {
-            parts::choice_card(FLOW_GLYPH / 2., false, false, ink)
+            parts::round_badge(ink)
                 .absolute()
                 .left(px(badge.x))
                 .top(px(badge.lift))
                 .size(px(FLOW_GLYPH))
-                .bg(ink.card.blend(ink.tile))
                 .opacity(badge.opacity)
                 .flex()
                 .items_center()
