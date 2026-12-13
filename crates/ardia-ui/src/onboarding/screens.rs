@@ -691,6 +691,14 @@ impl OnboardingWindowView {
             .into_any_element()
     }
 
+    fn choose_setup_mode(&mut self, mode: SetupMode, cx: &mut Context<Self>) {
+        if self.flow.mode != mode {
+            self.flow.mode = mode;
+            self.save_progress();
+            cx.notify();
+        }
+    }
+
     fn setup_mode_selector(&mut self, cx: &mut Context<Self>) -> AnyElement {
         use super::parts::SegmentSize;
         use crate::primitives::a11y::Role;
@@ -719,23 +727,52 @@ impl OnboardingWindowView {
             .bottom_0()
             .w(gpui::relative(0.5));
         let choices = [
-            (SetupMode::Quick, "onboarding-quick", "Quick setup"),
-            (SetupMode::Custom, "onboarding-custom", "Custom setup"),
+            (
+                SetupMode::Quick,
+                "onboarding-quick",
+                crate::i18n::t("Quick setup"),
+            ),
+            (
+                SetupMode::Custom,
+                "onboarding-custom",
+                crate::i18n::t("Custom setup"),
+            ),
         ];
         let buttons = choices.into_iter().map(|(mode, id, label)| {
-            let label = crate::i18n::t(label);
             let selected = self.flow.mode == mode;
-            let pick = self.listen(cx, move |this, _, cx| {
-                if this.flow.mode != mode {
-                    this.flow.mode = mode;
-                    this.save_progress();
-                    cx.notify();
-                }
-            });
+            let pick = self.listen(cx, move |this, _, cx| this.choose_setup_mode(mode, cx));
             div()
                 .id(id)
                 .a11y(Role::RadioButton, label)
                 .a11y_toggled(selected)
+                .when(self.flow.step == super::Step::Source, |button| {
+                    button
+                        .tab_index(0)
+                        .rounded(px(radius::panel() - space::XS))
+                        .focus_visible(|style| {
+                            style.shadow(vec![
+                                crate::primitives::controls::shadow(ink.title, 0., 0.)
+                                    .spread_radius(px(2.))
+                                    .inset(),
+                            ])
+                        })
+                        .on_key_down(cx.listener(
+                            move |this, event: &gpui::KeyDownEvent, window, cx| {
+                                if event.keystroke.modifiers != gpui::Modifiers::none()
+                                    || !matches!(event.keystroke.key.as_str(), "left" | "right")
+                                {
+                                    return;
+                                }
+                                let next = match mode {
+                                    SetupMode::Quick => SetupMode::Custom,
+                                    SetupMode::Custom => SetupMode::Quick,
+                                };
+                                window.focus_next_in(&this.focus, cx);
+                                this.choose_setup_mode(next, cx);
+                                cx.stop_propagation();
+                            },
+                        ))
+                })
                 .flex_1()
                 .h(px(parts::BUTTON_HEIGHT))
                 .flex()

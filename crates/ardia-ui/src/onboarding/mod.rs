@@ -415,6 +415,9 @@ impl OnboardingWindowView {
         }
         self.moved_from(before, &flow_cx);
         if self.flow.step != Step::Source {
+            if before == 0 && !self.focus.is_focused(window) {
+                window.focus(&self.focus, cx);
+            }
             self.setup_code = None;
         }
         self.save_progress();
@@ -1027,7 +1030,11 @@ impl OnboardingWindowView {
         }
         match keystroke.key.as_str() {
             "escape" => self.dismiss_preview(window, cx),
-            "tab" if cfg!(target_os = "macos") && self.current() == Some(QuestionId::Default) => {
+            "tab"
+                if (self.flow.step == Step::Source && self.setup_code.is_none())
+                    || (cfg!(target_os = "macos")
+                        && self.current() == Some(QuestionId::Default)) =>
+            {
                 if keystroke.modifiers.shift {
                     window.focus_prev_in(&self.focus, cx);
                 } else {

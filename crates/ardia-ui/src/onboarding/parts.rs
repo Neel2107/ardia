@@ -10,6 +10,7 @@ use crate::primitives::a11y::{Accessible, Role};
 use crate::primitives::controls::shadow;
 use crate::primitives::icons::{Icon, icon};
 use crate::primitives::theme_bridge::hsla;
+use crate::primitives::tokens::{Curve, Tween, duration};
 use crate::scale::px;
 
 pub const COLUMN: f32 = 432.0;
@@ -713,7 +714,12 @@ pub struct Segment {
     pub image: Option<std::sync::Arc<gpui::Image>>,
 }
 
-pub fn option_row(id: &str, title: &str, segments: Vec<Segment>, ink: &Ink) -> AnyElement {
+pub fn option_row(
+    id: &'static str,
+    title: &'static str,
+    segments: Vec<Segment>,
+    ink: &Ink,
+) -> AnyElement {
     let ink = *ink;
     let card = id.to_owned();
     let heading = format!("{id}:title");
@@ -738,51 +744,140 @@ pub fn option_row(id: &str, title: &str, segments: Vec<Segment>, ink: &Ink) -> A
                 .text_color(ink.title)
                 .child(SharedString::from(title.to_owned())),
         )
-        .child(
-            SegmentSize::Compact
-                .track(&ink)
-                .flex()
-                .flex_row()
-                .when(stacked, |this| this.flex_wrap().max_w_full())
-                .gap(px(space::XXS))
-                .id(SharedString::from(format!("{id}:choices")))
-                .a11y(Role::RadioGroup, title.to_owned())
-                .children(segments.into_iter().enumerate().map(|(index, segment)| {
-                    let selected = segment.selected;
-                    let name = format!("{id}:{index}");
-                    let selector = name.clone();
-                    let image = segment.image.clone();
-                    SegmentSize::Compact
-                        .indicator(&ink, selected)
-                        .id(SharedString::from(name))
-                        .a11y(Role::RadioButton, segment.title.clone())
-                        .a11y_toggled(selected)
-                        .debug_selector(move || selector)
-                        .h(px(if image.is_some() { 30. } else { 22. }))
-                        .min_w(px(if image.is_some() { 30. } else { 34. }))
-                        .px(px(if image.is_some() {
-                            space::XXS
-                        } else {
-                            space::M
-                        }))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .cursor_pointer()
-                        .when(!selected, |this| {
-                            this.hover(move |s| s.bg(ink.outlined_hover))
-                        })
-                        .on_click(segment.on_click)
-                        .text_size(px(crate::primitives::tokens::type_size::caption()))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(if selected { ink.title } else { ink.subtitle })
-                        .map(|this| match image {
-                            Some(image) => this.child(gpui::img(image).size(px(26.))),
-                            None => this.child(SharedString::from(segment.title)),
-                        })
-                })),
-        )
+        .child(CompactSegments {
+            id,
+            title,
+            segments,
+            ink,
+            stacked,
+        })
         .into_any_element()
+}
+
+type SegmentBounds = gpui::Bounds<gpui::Pixels>;
+
+#[derive(Default)]
+struct SegmentSlide {
+    slots: Vec<SegmentBounds>,
+    selected: Option<usize>,
+    slide: Option<(SegmentBounds, Tween)>,
+}
+
+impl SegmentSlide {
+    fn update(&mut self, selected: Option<usize>, reduce: bool) -> Option<SegmentBounds> {
+        let now = crate::sidebar::motion_clock::now();
+        let previous = std::mem::replace(&mut self.selected, selected);
+        if reduce || selected.is_none() {
+            self.slide = None;
+            return None;
+        }
+        let goal = *self.slots.get(selected?)?;
+        let old = *self.slots.get(previous?)?;
+        let current = match self.slide {
+            Some((from, progress)) if progress.running(now) => {
+                let t = progress.value(now);
+                SegmentBounds::new(
+                    from.origin + (old.origin - from.origin) * t,
+                    from.size + (old.size - from.size).map(|d| d * t),
+                )
+            }
+            _ => old,
+        };
+        if previous != selected {
+            let mut progress = Tween::at(0.);
+            progress.retarget(1., duration::BASE, Curve::Enter, now);
+            self.slide = Some((current, progress));
+        }
+        (current != goal).then_some(current)
+    }
+}
+
+#[derive(IntoElement)]
+struct CompactSegments {
+    id: &'static str,
+    title: &'static str,
+    segments: Vec<Segment>,
+    ink: Ink,
+    stacked: bool,
+}
+
+impl gpui::RenderOnce for CompactSegments {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let Self {
+            id,
+            title,
+            segments,
+            ink,
+            stacked,
+        } = self;
+        let selected = segments.iter().position(|segment| segment.selected);
+        let motion = window.use_keyed_state(id, cx, |_, _| SegmentSlide::default());
+        let thumb = motion.update(cx, |state, cx| state.update(selected, cx.reduce_motion()));
+        if thumb.is_some() {
+            window.request_animation_frame();
+        }
+        SegmentSize::Compact
+            .track(&ink)
+            .flex()
+            .flex_row()
+            .when(stacked, |this| this.flex_wrap().max_w_full())
+            .gap(px(space::XXS))
+            .on_children_prepainted(move |mut bounds, _, cx| {
+                let origin = bounds.remove(0).origin;
+                for slot in &mut bounds {
+                    slot.origin -= origin;
+                }
+                motion.update(cx, |state, _| state.slots = bounds);
+            })
+            .id(SharedString::from(format!("{id}:choices")))
+            .a11y(Role::RadioGroup, title.to_owned())
+            .child(div().absolute().inset_0().when_some(thumb, |layer, rect| {
+                layer.child(
+                    SegmentSize::Compact
+                        .indicator(&ink, true)
+                        .debug_selector(move || format!("{id}:thumb"))
+                        .absolute()
+                        .left(rect.left())
+                        .top(rect.top())
+                        .w(rect.size.width)
+                        .h(rect.size.height),
+                )
+            }))
+            .children(segments.into_iter().enumerate().map(|(index, segment)| {
+                let selected = segment.selected;
+                let name = format!("{id}:{index}");
+                let selector = name.clone();
+                let image = segment.image.clone();
+                SegmentSize::Compact
+                    .indicator(&ink, selected && thumb.is_none())
+                    .id(SharedString::from(name))
+                    .a11y(Role::RadioButton, segment.title.clone())
+                    .a11y_toggled(selected)
+                    .debug_selector(move || selector)
+                    .h(px(if image.is_some() { 30. } else { 22. }))
+                    .min_w(px(if image.is_some() { 30. } else { 34. }))
+                    .px(px(if image.is_some() {
+                        space::XXS
+                    } else {
+                        space::M
+                    }))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .cursor_pointer()
+                    .when(!selected, |this| {
+                        this.hover(move |s| s.bg(ink.outlined_hover))
+                    })
+                    .on_click(segment.on_click)
+                    .text_size(px(crate::primitives::tokens::type_size::caption()))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(if selected { ink.title } else { ink.subtitle })
+                    .map(|this| match image {
+                        Some(image) => this.child(gpui::img(image).size(px(26.))),
+                        None => this.child(SharedString::from(segment.title)),
+                    })
+            }))
+    }
 }
 
 pub fn round_badge(ink: &Ink) -> gpui::Div {

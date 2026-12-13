@@ -1472,6 +1472,77 @@ fn onboarding_setup_thumb_slides_inside_the_track_and_respects_reduced_motion(
 }
 
 #[gpui::test]
+fn onboarding_setup_keyboard_changes_mode_only_on_the_picker(cx: &mut TestAppContext) {
+    use crate::onboarding::flow::{QuestionId, SetupMode};
+
+    let _clock = SteppedClock::start();
+    let mut o = Win::<OnboardingWindowView>::open_with(cx, |_| {}, crate::open_onboarding_picker);
+    o.click("onboarding-source-chrome");
+    o.keys("tab");
+    for (key, expected) in [("right", SetupMode::Custom), ("left", SetupMode::Quick)] {
+        o.keys(key);
+        assert_eq!(o.read(|v| v.flow.mode), expected);
+    }
+    for (tab, key, expected) in [
+        ("tab", "space", SetupMode::Custom),
+        ("shift-tab", "enter", SetupMode::Quick),
+    ] {
+        o.keys(tab);
+        o.keys(key);
+        let mut visual = VisualTestContext::from_window(o.handle.into(), o.cx);
+        visual.simulate_event(gpui::KeyUpEvent {
+            keystroke: gpui::Keystroke::parse(key).unwrap(),
+        });
+        visual.run_until_parked();
+        assert_eq!(o.read(|v| v.flow.mode), expected);
+    }
+    assert_eq!(o.read(|v| v.flow.source), Some(Source::Chrome));
+    o.keys("down");
+    o.settle();
+    assert_eq!(
+        o.read(OnboardingWindowView::current),
+        Some(QuestionId::Color)
+    );
+    o.keys("tab");
+    o.keys("right");
+    assert_eq!(o.read(|v| v.flow.mode), SetupMode::Quick);
+}
+
+#[gpui::test]
+fn onboarding_bookmarks_thumb_slides_reverses_and_respects_reduced_motion(cx: &mut TestAppContext) {
+    use crate::onboarding::flow::QuestionId;
+
+    let _clock = SteppedClock::start();
+    let mut o = Win::<OnboardingWindowView>::open_with(cx, |_| {}, crate::open_onboarding_picker);
+    o.app_update(|cx| cx.set_reduce_motion(false));
+    super::a11y_scenes_onboarding::show_question(o.cx, o.handle, QuestionId::LookMore);
+    o.settle();
+    let first = "onboarding-bookmarks-bar:0";
+    let last = "onboarding-bookmarks-bar:2";
+    let thumb = "onboarding-bookmarks-bar:thumb";
+    o.click(first);
+    o.settle();
+    let start = o.bounds(first).unwrap();
+    let end = o.bounds(last).unwrap();
+    o.click(last);
+    motion_clock::advance(Duration::from_millis(48));
+    o.update(|_, w, _| w.refresh());
+    let moving = o.bounds(thumb).unwrap();
+    assert!(moving.left() > start.left() && moving.left() < end.left());
+    assert_eq!(moving.top(), start.top());
+    o.click(first);
+    assert_eq!(o.bounds(thumb), Some(moving));
+    o.update(|_, w, cx| {
+        cx.set_reduce_motion(true);
+        w.refresh();
+    });
+    assert!(o.bounds(thumb).is_none());
+    o.click(last);
+    assert!(o.bounds(thumb).is_none());
+    assert_eq!(o.bounds(last), Some(end));
+}
+
+#[gpui::test]
 fn onboarding_setup_mode_changes_the_next_question_without_resetting_the_browser(
     cx: &mut TestAppContext,
 ) {
