@@ -1,4 +1,3 @@
-pub mod anon;
 pub mod copy;
 pub mod flow;
 pub mod intro_window;
@@ -710,6 +709,12 @@ impl OnboardingWindowView {
                 preset: Some(self.flow.source.unwrap_or(Source::Dia).key().to_owned()),
             }
         } else {
+            let extras = self.host.ntp_extras();
+            let choice = extras.telemetry;
+            if !extras.existing_user && !choice.decided && !choice.ask_done && !choice.sharing {
+                self.host
+                    .set_sharing(true, ardia_telemetry::SharingSource::Onboarding, None);
+            }
             OnboardingRecord {
                 completed: true,
                 step: Some(self.flow.step.key().to_owned()),

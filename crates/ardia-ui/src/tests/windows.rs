@@ -1332,7 +1332,42 @@ fn onboarding_switching_browsers_replaces_the_previous_live_layout(cx: &mut Test
 }
 
 #[gpui::test]
-fn onboarding_intro_privacy_and_theme_fade_work_end_to_end(cx: &mut TestAppContext) {
+fn onboarding_only_defaults_sharing_for_new_undecided_installs(cx: &mut TestAppContext) {
+    use ardia_state::ntp_extras::{NtpExtras, TelemetryChoice};
+    for (redo, existing_user, decided, ask_done, sharing, expected) in [
+        (false, false, false, false, false, true),
+        (true, false, false, false, false, false),
+        (false, true, false, false, false, false),
+        (false, false, true, false, false, false),
+        (false, false, false, true, false, false),
+        (false, false, false, false, true, false),
+    ] {
+        let mut o = Win::onboarding(cx, |host| {
+            host.stage(|s| {
+                s.ntp_extras = Some(NtpExtras {
+                    existing_user,
+                    telemetry: TelemetryChoice {
+                        sharing,
+                        decided,
+                        ask_done,
+                    },
+                    ..Default::default()
+                })
+            });
+        });
+        assert!(!o.has_call(&HostCall::Sharing(true)));
+        o.update(|v, w, cx| {
+            v.flow.redo = redo;
+            v.flow.go_to(Step::Outro, 0);
+            v.finish(w, cx);
+        });
+        assert_eq!(o.has_call(&HostCall::Sharing(true)), expected);
+        assert!(!o.has_call(&HostCall::Sharing(false)));
+    }
+}
+
+#[gpui::test]
+fn onboarding_intro_search_and_theme_fade_work_end_to_end(cx: &mut TestAppContext) {
     let mut o = Win::onboarding(cx, |_| {});
     let intro_w = o.bounds("onboarding-intro").map(|b| b.size.width);
     assert!(intro_w.is_some_and(|w| w > px(100.)));
@@ -1350,18 +1385,11 @@ fn onboarding_intro_privacy_and_theme_fade_work_end_to_end(cx: &mut TestAppConte
         let _ = o.bounds(sel);
     }
 
-    let mut o = Win::onboarding(cx, |_| {});
-    assert!(o.update(|v, _, _| {
-        v.flow.go_to(Step::SearchPrivacy, 1);
-        v.share()
-    }));
-    let mut o = Win::onboarding(cx, |_| {});
-    let state = o.update(|v, w, cx| {
+    o.update(|v, w, cx| {
         v.flow.go_to(Step::SearchPrivacy, 0);
         v.forward(w, cx);
-        (v.flow.sub, v.share(), v.flow.extras.share)
+        assert_eq!(v.step(), Step::Pins);
     });
-    assert_eq!(state, (1, true, None));
 
     let _clock = SteppedClock::start();
     motion_clock::advance(Duration::from_secs(10));

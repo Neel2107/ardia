@@ -314,12 +314,12 @@ impl OnboardingWindowView {
             && !plugins
                 .iter()
                 .any(|p| p.state == OfficialPluginState::Available);
-        let (title, subtitle) = if nothing {
-            ("You're already set", "Nothing to install.")
+        let title = if nothing {
+            "You're already set"
         } else if phase == Phase::Installed {
-            ("Installed", "Open a new terminal to use it.")
+            "Open a new terminal to use the CLI"
         } else {
-            ("Want the extras?", "Official plugins. Optional.")
+            "Install optional plugins?"
         };
         let cards: Vec<AnyElement> = plugins
             .iter()
@@ -337,7 +337,6 @@ impl OnboardingWindowView {
                         SharedString::from(format!("onboarding-plugin-{}", plugin.name)),
                         Some(parts::card_symbol(&plugin.icon, &ink)),
                         &plugin.title,
-                        &plugin.blurb,
                         picked,
                         false,
                         &ink,
@@ -349,7 +348,6 @@ impl OnboardingWindowView {
             .collect();
         super::screens::section_layout(
             title,
-            Some(subtitle),
             None,
             vec![
                 div()
@@ -386,7 +384,7 @@ impl OnboardingWindowView {
         } else if installed {
             Some("Installed".to_owned())
         } else {
-            Some(plugin.blurb.clone())
+            None
         };
         let retry = (failure.is_some() && self.plugins_step.phase == Phase::Failed).then(|| {
             let name = plugin.name.clone();

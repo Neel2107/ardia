@@ -4,7 +4,8 @@
 )]
 
 mod appearance;
-mod diagnostics;
+mod journal;
+use journal::{Article, NOTES, TRIP, page};
 mod pins;
 mod welcome;
 pub(super) use pins::Pins;
@@ -89,7 +90,6 @@ const SMALL: f32 = 12.0;
 const TITLE: f32 = 15.0;
 const LARGE: f32 = 17.0;
 const TINY: f32 = 10.0;
-const DISPLAY_TITLE: f32 = 22.0;
 const FRAME_BORDER: f32 = 0.5;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -250,55 +250,6 @@ pub fn tab(i: usize) -> Tab {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub struct Hero {
-    pub sky: [u32; 2],
-    pub sun: [u32; 2],
-    pub far: [u32; 2],
-    pub near: [u32; 2],
-    pub sea: [u32; 2],
-}
-
-#[derive(Clone, Copy, Debug)]
-pub struct Article {
-    pub site: &'static str,
-    pub band: [u32; 2],
-    pub title: &'static str,
-    pub byline: &'static str,
-    pub body: &'static str,
-    pub hero: Hero,
-}
-
-pub const NOTES: Article = Article {
-    site: "Field Notes",
-    band: [0xE6EEE3, 0x1E2722],
-    title: "A slow morning on the coast trail",
-    byline: "Mara Lindqvist · 6 min read",
-    body: "We left before the fog lifted, coffee in the side pocket, and walked until the cliffs ran out. Nobody else was there, just gulls and the sound of the tide coming back in.",
-    hero: Hero {
-        sky: [0xCFE2EC, 0x2A3946],
-        sun: [0xF6D58C, 0xCDAE63],
-        far: [0xA8C8A2, 0x3E5A45],
-        near: [0x7DAA83, 0x2F4839],
-        sea: [0x9CC3D4, 0x2D4A59],
-    },
-};
-
-pub const TRIP: Article = Article {
-    site: "Wanderlog",
-    band: [0xE5ECF6, 0x1C2330],
-    title: "Three days in Lisbon",
-    byline: "Itinerary · 12 places · shared with 2",
-    body: "Day one starts in Alfama with pastéis de nata at the corner bakery, then the 28 tram up to the castle before the crowds arrive.",
-    hero: Hero {
-        sky: [0xF4D9C2, 0x4A3439],
-        sun: [0xF2A86A, 0xC77F4B],
-        far: [0xE7B9A0, 0x5B4044],
-        near: [0xC98F7A, 0x43303A],
-        sea: [0xB7CFE0, 0x2C3E52],
-    },
-};
-
-#[derive(Clone, Copy, Debug)]
 pub struct Suggestion {
     pub icon: Option<&'static str>,
     pub fav: Option<Tab>,
@@ -327,7 +278,7 @@ pub const CURRENT: [Suggestion; 3] = [
     sug(
         Some(TABS[0]),
         None,
-        "A slow morning on the coast trail",
+        NOTES.title,
         Some("fieldnotes.blog"),
         None,
     ),
@@ -371,7 +322,6 @@ pub struct MockLook {
     pub page: RgbaColor,
     pub ink: RgbaColor,
     pub ink_dim: RgbaColor,
-    pub ink_faint: RgbaColor,
     pub site: ToolbarInk,
     pub plain: ToolbarInk,
 }
@@ -400,21 +350,17 @@ impl MockLook {
         };
         let t = theme.roles;
         let card = opaque_card(t.card, tint);
-        let site_color = RgbaColor::hex(if dark { NOTES.band[1] } else { NOTES.band[0] });
-        let roles = site_toolbar_roles(site_color);
-        let (page, ink, ink_dim, ink_faint) = if dark {
+        let (page, ink, ink_dim) = if dark {
             (
                 RgbaColor::hex(0x161718),
                 RgbaColor::hex(0xECECEE),
                 RgbaColor::new(0.925490, 0.925490, 0.933333, 0.62),
-                RgbaColor::new(0.925490, 0.925490, 0.933333, 0.4),
             )
         } else {
             (
                 RgbaColor::WHITE,
                 RgbaColor::hex(0x1D1D1F),
                 RgbaColor::new(0.113725, 0.113725, 0.121569, 0.62),
-                RgbaColor::new(0.113725, 0.113725, 0.121569, 0.42),
             )
         };
         MockLook {
@@ -424,14 +370,7 @@ impl MockLook {
             page,
             ink,
             ink_dim,
-            ink_faint,
-            site: ToolbarInk {
-                background: Some(site_color),
-                text: roles.text,
-                secondary: roles.secondary,
-                icon: roles.icon,
-                divider: roles.divider,
-            },
+            site: journal::toolbar(dark, tint),
             plain: ToolbarInk {
                 background: None,
                 text: t.text_primary,
@@ -454,6 +393,7 @@ impl MockLook {
             .unwrap_or(&theme.look);
         self.tint = colors.opaque_tint(self.dark);
         self.card = opaque_card(self.t.card, self.tint);
+        self.site = journal::toolbar(self.dark, self.tint);
         self
     }
 
@@ -1078,17 +1018,12 @@ impl MockWindow {
         let frame = Kit {
             g,
             controls: appearance::Controls::new(inputs.settings, viewport.style),
-            external_lights: viewport.new_tab > 0.0
-                || viewport.diagnostics.is_some()
-                || self.layers.is_empty(),
+            external_lights: viewport.new_tab > 0.0 || self.layers.is_empty(),
             look: &look,
             host,
             page_corners: preview_frame::page_corners(shape.frame, motion.lay),
             toolbar_height: TOOLBAR_H * (1.0 - motion.addr),
         };
-        if viewport.diagnostics.is_some_and(|(_, alpha)| alpha == 1.0) {
-            return (viewport.compose(frame, &motion, shape.frame, None), running);
-        }
         let base = |look: &MockLook| {
             let k = frame.with_look(look);
             viewport.browser_content(k, &motion, shape.frame, inputs.accent)
@@ -1136,7 +1071,7 @@ impl MockWindow {
                 fading_layer(layer.opacity.value(now)).child(scene(layer.id, k, phase, &opts)),
             );
         }
-        let element = viewport.compose(frame, &motion, shape.frame, Some(window));
+        let element = viewport.compose(frame, &motion, shape.frame, window);
         (element, running)
     }
 }
@@ -1292,7 +1227,6 @@ impl SceneOpts<'_> {
 
 #[derive(Default)]
 struct Slots {
-    sharing: Option<bool>,
     welcome: Option<ProfileColor>,
     rows: Option<AnyElement>,
     chips: Option<AnyElement>,
@@ -1340,12 +1274,6 @@ fn lights(k: Kit, x: f32, y: f32) -> Div {
 
 fn favicon(k: Kit, t: Tab, size: f32) -> AnyElement {
     let s = k.g.s;
-    if t.host == diagnostics::TAB.host {
-        return gpui::img(crate::ntp::mark_image())
-            .size(px(size * s))
-            .flex_none()
-            .into_any_element();
-    }
     if t.icon == "plus" {
         return div()
             .flex_none()
@@ -1668,139 +1596,6 @@ fn rest_chips(k: Kit, site: f32, active: Tab) -> AnyElement {
         .into_any_element()
 }
 
-fn hero(k: Kit, a: &Article, width: f32, height: f32) -> Div {
-    let s = k.g.s;
-    let h = a.hero;
-    let look = k.look;
-    div()
-        .relative()
-        .w(px(width * s))
-        .h(px(height * s))
-        .rounded(px(radius::panel() * s))
-        .overflow_hidden()
-        .bg(look.pick(h.sky))
-        .child(
-            div()
-                .absolute()
-                .left(px((width * 0.82 - height * 0.26) * s))
-                .top(px(height * 0.16 * s))
-                .size(px(height * 0.26 * s))
-                .rounded_full()
-                .bg(look.pick(h.sun)),
-        )
-        .child(
-            fill()
-                .bottom(px(height * 0.2 * s))
-                .overflow_hidden()
-                .child(
-                    div()
-                        .absolute()
-                        .left(px(-0.2 * width * s))
-                        .w(px(0.9 * width * s))
-                        .top(px(height * 0.42 * s))
-                        .h(px(height * 1.4 * s))
-                        .rounded(px(height * 0.9 * s))
-                        .bg(look.pick(h.far)),
-                )
-                .child(
-                    div()
-                        .absolute()
-                        .left(px(0.35 * width * s))
-                        .w(px(0.95 * width * s))
-                        .top(px(height * 0.52 * s))
-                        .h(px(height * 1.4 * s))
-                        .rounded(px(height * 0.9 * s))
-                        .bg(look.pick(h.near)),
-                ),
-        )
-        .child(
-            div()
-                .absolute()
-                .left_0()
-                .right_0()
-                .bottom_0()
-                .h(px(height * 0.2 * s))
-                .rounded_b(px(radius::panel() * s))
-                .bg(look.pick(h.sea)),
-        )
-}
-
-fn page(k: Kit, a: &Article, top: f32, width: f32, extra: Option<AnyElement>) -> AnyElement {
-    let s = k.g.s;
-    let look = k.look;
-    let column = (width * 0.84).min(600.0);
-    k.page_fill(top, look.page)
-        .overflow_hidden()
-        .child(
-            div()
-                .h(px(58.0 * s))
-                .map(|el| k.page_header(el))
-                .bg(look.pick(a.band))
-                .flex()
-                .flex_row()
-                .items_center()
-                .justify_between()
-                .px(px(space::HUGE * s))
-                .child(
-                    k.label(LARGE, look.ink, FontWeight::BOLD, a.site)
-                        .font_family("Georgia"),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .flex_row()
-                        .justify_end()
-                        .flex_shrink(1.)
-                        .overflow_hidden()
-                        .h(px(CAPTION * 1.3 * s))
-                        .ml(px(space::XL * s))
-                        .gap(px(space::XL * s))
-                        .children(
-                            ["Journal", "Maps", "About"]
-                                .map(|n| k.label(CAPTION, look.ink_dim, FontWeight::NORMAL, n)),
-                        ),
-                ),
-        )
-        .child(
-            div()
-                .w(px(column * s))
-                .mx_auto()
-                .pt(px(space::XXXL * s))
-                .flex()
-                .flex_col()
-                .gap(px(space::L * s))
-                .child(hero(k, a, column, 168.0))
-                .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap(px(space::XS * s))
-                        .child(
-                            div()
-                                .font_family("Georgia")
-                                .text_size(px(DISPLAY_TITLE * s))
-                                .line_height(px(DISPLAY_TITLE * 1.3 * s))
-                                .font_weight(FontWeight::BOLD)
-                                .text_color(c(look.ink))
-                                .line_clamp(2)
-                                .child(a.title),
-                        )
-                        .child(k.label(CAPTION, look.ink_faint, FontWeight::NORMAL, a.byline)),
-                )
-                .child(
-                    div()
-                        .font_family(ui_font())
-                        .text_size(px(SMALL * s))
-                        .line_height(px(18.0 * s))
-                        .text_color(c(look.ink_dim))
-                        .line_clamp(4)
-                        .child(a.body),
-                )
-                .children(extra),
-        )
-        .into_any_element()
-}
-
 fn new_tab_page(k: Kit, top: f32, width: f32) -> AnyElement {
     let s = k.g.s;
     let t = &k.look.t;
@@ -1882,8 +1677,6 @@ fn window_state(k: Kit, v: &Values, frame: f32, slots: Slots) -> AnyElement {
     let ck = Kit { g: cg, ..k };
     let active = if slots.welcome.is_some() {
         BLANK
-    } else if slots.sharing.is_some() {
-        diagnostics::TAB
     } else {
         tab(0)
     };
@@ -1891,12 +1684,9 @@ fn window_state(k: Kit, v: &Values, frame: f32, slots: Slots) -> AnyElement {
         .rows
         .unwrap_or_else(|| rows(k, active, rest_row_count(g), Some(0), ROW_TOP));
     let chips_el = slots.chips.unwrap_or_else(|| rest_chips(k, v.site, active));
-    let page_el = slots.page.unwrap_or_else(|| match slots.sharing {
-        Some(on) => diagnostics::page(ck, on),
-        None => match slots.welcome {
-            Some(color) => welcome::page(ck, color),
-            None => page(ck, &NOTES, TOOLBAR_H, card.w, None),
-        },
+    let page_el = slots.page.unwrap_or_else(|| match slots.welcome {
+        Some(color) => welcome::page(ck, color),
+        None => page(ck, &NOTES, TOOLBAR_H, card.w, None),
     });
     let crumb_el = slots
         .crumb
@@ -3800,39 +3590,18 @@ fn links(k: Kit, phase: f32, opts: &SceneOpts, little: bool) -> AnyElement {
     );
     let link_card = div()
         .w(px(210.0 * s))
-        .rounded(px(radius::sheet() * s))
+        .rounded(px(journal::corner(210.) * s))
         .overflow_hidden()
         .relative()
         .bg(l.pick([0xE9E9EB, 0x3A3A3C]))
-        .child(
-            div()
-                .relative()
-                .h(px(70.0 * s))
-                .overflow_hidden()
-                .bg(l.pick(NOTES.hero.far))
-                .child(
-                    div()
-                        .absolute()
-                        .left(px(63.0 * s))
-                        .w(px(189.0 * s))
-                        .top(px(28.0 * s))
-                        .h(px(120.0 * s))
-                        .rounded(px(80.0 * s))
-                        .bg(l.pick(NOTES.hero.near)),
-                ),
-        )
+        .child(journal::landscape(k, 210.0, &NOTES))
         .child(
             div()
                 .p(px(space::M * s))
                 .flex()
                 .flex_col()
                 .gap(px(space::XXS * s))
-                .child(k.label(
-                    SMALL,
-                    l.t.text_primary,
-                    FontWeight::SEMIBOLD,
-                    "A slow morning on the coast trail",
-                ))
+                .child(k.label(SMALL, l.t.text_primary, FontWeight::SEMIBOLD, NOTES.title))
                 .child(k.label(
                     CAPTION,
                     l.t.text_secondary,
@@ -3842,6 +3611,7 @@ fn links(k: Kit, phase: f32, opts: &SceneOpts, little: bool) -> AnyElement {
         )
         .child(
             fill()
+                .rounded(px(journal::corner(210.) * s))
                 .bg(c(RgbaColor::black(0.12)))
                 .opacity(t.with(&[(470.0, 0.0), (510.0, 1.0), (700.0, 0.0)], linear)),
         );
@@ -3849,7 +3619,10 @@ fn links(k: Kit, phase: f32, opts: &SceneOpts, little: bool) -> AnyElement {
         k,
         chat,
         vec![
-            fill().bg(l.pick([0xFFFFFF, 0x1E1E1E])).into_any_element(),
+            fill()
+                .rounded(px((radius::panel() * s - FRAME_BORDER).max(0.)))
+                .bg(l.pick([0xFFFFFF, 0x1E1E1E]))
+                .into_any_element(),
             lights(k, 20.0, 20.0).into_any_element(),
             at(g, 0.0, 38.0, chat.w, 1.0)
                 .h(px(0.5))
@@ -4154,7 +3927,9 @@ mod tests {
             focus: None,
             now: start,
         });
-        let page = c(MockLook::new(true, ProfileColor::Plum.spec().swatch).page);
+        let plum = MockLook::new(true, ProfileColor::Plum.spec().swatch);
+        let ocean = MockLook::new(true, ProfileColor::Blue.spec().swatch);
+        let pages = [plum.page, journal::paper(&plum), journal::paper(&ocean)].map(c);
         let mut frame = |ms, focus, accent| {
             window
                 .update(cx, |view, window, cx| {
@@ -4176,7 +3951,8 @@ mod tests {
                                 .borrow()
                                 .quads
                                 .iter()
-                                .any(|quad| quad.background.as_solid() == Some(page))
+                                .filter_map(|quad| quad.background.as_solid())
+                                .any(|color| pages.contains(&color))
                     })
                 })
                 .unwrap()
@@ -4384,7 +4160,7 @@ mod tests {
     }
 
     #[test]
-    fn changing_intensity_updates_the_backdrop_without_recoloring_the_page() {
+    fn changing_intensity_tints_the_journal_but_preserves_the_base_page() {
         let accent = ProfileColor::Blue.spec().swatch;
         let mut inputs = MockInputs {
             settings: &Settings::default(),
@@ -4400,6 +4176,15 @@ mod tests {
         let after = mock.look(true, &inputs);
         assert_ne!(before.tint, after.tint);
         assert_eq!(before.page, after.page);
+        assert_ne!(journal::paper(&before), journal::paper(&after));
+        for dark in [true, false] {
+            let look = mock.look(dark, &inputs);
+            assert_eq!(journal::paper(&look).a, 1.0);
+            assert_eq!(
+                look.site.background,
+                journal::toolbar(dark, look.tint).background
+            );
+        }
     }
 
     #[gpui::test]

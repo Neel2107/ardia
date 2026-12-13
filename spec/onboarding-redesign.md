@@ -19,11 +19,11 @@ reflects every choice so far and animates from one state to the next.
 | 3 | Layout | Tabs: Sidebar / Top · Address bar: Toolbar / Sidebar (hidden with top tabs) · ⌘L: Under the address / Centred. A tag shows "Arc-style", "Dia-style" or "Your mix". |
 | 4 | Tabs | ⌘T: New Tab page / Command bar · New tabs: Bottom / Top · Old tabs: Keep / Tidy after 12 h, 1 day, 1 week · On quit: Restore / Start fresh · Windows: Separate / Shared tabs. More options: Top Apps grid, peek modifier, ⌘Z reopens closed tab, ⌘-click tab groups. |
 | 5 | Look | Theme color · Auto / Light / Dark · Page frame: Framed / Thin / Edge to edge and a slider (asked with every preset) · Website color in the tab bar on / off. More options: app icon, hide toolbar while scrolling, bookmarks bar. |
-| 6 | Search & privacy | Search engine tiles · Block ads, trackers, cookie banners · Crash reports (today's receipt). |
+| 6 | Search | Choose a search engine if the preset leaves it open. |
 | 7 | Pin your apps | today's step, preselected from the imported history once the import has finished |
 | 8 | Make it home | Default browser (7-day trial), Dock, open at login, links from other apps in Little Ardia / a tab |
 | 9 | Want the extras? | Official plugins (`spec/plugins-v3.md`): Command Line, ticked. Install downloads the pinned archive; a fresh install is then turned on in Settings › Plugins before it runs. Left out where no official plugin can be offered. |
-| 10 | Outro | postcard listing what you picked · Get Started / Take the Tour |
+| 10 | Outro | New Tab in the selected theme and layout · Get Started / Take the Tour |
 
 Every screen has Skip, which keeps the preset, and the progress dots. Going back keeps your choices. The `ardia`
 command is offered as an official plugin on screen 9 and in Settings › Plugins.
@@ -35,8 +35,7 @@ Every browser on the "Where are you coming from?" screen has its own preset (`PR
 Ardia's defaults except where its column says otherwise. Chrome, Firefox, Safari, Brave and Edge share one classic-tabs base.
 
 Picking a browser applies its whole preset when you press Continue and skips every question the preset answers, so
-the flow is Source → Color → Crash reports → Pins → Default browser → Outro (6 steps). Everything stays in
-Settings. "Starting fresh" or skipping the Source screen keeps the full questionnaire.
+the flow can go straight from the last appearance question to pinned apps. Each heading and option label stands on its own. Keep status, errors and permission prompts visible. "Starting fresh" or skipping the Source screen keeps the full questionnaire.
 
 | Setting | Arc | Dia | Zen | Chrome | Firefox | Safari | Brave | Edge | Starting fresh |
 |---|---|---|---|---|---|---|---|---|---|
@@ -81,6 +80,8 @@ Arc or Dia when it matches theirs, otherwise "Your mix". Setup codes store the p
   the sidebar, the command bar drops in centred) instead of jumping.
 
 ## Choices that stay in Settings
+
+After first setup, new desktop installs default to sharing anonymous crash reports and usage stats. A previous decision, a dismissed prompt or a repeat setup leaves the current preference alone. The switch stays in Settings › General.
 
 Haptics, meeting tab groups, calendar and live folders, sync, profiles, passwords and autofill, shortcuts,
 downloads, site permissions, the CLI, update channel, battery saver, PiP, video upscaling, media controls, and

@@ -1,5 +1,7 @@
 use super::*;
 
+const WINDOW_RADIUS: f32 = 12.;
+const WINDOW_BORDER: f32 = 1.;
 const WINDOW_W: f32 = WIDTH * 0.63;
 const WINDOW_H: f32 = HEIGHT * 0.48;
 const TERMINAL_LEFT: f32 = WIDTH * 0.30;
@@ -37,6 +39,7 @@ impl OnboardingWindowView {
             .flex()
             .items_center()
             .justify_center()
+            .rounded_t(px(WINDOW_RADIUS - WINDOW_BORDER))
             .bg(gpui::rgb(0x353537))
             .child(
                 at(13., 12., 54., 12.).flex().gap(px(7.)).children(
@@ -83,10 +86,10 @@ impl OnboardingWindowView {
         .scale(0.08 + 0.92 * t)
         .opacity_group()
         .opacity((t * 4.0).min(1.0))
-        .rounded(px(12.))
+        .rounded(px(WINDOW_RADIUS))
         .overflow_hidden()
         .bg(gpui::rgb(0x18181a))
-        .border(px(1.))
+        .border(px(WINDOW_BORDER))
         .border_color(gpui::rgba(0xffffff38))
         .shadow(vec![shadow(gpui::rgba(0x00000067).into(), 10., 30.)])
         .child(bar)
