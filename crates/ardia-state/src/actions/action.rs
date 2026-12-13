@@ -281,6 +281,9 @@ pub enum Action {
     UnloadTopApp {
         tab: TabId,
     },
+    PopOutTopApp {
+        tab: TabId,
+    },
     ForgetPages {
         tabs: Vec<TabId>,
     },
