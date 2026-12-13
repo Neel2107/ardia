@@ -3,44 +3,31 @@ use crate::primitives::glass::{
     CONTROL_GLASS_STRENGTH, GlassState, control_glass_tint_of, surface_glass,
 };
 
-#[derive(Clone, Copy)]
-pub(super) struct Controls {
-    pub(super) opacity: f32,
-    tint: Option<f32>,
-}
-
-impl Controls {
-    pub(super) fn new(settings: &Settings, opacity: f32) -> Self {
-        let glass = crate::look::glass_shown(settings, crate::look::liquid_glass_available());
-        let amount = if settings.glass_tint_with_theme {
+pub(super) fn glass_tint(settings: &Settings) -> Option<f32> {
+    crate::look::glass_shown(settings, crate::look::liquid_glass_available()).then_some(
+        if settings.glass_tint_with_theme {
             settings.glass_tint_amount as f32
         } else {
             0.0
-        };
-        Self {
-            opacity,
-            tint: glass.then_some(amount),
-        }
-    }
+        },
+    )
 }
 
 impl Kit<'_> {
-    pub(super) fn control(self, radius: f32) -> Option<Div> {
-        (self.controls.opacity > 0.0).then(|| self.surface(radius).opacity(self.controls.opacity))
-    }
-
     pub(super) fn surface(self, radius: f32) -> Div {
         let t = &self.look.t;
         let radius = radius * self.g.s;
-        if let Some(amount) = self.controls.tint {
+        if let Some(amount) = self.glass_tint {
             let fill = control_glass_tint_of(t.pinned_resting, t.accent, GlassState::Rest, amount);
             surface_glass(
                 fill.with_alpha(fill.a * CONTROL_GLASS_STRENGTH),
                 self.look.dark,
                 radius,
             )
+            .debug_selector(|| "onboarding-preview-glass".into())
         } else {
             fill()
+                .debug_selector(|| "onboarding-preview-classic".into())
                 .rounded(px(radius))
                 .bg(c(t.pinned_resting))
                 .border(px(0.5))

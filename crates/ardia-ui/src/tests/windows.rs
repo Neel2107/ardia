@@ -1308,6 +1308,45 @@ fn import_walks_the_old_choose_and_profiles_steps(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn onboarding_keeps_the_selected_style_on_later_preview_controls(cx: &mut TestAppContext) {
+    use crate::onboarding::flow::QuestionId;
+
+    let _clock = SteppedClock::start();
+    let mut o = Win::<OnboardingWindowView>::open_with(cx, |_| {}, crate::open_onboarding_picker);
+    let previous = crate::look::liquid_glass_available();
+    crate::look::note_liquid_glass_available(true);
+    for source in [Source::Chrome, Source::Arc] {
+        for (option, expected) in [
+            ("onboarding-style-classic", "onboarding-preview-classic"),
+            ("onboarding-style-glass", "onboarding-preview-glass"),
+        ] {
+            o.update(|v, w, cx| {
+                v.flow.go_to(Step::Source, 0);
+                v.flow.choose_source(Some(source));
+                v.forward(w, cx);
+                v.forward(w, cx);
+                assert_eq!(v.current(), Some(QuestionId::Style));
+                cx.notify();
+            });
+            o.settle();
+            o.click(option);
+            o.settle();
+            assert!(o.has(expected), "{option} on Style");
+            for question in [QuestionId::CtrlTab, QuestionId::Frame, QuestionId::Pins] {
+                o.click("onboarding-next");
+                o.settle();
+                assert_eq!(o.read(OnboardingWindowView::current), Some(question));
+                assert!(o.has(expected), "{source:?} {option} on {question:?}");
+            }
+            o.update(|v, w, cx| v.back(w, cx));
+            o.settle();
+            assert!(o.has(expected), "{source:?} {option} after Back");
+        }
+    }
+    crate::look::note_liquid_glass_available(previous);
+}
+
+#[gpui::test]
 fn onboarding_previews_follow_the_checked_radio_across_pointer_moves(cx: &mut TestAppContext) {
     use crate::onboarding::flow::QuestionId;
     use crate::onboarding::mock::preview_for;

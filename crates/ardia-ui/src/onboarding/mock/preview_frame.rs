@@ -16,28 +16,27 @@ pub(in crate::onboarding) struct PreviewFrame {
     source: Option<SourcePage>,
     pub width: f32,
     pub height: f32,
-    pub style: f32,
     pub new_tab: f32,
     pub dim: f32,
     offset: f32,
 }
 
 impl PreviewFrame {
-    pub fn in_window(window: &gpui::Window, style: f32) -> Self {
+    pub fn in_window(window: &gpui::Window) -> Self {
         let size = window.viewport_size();
         let room_w =
             f32::from(size.width) / crate::scale::current() - COLUMN - PANE_MARGIN - PANE_PAD * 2.;
         let room_h =
             f32::from(size.height) / crate::scale::current() - (PANE_MARGIN + PANE_PAD) * 2.;
         let width = MOCK_MAX_WIDTH.min(room_w).min(room_h * MOCK_ASPECT).max(0.);
-        Self::new(width, width / MOCK_ASPECT, style)
+        Self::new(width, width / MOCK_ASPECT)
     }
 
     pub fn total_width(&self) -> f32 {
         self.width + INSET_X * 2.
     }
 
-    pub fn new(width: f32, height: f32, style: f32) -> Self {
+    pub fn new(width: f32, height: f32) -> Self {
         let w = (width - INSET_X * 2.0).max(1.0);
         let h = (height - INSET_TOP - INSET_BOTTOM).max(1.0);
         let browser = Geo::of(w, h);
@@ -50,7 +49,6 @@ impl PreviewFrame {
             new_tab: 0.0,
             dim: 0.0,
             offset: (INSET_TOP - INSET_BOTTOM) * 0.5,
-            style,
         }
     }
 
@@ -279,17 +277,13 @@ mod tests {
     }
 
     #[test]
-    fn appearance_controls_never_resize_or_move_the_browser() {
+    fn browser_insets_stay_fixed_at_different_preview_sizes() {
         for (w, h) in [(760.0, 536.0), (420.0, 300.0)] {
-            let full = PreviewFrame::new(w, h, 0.0);
-            for progress in [0.0, 0.25, 0.5, 0.75, 1.0] {
-                let frame = PreviewFrame::new(w, h, progress);
-                assert_eq!(frame.browser, full.browser);
-                assert_eq!(
-                    (frame.width, frame.height, frame.offset),
-                    (w - 16., h - 18., -4.)
-                );
-            }
+            let frame = PreviewFrame::new(w, h);
+            assert_eq!(
+                (frame.width, frame.height, frame.offset),
+                (w - 16., h - 18., -4.)
+            );
         }
     }
 }
