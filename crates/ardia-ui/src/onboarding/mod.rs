@@ -639,7 +639,11 @@ impl OnboardingWindowView {
         let flow_cx = self.context();
         let before = self.flow.section_index(&flow_cx);
         if index == before + 1 {
-            self.forward(window, cx);
+            if self.flow.step == Step::Source {
+                self.key_forward(window, cx);
+            } else {
+                self.forward(window, cx);
+            }
             if self.flow.section_index(&self.context()) != before {
                 ardia_telemetry::counts::count("onboarding_click_moves");
             }
@@ -1305,7 +1309,8 @@ impl OnboardingWindowView {
          -> Option<AnyElement> {
             let (_, _, id) = *sections.get(index)?;
             let body = this.section(id, flow_cx, cx);
-            let reachable = index == active + 1 || index < active;
+            let reachable =
+                index < active || (index == active + 1 && this.can_key_forward_in(flow_cx));
             let go = this.listen(cx, move |this, window, cx| {
                 this.go_to_section(index, window, cx)
             });
