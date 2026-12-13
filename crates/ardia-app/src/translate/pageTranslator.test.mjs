@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { once } from "node:events";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -63,7 +62,6 @@ class Browser {
 
   constructor(child, socket, profile) {
     this.child = child;
-    this.closed = once(child, "close");
     this.socket = socket;
     this.profile = profile;
     this.seq = 0;
@@ -114,10 +112,9 @@ class Browser {
     return page;
   }
 
-  async close() {
+  close() {
     this.socket.close();
     this.child.kill("SIGKILL");
-    await this.closed;
     rmSync(this.profile, { recursive: true, force: true });
   }
 }
