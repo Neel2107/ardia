@@ -4,6 +4,7 @@ use gpui::{
 };
 
 use super::SettingsWindowView;
+use crate::primitives::a11y::Accessible;
 use crate::primitives::controls::field_box;
 use crate::primitives::glass::{GlassState, control_glass};
 use crate::primitives::icons::{Icon, icon};
@@ -54,6 +55,8 @@ impl SettingsWindowView {
             (self.query.is_empty() && self.can_focus_search_with_slash(window, cx)).then(|| {
                 let radius = 4.;
                 div()
+                    .id("settings-search-hint")
+                    .a11y_button("Focus Settings search")
                     .debug_selector(|| "settings-search-hint".into())
                     .relative()
                     .flex_none()
