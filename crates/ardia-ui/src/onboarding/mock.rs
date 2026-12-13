@@ -8,7 +8,7 @@ mod journal;
 use journal::{Article, NOTES, TRIP, page};
 mod pins;
 mod welcome;
-pub(super) use pins::Pins;
+pub(super) use pins::{PinMotion, Pins};
 mod preview_frame;
 pub(super) use preview_frame::PreviewFrame;
 
@@ -1550,9 +1550,14 @@ fn top_tab_plate(k: Kit, x: f32, site: f32, fx: Fx) -> AnyElement {
 }
 
 fn rest_chips(k: Kit, site: f32, active: Tab) -> AnyElement {
+    let edge = crate::sidebar::strip_motion::EDGE_FADE_ONSET;
+    let count = rest_chip_count(Geo {
+        w: k.g.w + edge,
+        ..k.g
+    });
     fill()
         .child(top_tab_plate(k, CHIP_X, site, Fx::default()))
-        .children((0..rest_chip_count(k.g)).map(|i| {
+        .children((0..count).map(|i| {
             tab_row(
                 k,
                 if i == 0 { active } else { tab(i) },
@@ -1562,7 +1567,7 @@ fn rest_chips(k: Kit, site: f32, active: Tab) -> AnyElement {
                 false,
                 None,
                 false,
-                Fx::default(),
+                Fx::fade((k.g.w - chip_x(i + 1) - 40. + edge) / edge),
             )
         }))
         .into_any_element()
