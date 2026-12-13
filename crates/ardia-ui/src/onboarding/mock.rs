@@ -314,6 +314,7 @@ pub struct ToolbarInk {
 
 #[derive(Clone, Debug)]
 pub struct MockLook {
+    preset: ProfileColor,
     pub dark: bool,
     pub t: ColorRoles,
     pub tint: [RgbaColor; 2],
@@ -363,6 +364,7 @@ impl MockLook {
             )
         };
         MockLook {
+            preset,
             dark,
             tint,
             card,
@@ -994,7 +996,7 @@ impl MockWindow {
         };
         let base = |look: &MockLook| {
             let k = frame.with_look(look);
-            viewport.browser_content(k, &motion, shape.frame, inputs.accent)
+            viewport.browser_content(k, &motion, shape.frame)
         };
         let previous = if let Some((dark, at)) = self.dark_fade {
             Some((self.look(dark, inputs), at))
@@ -4120,36 +4122,68 @@ mod tests {
         }
     }
 
-    #[test]
-    fn custom_edits_are_immediate_and_returning_to_a_preset_fades() {
-        let host = crate::mock::MockUiHost::fresh();
-        let mut mock = MockWindow::new();
+    #[gpui::test]
+    fn custom_edits_are_immediate_and_returning_to_a_preset_fades(cx: &mut gpui::TestAppContext) {
+        struct Preview {
+            host: Arc<crate::mock::MockUiHost>,
+            mock: MockWindow,
+            accent: RgbaColor,
+            custom: Option<Arc<ProfileTheme>>,
+            now: Instant,
+        }
+
+        impl Render for Preview {
+            fn render(&mut self, _: &mut gpui::Window, _: &mut Context<Self>) -> impl IntoElement {
+                let inputs = MockInputs {
+                    settings: &Settings::default(),
+                    accent: self.accent,
+                    custom: self.custom.clone(),
+                    system_dark: true,
+                };
+                let mut viewport = PreviewFrame::new(DESIGN_W, DESIGN_H);
+                viewport.new_tab = 1.;
+                self.mock
+                    .render(self.host.as_ref(), &inputs, None, viewport, self.now)
+                    .0
+            }
+        }
+
         let start = Instant::now();
         let blue = ProfileColor::Blue.spec().swatch;
         let plum = ProfileColor::Plum.spec().swatch;
+        let window = cx.add_window(|_, _| Preview {
+            host: crate::mock::MockUiHost::fresh(),
+            mock: MockWindow::new(),
+            accent: blue,
+            custom: None,
+            now: start,
+        });
         let mut frame = |ms, accent, custom| {
-            let inputs = MockInputs {
-                settings: &Settings::default(),
-                accent,
-                custom,
-                system_dark: true,
-            };
-            mock.render(
-                host.as_ref(),
-                &inputs,
-                None,
-                PreviewFrame::new(DESIGN_W, DESIGN_H),
-                start + Duration::from_millis(ms),
-            )
-            .1
+            window
+                .update(cx, |view, window, cx| {
+                    view.now = start + Duration::from_millis(ms);
+                    view.accent = accent;
+                    view.custom = custom;
+                    window.refresh();
+                    cx.notify();
+                })
+                .unwrap();
+            cx.run_until_parked();
+            window
+                .update(cx, |_, window, _| {
+                    ["blue", "plum"].map(|color| {
+                        window.debug_bounds_count(&format!("onboarding-welcome-mark:{color}"))
+                    })
+                })
+                .unwrap()
         };
         let mut edited = crate::theme_editor::preset_starting_theme(blue);
-        assert!(!frame(0, blue, None));
+        assert_eq!(frame(0, blue, None), [1, 0]);
         edited.look.intensity = 0.;
-        assert!(!frame(10, blue, Some(Arc::new(edited))));
-        assert!(frame(20, plum, None));
-        assert!(frame(120, plum, None));
-        assert!(!frame(420, plum, None));
+        assert_eq!(frame(10, blue, Some(Arc::new(edited))), [1, 0]);
+        frame(20, plum, None);
+        assert_eq!(frame(120, plum, None), [1, 1]);
+        assert_eq!(frame(420, plum, None), [0, 1]);
     }
 
     #[test]

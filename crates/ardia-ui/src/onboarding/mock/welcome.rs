@@ -16,6 +16,7 @@ pub(super) fn page(k: Kit, color: ProfileColor) -> AnyElement {
     let mark = geometry.mark;
     let bar = geometry.bar;
     let logo = at(g, mark.x, mark.y, mark.w, mark.h)
+        .debug_selector(|| format!("onboarding-welcome-mark:{}", color.key()))
         .overflow_hidden()
         .children(MarkLayer::PAINT_ORDER.map(|layer| {
             gpui::img(ntp::mark_layer(color, layer))

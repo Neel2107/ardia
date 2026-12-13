@@ -66,13 +66,7 @@ impl PreviewFrame {
         });
     }
 
-    pub(super) fn browser_content(
-        &self,
-        k: Kit,
-        motion: &Values,
-        inset: f32,
-        accent: RgbaColor,
-    ) -> AnyElement {
+    pub(super) fn browser_content(&self, k: Kit, motion: &Values, inset: f32) -> AnyElement {
         if self.source.as_ref().is_some_and(|page| page.opacity == 1.) {
             return fill().into_any_element();
         }
@@ -86,7 +80,7 @@ impl PreviewFrame {
                 },
                 inset,
                 Slots {
-                    welcome: Some(nearest_preset(accent)),
+                    welcome: Some(k.look.preset),
                     crumb: Some(None),
                     ..slots(BLANK)
                 },
