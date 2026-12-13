@@ -1499,7 +1499,7 @@ impl AppCoordinator {
             let notice = (!same).then_some(EngineNotice {
                 name,
                 offered: true,
-                failed: false,
+                failure: None,
                 choice,
             });
             return (outcome, notice, false);
@@ -1521,7 +1521,7 @@ impl AppCoordinator {
         let notice = (!same).then_some(EngineNotice {
             name,
             offered: false,
-            failed: false,
+            failure: None,
             choice: EngineChoice::Known(id),
         });
         (outcome, notice, !same)
@@ -1536,7 +1536,8 @@ impl AppCoordinator {
         };
         let settings = self.store.snapshot().settings.clone();
         let offered =
-            ardia_ui::import::engine_offer::offered_custom_engine(&settings, name, keyword, url)?;
+            ardia_ui::import::engine_offer::offered_custom_engine(&settings, name, keyword, url)
+                .ok()?;
         if let Some(patch) = offered.added {
             self.dispatch_quietly(ardia_state::Action::UpdateSettings {
                 patch,

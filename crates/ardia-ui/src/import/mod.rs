@@ -350,8 +350,8 @@ impl ImportWindowView {
             return;
         };
         let after_run = *after_run;
-        let answered = self.progress.as_ref().and_then(|progress| {
-            let notice = progress.search_engine.clone().filter(|n| !n.offered)?;
+        let answered = self.progress.take().and_then(|progress| {
+            let notice = progress.search_engine.filter(|n| !n.offered)?;
             Some((progress.run, notice))
         });
         self.progress = self
@@ -743,18 +743,15 @@ impl ImportWindowView {
             return;
         };
         let settings = self.host.store().snapshot().settings.clone();
-        if settings
-            .extension_search_engines
-            .iter()
-            .any(|e| e.is_default)
-        {
-            return;
-        }
-        let Some(offered) = offered_engine(&settings, &notice.choice) else {
-            notice.offered = false;
-            notice.failed = true;
-            let _ = Msg::Count("import_search_engine_offers_failed").deliver(&*self.host, None, cx);
-            return;
+        notice.offered = false;
+        let offered = match offered_engine(&settings, &notice.choice) {
+            Ok(offered) => offered,
+            Err(reason) => {
+                notice.failure = Some(reason);
+                let _ =
+                    Msg::Count("import_search_engine_offers_failed").deliver(&*self.host, None, cx);
+                return;
+            }
         };
         let mut actions: Vec<_> = offered
             .added
@@ -766,7 +763,6 @@ impl ImportWindowView {
             .collect();
         let id = offered.id;
         let renamed = offered.renamed;
-        notice.offered = false;
         if settings.search_engine == id {
             return;
         }
@@ -1663,9 +1659,9 @@ pub fn engine_line(progress: &ImportProgress) -> Option<String> {
     } else {
         progress.source.as_str()
     };
-    Some(if notice.failed {
+    Some(if let Some(reason) = &notice.failure {
         format!(
-            "{} couldn't add {}. You can add it in Settings › Profiles.",
+            "{} couldn't switch to {}. {reason} Check Settings › Profiles.",
             steps::APP,
             notice.name
         )
@@ -2129,7 +2125,7 @@ mod tests {
         progress.search_engine = Some(crate::host_data::EngineNotice {
             name: "DuckDuckGo".into(),
             offered: false,
-            failed: false,
+            failure: None,
             choice: crate::host_data::EngineChoice::Known("duckduckgo".into()),
         });
         assert_eq!(
@@ -2180,7 +2176,8 @@ mod tests {
                 keyword: keyword.into(),
                 url: url.into(),
             },
-        )?;
+        )
+        .ok()?;
         let mut meta = ardia_state::settings::SettingsMeta::default();
         if let Some(patch) = offered.added.as_ref() {
             settings.apply(&mut meta, patch, false, false);
@@ -2214,22 +2211,18 @@ mod tests {
     }
 
     #[test]
-    fn an_offer_the_engine_validator_refuses_says_so_and_points_to_settings() {
-        assert!(take_offer("Bad", "bad", "ftp://bad.example/%s").is_none());
-        let mut progress = ImportProgress::new(1, "Chrome", Vec::new());
-        progress.search_engine = Some(crate::host_data::EngineNotice {
-            name: "Bad".into(),
-            offered: false,
-            failed: true,
-            choice: crate::host_data::EngineChoice::Custom {
-                name: "Bad".into(),
-                keyword: "bad".into(),
-                url: "ftp://bad.example/%s".into(),
-            },
-        });
+    fn an_extension_taking_over_search_blocks_an_existing_offer() {
+        let settings = ardia_state::settings::Settings::from_value(Some(&serde_json::json!({
+            "extensionSearchEngines": [{
+                "profile": "p", "extensionId": "ext", "extensionName": "Search",
+                "name": "Search", "keyword": "s", "url": "https://search.example/?q=%s",
+                "isDefault": true
+            }]
+        })));
+        let choice = crate::host_data::EngineChoice::Known("duckduckgo".into());
         assert_eq!(
-            engine_line(&progress).as_deref(),
-            Some("Ardia couldn't add Bad. You can add it in Settings › Profiles.")
+            offered_engine(&settings, &choice).unwrap_err(),
+            "An extension controls search."
         );
     }
 

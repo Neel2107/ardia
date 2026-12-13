@@ -652,7 +652,7 @@ fn a_refused_engine_offer_stays_answered_when_the_run_reports_more_progress(
     progress.search_engine = Some(crate::host_data::EngineNotice {
         name: "Bad".into(),
         offered: true,
-        failed: false,
+        failure: None,
         choice: crate::host_data::EngineChoice::Custom {
             name: "Bad".into(),
             keyword: "bad".into(),
@@ -668,7 +668,7 @@ fn a_refused_engine_offer_stays_answered_when_the_run_reports_more_progress(
             })
             .expect("open")
     };
-    let failure = Some("Ardia couldn't add Bad. You can add it in Settings › Profiles.".to_owned());
+    let failure = Some("Ardia couldn't switch to Bad. Enter a URL that starts with http:// or https://. Check Settings › Profiles.".to_owned());
 
     send(cx, handle, "import:useEngine");
     assert_eq!(line(cx), failure);

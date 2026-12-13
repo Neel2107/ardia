@@ -16,7 +16,7 @@ pub enum EngineChoice {
 pub struct EngineNotice {
     pub name: String,
     pub offered: bool,
-    pub failed: bool,
+    pub failure: Option<String>,
     pub choice: EngineChoice,
 }
 
@@ -27,7 +27,14 @@ pub struct OfferedEngine {
     pub renamed: bool,
 }
 
-pub fn offered_engine(settings: &Settings, choice: &EngineChoice) -> Option<OfferedEngine> {
+pub fn offered_engine(settings: &Settings, choice: &EngineChoice) -> Result<OfferedEngine, String> {
+    if settings
+        .extension_search_engines
+        .iter()
+        .any(|e| e.is_default)
+    {
+        return Err("An extension controls search.".into());
+    }
     match choice {
         EngineChoice::Known(id) => all_engines(
             &settings.custom_search_engines,
@@ -40,7 +47,8 @@ pub fn offered_engine(settings: &Settings, choice: &EngineChoice) -> Option<Offe
             id: id.clone(),
             added: None,
             renamed: false,
-        }),
+        })
+        .ok_or_else(|| "This search engine is no longer available.".to_owned()),
         EngineChoice::Custom { name, keyword, url } => {
             offered_custom_engine(settings, name, keyword, url)
         }
@@ -52,25 +60,25 @@ pub fn offered_custom_engine(
     name: &str,
     keyword: &str,
     url: &str,
-) -> Option<OfferedEngine> {
+) -> Result<OfferedEngine, String> {
     if let Some(existing) = settings.custom_search_engines.iter().find(|e| e.url == url) {
-        return Some(OfferedEngine {
+        return Ok(OfferedEngine {
             id: existing.id.clone(),
             added: None,
             renamed: false,
         });
     }
     let shortcut = free_engine_shortcut(settings, keyword);
-    let patch =
-        crate::settings::subpages::engine_patch_for(settings, None, name, &shortcut, url).ok()?;
+    let patch = crate::settings::subpages::engine_patch_for(settings, None, name, &shortcut, url)?;
     let id = patch
         .get("customSearchEngines")
         .and_then(|list| list.as_array())
         .and_then(|list| list.last())
         .and_then(|e| e.get("id"))
         .and_then(|id| id.as_str())
-        .map(str::to_owned)?;
-    Some(OfferedEngine {
+        .map(str::to_owned)
+        .ok_or_else(|| "The search engine could not be saved.".to_owned())?;
+    Ok(OfferedEngine {
         id,
         added: Some(patch),
         renamed: shortcut != keyword.trim().to_lowercase(),
@@ -81,7 +89,7 @@ fn free_engine_shortcut(settings: &Settings, keyword: &str) -> String {
     let engines = all_engines(
         &settings.custom_search_engines,
         &settings.extension_search_engines,
-        "",
+        &settings.custom_search_url,
     );
     let taken = |shortcut: &str| {
         engines.iter().any(|e| e.keyword.to_lowercase() == shortcut)
