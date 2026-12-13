@@ -260,6 +260,12 @@ impl OnboardingWindowView {
         view.backdrop.apply(window, now);
         view.backdrop
             .place_lights(traffic_light_origin(lights::SETTINGS_CENTER), window);
+        cx.on_focus_lost(window, |_, window, cx| {
+            if let Some(target) = window.focus_lost_restore_target(cx) {
+                window.focus(&target, cx);
+            }
+        })
+        .detach();
         window.focus(&view.focus, cx);
         view
     }
@@ -1021,6 +1027,13 @@ impl OnboardingWindowView {
         }
         match keystroke.key.as_str() {
             "escape" => self.dismiss_preview(window, cx),
+            "tab" if cfg!(target_os = "macos") && self.current() == Some(QuestionId::Default) => {
+                if keystroke.modifiers.shift {
+                    window.focus_prev_in(&self.focus, cx);
+                } else {
+                    window.focus_next_in(&self.focus, cx);
+                }
+            }
             "down" | "pagedown" if self.flow.step != Step::Intro => {
                 self.counted_move("onboarding_key_moves", true, window, cx)
             }

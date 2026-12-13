@@ -818,14 +818,20 @@ pub struct MockInputs<'a> {
 }
 
 #[derive(Clone, Debug)]
+struct PreviewAccent {
+    color: RgbaColor,
+    custom: Option<Arc<ProfileTheme>>,
+}
+
+#[derive(Clone, Debug)]
 pub struct MockWindow {
     lay: Motion,
     addr: Motion,
     site: Motion,
     dark: Option<bool>,
     dark_fade: Option<(bool, Instant)>,
-    accent: Option<RgbaColor>,
-    accent_fade: Option<(RgbaColor, Instant)>,
+    accent: Option<PreviewAccent>,
+    accent_fade: Option<(PreviewAccent, Instant)>,
     layers: Vec<SceneLayer>,
     looks: Vec<(bool, RgbaColor, MockLook)>,
 }
@@ -876,7 +882,7 @@ impl MockWindow {
         &mut self,
         shape: &Shape,
         dark: bool,
-        accent: RgbaColor,
+        inputs: &MockInputs,
         focus: Option<PreviewId>,
         now: Instant,
     ) {
@@ -905,12 +911,17 @@ impl MockWindow {
             self.dark_fade = Some((previous, now));
         }
         self.dark = Some(dark);
-        if let Some(previous) = self.accent
-            && previous != accent
+        let previous = self.accent.replace(PreviewAccent {
+            color: inputs.accent,
+            custom: inputs.custom.clone(),
+        });
+        if inputs.custom.is_some() {
+            self.accent_fade = None;
+        } else if let Some(previous) = previous
+            && (previous.custom.is_some() || previous.color != inputs.accent)
         {
             self.accent_fade = Some((previous, now));
         }
-        self.accent = Some(accent);
         if self.layers.iter().find(|l| l.live).map(|l| l.id) != focus {
             for layer in &mut self.layers {
                 if layer.live {
@@ -942,7 +953,8 @@ impl MockWindow {
         }
         if self
             .accent_fade
-            .is_some_and(|(_, at)| now.duration_since(at) >= FADE)
+            .as_ref()
+            .is_some_and(|(_, at)| now.duration_since(*at) >= FADE)
         {
             self.accent_fade = None;
         }
@@ -958,13 +970,9 @@ impl MockWindow {
     ) -> (AnyElement, bool) {
         let shape = Shape::of(inputs.settings);
         let dark = shape.dark_mode.unwrap_or(inputs.system_dark);
-        self.aim(&shape, dark, inputs.accent, focus, now);
+        self.aim(&shape, dark, inputs, focus, now);
         let g = viewport.browser;
         let look = self.look(dark, inputs);
-        if inputs.custom.is_some() {
-            self.accent = None;
-            self.accent_fade = None;
-        }
         let motion = Values {
             lay: self.lay.value(now),
             addr: self.addr.value(now),
@@ -991,8 +999,12 @@ impl MockWindow {
         let previous = if let Some((dark, at)) = self.dark_fade {
             Some((self.look(dark, inputs), at))
         } else {
-            self.accent_fade
-                .map(|(accent, at)| (self.preset_look(dark, accent), at))
+            self.accent_fade.clone().map(|(accent, at)| {
+                let look = self
+                    .preset_look(dark, accent.color)
+                    .with_custom(accent.custom.as_deref());
+                (look, at)
+            })
         };
         let mut window = fill();
         if let Some((previous, at)) = previous {
@@ -1767,14 +1779,16 @@ fn window_state(k: Kit, v: &Values, frame: f32, slots: Slots) -> AnyElement {
             )
         })
         .child(
-            div()
-                .absolute()
-                .left(px(crumb_left * s))
-                .top(px(crumb_top * s))
-                .w(px(address.w - FIELD_CRUMB.x * 2. * s))
-                .h(px(FIELD_CRUMB.h * s))
-                .overflow_hidden()
-                .children(crumb_el),
+            at(
+                g,
+                crumb_left,
+                crumb_top,
+                address.w - FIELD_CRUMB.x * 2.,
+                FIELD_CRUMB.h,
+            )
+            .debug_selector(|| "onboarding-breadcrumb".into())
+            .overflow_hidden()
+            .children(crumb_el),
         )
         .children(slots.over)
         .into_any_element()
@@ -4020,7 +4034,9 @@ mod tests {
     }
 
     #[gpui::test]
-    fn fading_card_fills_follow_the_inner_corners(cx: &mut gpui::TestAppContext) {
+    fn fading_cards_clip_the_breadcrumb_and_follow_the_inner_corners(
+        cx: &mut gpui::TestAppContext,
+    ) {
         struct Card(Arc<crate::mock::MockUiHost>, Settings);
 
         impl Render for Card {
@@ -4062,6 +4078,11 @@ mod tests {
             window
                 .update(cx, |_, window, _| {
                     let scene = window.rendered_scene();
+                    let crumb = window.debug_bounds("onboarding-breadcrumb").unwrap();
+                    let scale = PreviewFrame::new(DESIGN_W, DESIGN_H).browser.s;
+                    let width = if address_bar == AddressBar::Sidebar { FIELD.w } else { 320. };
+                    let expected = px((width - 2. * FIELD_CRUMB.x) * scale);
+                    assert!((crumb.size.width - expected).abs() <= px(1.));
                     let layer = scene.groups[0].content.borrow();
                     let edge = c(MockLook::new(true, ProfileColor::Plum.spec().swatch).t.card_edge);
                     let card = layer.quads.iter()
@@ -4097,6 +4118,38 @@ mod tests {
                 })
                 .unwrap();
         }
+    }
+
+    #[test]
+    fn custom_edits_are_immediate_and_returning_to_a_preset_fades() {
+        let host = crate::mock::MockUiHost::fresh();
+        let mut mock = MockWindow::new();
+        let start = Instant::now();
+        let blue = ProfileColor::Blue.spec().swatch;
+        let plum = ProfileColor::Plum.spec().swatch;
+        let mut frame = |ms, accent, custom| {
+            let inputs = MockInputs {
+                settings: &Settings::default(),
+                accent,
+                custom,
+                system_dark: true,
+            };
+            mock.render(
+                host.as_ref(),
+                &inputs,
+                None,
+                PreviewFrame::new(DESIGN_W, DESIGN_H),
+                start + Duration::from_millis(ms),
+            )
+            .1
+        };
+        let mut edited = crate::theme_editor::preset_starting_theme(blue);
+        assert!(!frame(0, blue, None));
+        edited.look.intensity = 0.;
+        assert!(!frame(10, blue, Some(Arc::new(edited))));
+        assert!(frame(20, plum, None));
+        assert!(frame(120, plum, None));
+        assert!(!frame(420, plum, None));
     }
 
     #[test]

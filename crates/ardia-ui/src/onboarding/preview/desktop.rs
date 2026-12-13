@@ -88,6 +88,7 @@ impl Default for Desktop {
 #[derive(Clone, Copy)]
 pub(super) struct Frame {
     pub progress: f32,
+    interactive: bool,
     pub running: bool,
     open: f32,
     pub(super) terminal: f32,
@@ -237,6 +238,7 @@ impl Desktop {
         }
         Frame {
             progress,
+            interactive: home && self.terminal.target() == 0.0 && self.terminal.value(now) == 0.0,
             open: self.window.value(now),
             terminal: self.terminal.value(now),
             drag_x: self.drag_x,
@@ -359,6 +361,25 @@ impl DockLayout {
         let shift = Curve::EaseInOutQuad.apply(index as f32 + 1.0 - self.position);
         self.icon(DOCK_PAD + (index as f32 + 1.0 + shift * self.visibility) * ICON)
     }
+}
+
+fn demo_button(
+    button: gpui::Stateful<Div>,
+    label: &'static str,
+    ring: gpui::Hsla,
+    click: parts::Click,
+) -> gpui::Stateful<Div> {
+    button
+        .a11y_button(label)
+        .tab_index(0)
+        .focus_visible(|style| {
+            style.shadow(vec![gpui::BoxShadow {
+                spread_radius: px(2.),
+                ..shadow(ring, 0., 0.)
+            }])
+        })
+        .cursor_pointer()
+        .on_click(click)
 }
 
 fn wallpaper() -> Arc<Image> {
@@ -523,12 +544,15 @@ impl OnboardingWindowView {
                 el.child(
                     icon.tile()
                         .id("onboarding-preview-launch")
-                        .a11y_button("Preview opening Ardia from the Dock")
                         .debug_selector(|| "onboarding-preview-launch".into())
                         .opacity(dock.visibility)
-                        .when(frame.terminal == 0.0, |el| {
-                            el.cursor_pointer()
-                                .on_click(self.demo_click(Action::Launch, cx))
+                        .when(frame.interactive, |el| {
+                            demo_button(
+                                el,
+                                "Preview opening Ardia from the Dock",
+                                gpui::white(),
+                                self.demo_click(Action::Launch, cx),
+                            )
                         })
                         .when(editable, |el| {
                             el.on_drag(DockDrag { scale }, |_, _, _, cx| {
@@ -565,6 +589,52 @@ impl OnboardingWindowView {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "macos")]
+    #[gpui::test]
+    fn keyboard_activates_both_desktop_demos_and_returns_to_the_questions(
+        cx: &mut gpui::TestAppContext,
+    ) {
+        let host = crate::mock::MockUiHost::fresh();
+        let window = cx.update(|cx| {
+            crate::bind_global_keybindings(cx);
+            cx.set_reduce_motion(true);
+            crate::open_onboarding_picker(host, cx).unwrap()
+        });
+        let handle = window.downcast::<OnboardingWindowView>().unwrap();
+        handle
+            .update(cx, |view, _, cx| {
+                view.flow.go_to(crate::onboarding::Step::Home, 0);
+                view.flow.extras.login = Some(false);
+                view.system.in_dock = true;
+                cx.notify();
+            })
+            .unwrap();
+        cx.run_until_parked();
+        for (tab, key, action) in [
+            ("tab", "enter", Action::Launch),
+            ("tab", "space", Action::Login),
+            ("shift-tab", "enter", Action::Launch),
+        ] {
+            cx.simulate_keystrokes(window, tab);
+            let mut visual = gpui::VisualTestContext::from_window(window, cx);
+            visual.simulate_keystrokes(key);
+            visual.simulate_event(gpui::KeyUpEvent {
+                keystroke: gpui::Keystroke::parse(key).unwrap(),
+            });
+            visual.run_until_parked();
+            assert_eq!(
+                handle
+                    .read_with(cx, |view, _| view.stage.desktop.action)
+                    .unwrap(),
+                action
+            );
+        }
+        cx.simulate_keystrokes(window, "up");
+        handle
+            .update(cx, |view, w, _| assert!(view.focus.is_focused(w)))
+            .unwrap();
+    }
 
     const CHOICES: Choices = Choices {
         links: Destination::Ardia,

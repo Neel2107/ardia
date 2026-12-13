@@ -190,10 +190,15 @@ impl OnboardingWindowView {
                                     .child(
                                         div()
                                             .id("onboarding-replay-login")
-                                            .a11y_button("Replay sign-in")
                                             .debug_selector(|| "onboarding-replay-login".into())
-                                            .cursor_pointer()
-                                            .on_click(self.demo_click(Action::Login, cx))
+                                            .when(frame.interactive, |el| {
+                                                demo_button(
+                                                    el,
+                                                    "Replay sign-in",
+                                                    ink.title,
+                                                    self.demo_click(Action::Login, cx),
+                                                )
+                                            })
                                             .hover(|el| el.text_color(ink.title))
                                             .child(text(
                                                 "↻  Replay sign-in",

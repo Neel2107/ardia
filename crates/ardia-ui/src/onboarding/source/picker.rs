@@ -37,7 +37,7 @@ impl SourceMotion {
     ) {
         if let Some(source) = selected {
             if self.marks.key.as_deref() == Some(source.key())
-                || self.marks.key.is_some() && self.list_opacity.running(now)
+                || !self.marks.layers.is_empty() && self.list_opacity.running(now)
             {
                 return;
             }
@@ -92,6 +92,26 @@ mod tests {
         assert_eq!(motion.list_opacity.value(settled), 0.0);
         assert_eq!(motion.marks.layers.len(), 2);
         assert_eq!(motion.marks.layers[1].item, Source::Dia);
+    }
+
+    #[test]
+    fn starting_fresh_does_not_redirect_an_outgoing_browser() {
+        let now = Instant::now();
+        let mut motion = SourceMotion::default();
+        motion.list_opacity.snap(1.);
+        super::super::glide(&mut motion.list_opacity, 0., now);
+        let arc = Some(pick_position(0, 2));
+        let dia = Some(pick_position(1, 2));
+        motion.update_mark(Some(Source::Arc), arc, now);
+        let midway = now + super::super::LAYOUT_SHIFT / 3;
+        motion.update_mark(None, None, midway);
+        motion.update_mark(Some(Source::Dia), dia, midway + super::super::SWAP_OUT / 2);
+        assert_eq!(motion.mark_origin, arc);
+        let settled = now + super::super::LAYOUT_SHIFT;
+        motion.marks.settle(settled);
+        motion.update_mark(Some(Source::Dia), dia, settled);
+        assert_eq!(motion.mark_origin, dia);
+        assert_eq!(motion.marks.layers[0].item, Source::Dia);
     }
 
     #[test]
