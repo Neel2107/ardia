@@ -931,6 +931,7 @@ fn shortcut_recorder_captures_keyboard_mouse_and_ignores_other_windows(cx: &mut 
 
 #[gpui::test]
 fn settings_slash_focuses_search_once_and_leaves_typing_alone(cx: &mut TestAppContext) {
+    let sharing = super::usage_sharing::sharing_on("settings-slash");
     let mut s = Win::settings(cx);
     s.keys("cmd-,");
     s.keys("/");
@@ -939,9 +940,38 @@ fn settings_slash_focuses_search_once_and_leaves_typing_alone(cx: &mut TestAppCo
     assert!(!s.has("settings-search-hint"));
     s.typed("tabs/");
     assert_eq!(s.read(|v| v.query.clone()), "tabs/");
+    assert_eq!(sharing.take_one("settings_search_slash_focuses"), 1);
     s.keys("tab");
     assert!(!s.update(|v, window, cx| v.search.read(cx).is_focused(window)));
     assert!(!s.has("settings-search-hint"));
+    s.keys("escape");
+    assert!(s.has("settings-search-hint"));
+}
+
+#[gpui::test]
+fn settings_slash_follows_the_character_on_the_active_layout(cx: &mut TestAppContext) {
+    let mut s = Win::settings(cx);
+    s.keys("/->é");
+    assert!(s.update(|v, window, _| v.focus.is_focused(window)));
+    for (key_char, prefer_character_input) in [(None, false), (Some("/".into()), true)] {
+        let mut visual = VisualTestContext::from_window(s.handle.into(), s.cx);
+        visual.simulate_event(gpui::KeyDownEvent {
+            keystroke: gpui::Keystroke {
+                key: "/".into(),
+                key_char,
+                ..Default::default()
+            },
+            is_held: false,
+            prefer_character_input,
+        });
+        visual.run_until_parked();
+        assert!(s.update(|v, window, _| v.focus.is_focused(window)));
+    }
+    s.keys("7->/");
+    assert!(s.update(|v, window, cx| v.search.read(cx).is_focused(window)));
+    assert!(s.read(|v| v.query.is_empty()));
+    s.keys("7->/");
+    assert_eq!(s.read(|v| v.query.clone()), "/");
     s.keys("escape");
     assert!(s.has("settings-search-hint"));
 }
@@ -951,7 +981,9 @@ fn settings_slash_hint_only_offers_an_available_shortcut(cx: &mut TestAppContext
     let mut s = Win::settings(cx);
     let hint = s.bounds("settings-search-hint").expect("slash hint");
     assert_eq!(hint.size, gpui::size(px(16.), px(16.)));
-    for keys in ["cmd-/", "ctrl-/", "alt-/", "shift-/"] {
+    for keys in [
+        "cmd-/", "ctrl-/", "super-/", "alt-/", "shift-/", "?", "fn-/",
+    ] {
         s.keys(keys);
         assert!(s.has("settings-search-hint"), "{keys}");
         assert!(s.update(|v, window, _| v.focus.is_focused(window)));
@@ -972,6 +1004,30 @@ fn settings_slash_hint_only_offers_an_available_shortcut(cx: &mut TestAppContext
     s.typed("a/b");
     assert_eq!(s.read(|v| v.shortcut_query.clone()), "a/b");
     assert!(s.read(|v| v.query.is_empty()));
+}
+
+#[gpui::test]
+fn settings_slash_leaves_popups_and_multiline_editors_alone(cx: &mut TestAppContext) {
+    let mut s = Win::settings(cx);
+    s.reveal("tabs.sleepingTabs");
+    s.click("popup:tabs.sleepingTabs");
+    s.keys("/");
+    assert!(s.has("popup-menu:tabs.sleepingTabs"));
+    assert!(!s.has("settings-search-hint"));
+    assert!(!s.update(|v, window, cx| v.search.read(cx).is_focused(window)));
+
+    let mut s = Win::settings(cx);
+    s.host
+        .reply_to_settings("ReadUserFilters", serde_json::json!(""));
+    super::support::send_settings_command(
+        s.cx,
+        s.handle,
+        crate::settings::general_subpages::OPEN_FILTER_LISTS,
+    );
+    s.click("my-filters-field");
+    s.keys("/");
+    assert_eq!(s.read(|v| v.sub.filters_typed.clone()), "/");
+    assert!(!s.has("settings-search-hint"));
 }
 
 #[gpui::test]

@@ -39,7 +39,8 @@ impl SettingsWindowView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if event.keystroke.key == "/"
+        if event.keystroke.key_char.as_deref() == Some("/")
+            && !event.prefer_character_input
             && !event.keystroke.modifiers.modified()
             && self.can_focus_search_with_slash(window, cx)
         {

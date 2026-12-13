@@ -229,6 +229,7 @@ fn the_command_bar_speaks_its_results(cx: &mut TestAppContext) {
 fn settings_slash_hint_focuses_search_on_accessibility_press(cx: &mut TestAppContext) {
     let handle = settings(cx, |_| {});
     let tree = spoken(cx, handle.into());
+    assert_spoken(&tree, &[(Role::TextInput, "Search")]);
     let hint = find(&tree, Role::Button, "Focus Settings search");
     assert!(hint.presses);
     press(cx, handle.into(), hint.node);
