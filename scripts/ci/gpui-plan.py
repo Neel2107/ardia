@@ -570,6 +570,9 @@ def plan(packages, paths, full=False, changes=None):
         "full": workspace,
         "run_linux_portable": linux,
         "run_linux_os": linux_os,
+        "fast_linux_ui_build": not linux_os and any(
+            path.startswith("crates/ardia-ui/src/") and path.endswith(".rs") for path in shared
+        ),
         "run_macos": macos,
         "run_macos_bundle": bundle,
         "run_windows_lint": windows,

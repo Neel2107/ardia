@@ -22,6 +22,11 @@ The suite's Cargo cache probe builds an offline scratch workspace under the runn
 with the runner's default Cargo. Keep workspace Cargo commands after both tasks succeed, where
 `gpui-plan.py` reads metadata with the pinned toolchain.
 
+For a portable PR that edits Rust under `crates/ardia-ui/src/`, the Linux test step sets
+`GPUI_FAST_UI_BUILD=true`. It keeps GPUI at opt-level 1 and lets `ardia-ui` use the test profile's
+opt-level 0. The tests take longer to run, so this only pays off when the edit already requires a
+UI rebuild. Full runs, Linux platform checks, Agent check and other PRs keep the optimized UI.
+
 Android's Gradle runs use the runner's core count (no fixed `--max-workers`). In `android.yml`, only GitHub-hosted
 Ubuntu 24.04 runners run the shared tuning action and remove unused toolchains when free space falls below 25 GB.
 The job checks each pinned SDK package's metadata and a required file. It installs missing components while the

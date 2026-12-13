@@ -114,6 +114,7 @@ jobs:
       full: ${{ steps.scope.outputs.full }}
       run_linux_portable: ${{ steps.scope.outputs.run_linux_portable }}
       run_linux_os: ${{ steps.scope.outputs.run_linux_os }}
+      fast_linux_ui_build: ${{ steps.scope.outputs.fast_linux_ui_build }}
       run_macos: ${{ steps.draft.outputs.macos == 'true' && steps.scope.outputs.run_macos == 'true' }}
       run_macos_bundle: ${{ steps.draft.outputs.macos == 'true' && steps.scope.outputs.run_macos_bundle == 'true' }}
       macos_all_tests: ${{ steps.scope.outputs.macos_all_tests }}
@@ -261,6 +262,7 @@ jobs:
           use_mold: "true"
       - name: Portable tests and harnesses
         env:
+          GPUI_FAST_UI_BUILD: ${{ needs.plan.outputs.fast_linux_ui_build }}
           REFUSAL_DIALOG_SHOT: ${{ runner.temp }}/refusal-dialog.png
           REPORT: ${{ runner.temp }}/linux-1.json
           HARNESSES: ${{ needs.plan.outputs.run_linux_os == 'true' && '--harnesses' || '' }}

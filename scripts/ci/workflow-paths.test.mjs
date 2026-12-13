@@ -345,6 +345,9 @@ test("gpui.yml builds the Windows tests once, runs them in shards by the plan's 
   assert.match(shards, /\[ "\$BUILD_RESULT" = success \] \|\| \{ echo "::error::GPUI Windows \(x64\) build ended \$BUILD_RESULT"; exit 1; \}/, "a failed build fails the shard check, not just skips the shards");
   assert.equal(shards.match(/^        if: needs\.plan\.outputs\.windows_tests != 'none'$/gm)?.length, 3);
   const plan = text.match(/^  plan:\n((?: {4}[^\n]*\n|\n)+)/m)?.[1];
+  assert.ok(plan.includes("fast_linux_ui_build: ${{ steps.scope.outputs.fast_linux_ui_build }}"));
+  assert.ok(linux.includes("GPUI_FAST_UI_BUILD: ${{ needs.plan.outputs.fast_linux_ui_build }}"));
+  assert.equal(text.match(/GPUI_FAST_UI_BUILD:/g)?.length, 1, "only the Linux test job can lower the UI optimization level");
   assert.ok(plan.indexOf("      - id: draft\n") < plan.indexOf("      - id: scope\n"), "the label step runs before the plan reads it");
   assert.match(plan, /case "\$labels" in \*'"full-ci"'\*\) full_ci=true ;; esac/);
   assert.match(plan, /^          FULL_CI: \$\{\{ steps\.draft\.outputs\.full_ci \}\}$/m);

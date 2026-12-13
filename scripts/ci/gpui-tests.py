@@ -156,10 +156,10 @@ def workspace_manifest_names():
 
 def cargo_profile_flags():
     if os.environ.get("CARGO_PROFILE_TEST_OPT_LEVEL") == "0":
-        return [
-            "--config", "profile.test.package.gpui.opt-level=1",
-            "--config", "profile.test.package.ardia-ui.opt-level=1",
-        ]
+        flags = ["--config", "profile.test.package.gpui.opt-level=1"]
+        if os.environ.get("GPUI_FAST_UI_BUILD") != "true":
+            flags.extend(["--config", "profile.test.package.ardia-ui.opt-level=1"])
+        return flags
     return []
 
 

@@ -541,6 +541,12 @@ class DiscoveryTest(unittest.TestCase):
                 self.assertEqual(gpui.brace_body("fn f() " + body + " fn next() {}", 7), body)
         self.assertEqual(gpui.brace_end("{ incomplete", 0), len("{ incomplete"))
 
+    def test_fast_ui_build_keeps_the_renderer_optimized_and_respects_other_profiles(self):
+        with patch.dict(gpui.os.environ, {"CARGO_PROFILE_TEST_OPT_LEVEL": "0", "GPUI_FAST_UI_BUILD": "true"}):
+            self.assertEqual(gpui.cargo_profile_flags(), ["--config", "profile.test.package.gpui.opt-level=1"])
+            gpui.os.environ["CARGO_PROFILE_TEST_OPT_LEVEL"] = "1"
+            self.assertEqual(gpui.cargo_profile_flags(), [])
+
     def test_discovers_nested_inline_mod_and_braces_in_strings(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -1543,6 +1549,16 @@ class ScopeTest(unittest.TestCase):
         self.assertEqual(full["windows_shards"], [1, 2, 3, 4])
         self.assertIn("ardia-state", full["windows_test_crates_csv"])
         self.assertNotIn("gpui_macos", full["windows_test_crates_csv"])
+
+    def test_fast_linux_build_requires_a_ui_source_edit_and_portable_scope(self):
+        ui = "crates/ardia-ui/src/onboarding/preview.rs"
+        self.assertTrue(self.plan(ui)["fast_linux_ui_build"])
+        self.assertFalse(self.plan(ui, full=True)["fast_linux_ui_build"])
+        self.assertFalse(self.plan(ui, "Cargo.lock")["fast_linux_ui_build"])
+        self.assertFalse(self.plan(ui, "crates/ardia-app/src/updater_linux.rs")["fast_linux_ui_build"])
+        for path in ("crates/ardia-app/src/lib.rs", "crates/ardia-ui/src/probe_macos.rs",
+                     "crates/ardia-ui/tests/scale.rs", "crates/ardia-ui/src/icons.svg"):
+            self.assertFalse(self.plan(path)["fast_linux_ui_build"], path)
 
     def test_reverse_closure_does_not_make_a_leaf_edit_a_ui_or_workspace_edit(self):
         self.packages["crates/ardia-import-readers"] = {"name": "ardia-import-readers", "dependencies": []}
