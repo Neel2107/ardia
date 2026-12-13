@@ -135,6 +135,7 @@ pub struct OnboardingWindowView {
     placed_section: Option<usize>,
     focus: FocusHandle,
     backdrop: BackdropDriver,
+    _focus_lost: gpui::Subscription,
     _store: StoreLink,
     _plugins: crate::host_data::HostLink,
 }
@@ -239,6 +240,11 @@ impl OnboardingWindowView {
             placed_section: None,
             focus: cx.focus_handle(),
             backdrop: BackdropDriver::default(),
+            _focus_lost: cx.on_focus_lost(window, |_, window, cx| {
+                if let Some(target) = window.focus_lost_restore_target(cx) {
+                    window.focus(&target, cx);
+                }
+            }),
             _store: store,
             _plugins: plugins_link,
         };

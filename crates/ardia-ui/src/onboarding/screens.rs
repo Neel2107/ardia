@@ -719,11 +719,18 @@ impl OnboardingWindowView {
             .bottom_0()
             .w(gpui::relative(0.5));
         let choices = [
-            (SetupMode::Quick, "onboarding-quick", "Quick setup"),
-            (SetupMode::Custom, "onboarding-custom", "Custom setup"),
+            (
+                SetupMode::Quick,
+                "onboarding-quick",
+                crate::i18n::t("Quick setup"),
+            ),
+            (
+                SetupMode::Custom,
+                "onboarding-custom",
+                crate::i18n::t("Custom setup"),
+            ),
         ];
         let buttons = choices.into_iter().map(|(mode, id, label)| {
-            let label = crate::i18n::t(label);
             let selected = self.flow.mode == mode;
             let pick = self.listen(cx, move |this, _, cx| {
                 if this.flow.mode != mode {

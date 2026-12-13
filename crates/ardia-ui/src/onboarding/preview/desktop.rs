@@ -3,6 +3,7 @@ mod surface;
 use super::super::source;
 use super::*;
 use crate::primitives::a11y::Accessible;
+use crate::primitives::controls::{focus_ring, keyboard_focus};
 use gpui::{Div, Image, ImageFormat};
 use std::sync::{Arc, OnceLock};
 
@@ -431,14 +432,18 @@ impl OnboardingWindowView {
         &self,
         button: gpui::Stateful<Div>,
         action: Action,
+        corner: f32,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> gpui::Stateful<Div> {
-        let mut ring = shadow(self.ink().ring_on, 0., 1.);
-        ring.spread_radius = px(3.);
+        let id = gpui::Element::id(&button).unwrap();
+        let focus = keyboard_focus(&id, true, window, cx);
         button
-            .focusable()
-            .tab_stop(true)
-            .focus_visible(move |style| style.shadow(vec![ring]))
+            .track_focus(&focus)
+            .when(
+                focus.is_focused(window) && window.last_input_was_keyboard(),
+                |el| el.child(focus_ring(self.ink().ring_on, corner, false)),
+            )
             .cursor_pointer()
             .on_click(self.listen(cx, move |this, _, cx| {
                 this.stage.desktop.show(action, motion_clock::now());
@@ -464,11 +469,12 @@ impl OnboardingWindowView {
         &self,
         frame: Frame,
         scale: f32,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let editable = self.system.dock_available
             && !self.system.in_dock
-            && frame.terminal == 0.0
+            && self.demo_interactive(frame)
             && scale > 0.0;
         let dock = DockLayout::new(frame);
         let left = dock.edge(0.0);
@@ -547,6 +553,8 @@ impl OnboardingWindowView {
                             self.demo_button(
                                 el.a11y_button("Preview opening Ardia from the Dock"),
                                 Action::Launch,
+                                radius::panel(),
+                                window,
                                 cx,
                             )
                         })
@@ -595,13 +603,15 @@ mod tests {
     #[cfg(target_os = "macos")]
     #[gpui::test]
     fn desktop_buttons_follow_tab_order_and_activate_on_key_up(cx: &mut gpui::TestAppContext) {
+        use crate::onboarding::Step;
+
         cx.update(crate::bind_global_keybindings);
         let host = crate::mock::MockUiHost::fresh();
         let handle = cx.add_window(|window, cx| {
             cx.set_reduce_motion(true);
             let mut view = OnboardingWindowView::open(host, true, window, cx);
             view.system.in_dock = true;
-            view.flow.go_to(crate::onboarding::Step::Home, 0);
+            view.flow.go_to(Step::Home, 0);
             view
         });
         let mut visual = gpui::VisualTestContext::from_window(handle.into(), cx);
@@ -616,6 +626,7 @@ mod tests {
         ] {
             visual.simulate_keystrokes(tab);
             visual.run_until_parked();
+            assert!(visual.debug_bounds("focus-ring").is_some());
             visual.simulate_keystrokes(key);
             visual.simulate_event(gpui::KeyUpEvent {
                 keystroke: gpui::Keystroke::parse(key).unwrap(),
@@ -627,6 +638,25 @@ mod tests {
                 })
                 .unwrap();
         }
+        for (key, step) in [("up", Step::Pins), ("down", Step::Home)] {
+            visual.simulate_keystrokes(key);
+            visual.run_until_parked();
+            assert_eq!(
+                handle.read_with(&visual, |view, _| view.step()).unwrap(),
+                step
+            );
+        }
+        visual.simulate_keystrokes("shift-tab");
+        visual.run_until_parked();
+        visual.simulate_resize(gpui::size(gpui::px(800.), gpui::px(860.)));
+        visual.run_until_parked();
+        assert!(visual.debug_bounds("onboarding-replay-login").is_none());
+        visual.simulate_keystrokes("up");
+        visual.run_until_parked();
+        assert_eq!(
+            handle.read_with(&visual, |view, _| view.step()).unwrap(),
+            Step::Pins
+        );
     }
 
     #[test]

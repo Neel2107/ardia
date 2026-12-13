@@ -101,6 +101,7 @@ impl OnboardingWindowView {
         browser: AnyElement,
         width: f32,
         frame: Frame,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let t = frame.progress;
@@ -174,7 +175,7 @@ impl OnboardingWindowView {
                 .scale(desktop_scale)
                 .child(
                     layer()
-                        .child(self.preview_dock(frame, desktop_scale, cx))
+                        .child(self.preview_dock(frame, desktop_scale, window, cx))
                         .when(frame.terminal > 0.0, |el| {
                             el.child(self.terminal_window(frame))
                         })
@@ -196,6 +197,8 @@ impl OnboardingWindowView {
                                                 self.demo_button(
                                                     el.a11y_button("Replay sign-in"),
                                                     Action::Login,
+                                                    radius::control(),
+                                                    window,
                                                     cx,
                                                 )
                                             })

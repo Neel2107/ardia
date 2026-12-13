@@ -273,7 +273,7 @@ impl OnboardingWindowView {
                     .render(host.as_ref(), &inputs, scene, viewport, now);
             running |= mock_running;
             let mock = if desktop.progress > 0.0 {
-                self.desktop_preview(mock, width, desktop, cx)
+                self.desktop_preview(mock, width, desktop, window, cx)
             } else {
                 mock
             };
