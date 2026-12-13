@@ -949,7 +949,8 @@ fn settings_slash_focuses_search_once_and_leaves_typing_alone(cx: &mut TestAppCo
 #[gpui::test]
 fn settings_slash_hint_only_offers_an_available_shortcut(cx: &mut TestAppContext) {
     let mut s = Win::settings(cx);
-    assert!(s.has("settings-search-hint"));
+    let hint = s.bounds("settings-search-hint").expect("slash hint");
+    assert_eq!(hint.size, gpui::size(px(16.), px(16.)));
     for keys in ["cmd-/", "ctrl-/", "alt-/", "shift-/"] {
         s.keys(keys);
         assert!(s.has("settings-search-hint"), "{keys}");
