@@ -361,7 +361,7 @@ pub fn popup_styled(
                     )),
             ),
         )
-        .child(menu_trigger(view, menu_id(id)))
+        .child(menu_trigger(view, menu_id(id), open))
         .when(open, |this| {
             this.child(menu_list(view, id, min_width.max(160.), items))
         })
@@ -379,7 +379,7 @@ pub fn anchored_menu(
     div()
         .relative()
         .child(trigger)
-        .child(menu_trigger(view, menu_id(id)))
+        .child(menu_trigger(view, menu_id(id), open))
         .when(open, |this| this.child(menu_list(view, id, width, items)))
         .into_any_element()
 }

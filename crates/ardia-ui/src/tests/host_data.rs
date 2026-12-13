@@ -860,6 +860,22 @@ fn assert_fallback_menu_fits(cx: &mut TestAppContext, row: &'static str, id: &st
             || menu.origin.y + menu.size.height <= trigger.origin.y,
         "the {id} menu {menu:?} leaves its trigger {trigger:?} uncovered"
     );
+    visual.simulate_resize(gpui::size(gpui::px(860.), viewport.height));
+    visual.run_until_parked();
+    visual.update(|window, cx| window.simulate_next_frame(cx));
+    visual.run_until_parked();
+    let resized = visual
+        .debug_bounds(trigger_selector)
+        .expect("the trigger stays visible");
+    let menu = visual
+        .debug_bounds(menu_selector)
+        .expect("the menu stays open");
+    assert_ne!(trigger.right(), resized.right());
+    assert_eq!(
+        menu.right(),
+        resized.right(),
+        "the {id} menu follows its trigger"
+    );
     let last = (0..)
         .map_while(|index| visual.debug_bounds(selector(format!("popup-item:{id}:{index}"))))
         .last()

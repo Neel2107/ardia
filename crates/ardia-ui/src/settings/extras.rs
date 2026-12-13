@@ -1512,6 +1512,7 @@ pub fn password_manager_popup(view: &SettingsWindowView, profile: &ProfileId) ->
         .child(panes::menu_trigger(
             view,
             SharedString::new_static(PASSWORD_MANAGER_MENU_ID),
+            open,
         ))
         .when(open, |this| {
             let items = options
