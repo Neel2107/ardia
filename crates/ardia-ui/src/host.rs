@@ -1447,6 +1447,7 @@ pub struct LoginItemState {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct OnboardingRecord {
+    pub mode: crate::onboarding::flow::SetupMode,
     pub completed: bool,
     pub step: Option<String>,
     pub source: Option<String>,

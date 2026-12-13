@@ -16,6 +16,9 @@ pub(super) fn flow(record: Option<&OnboardingRecord>, picker: bool) -> Flow {
         ),
         _ => Flow::new(),
     };
+    if let Some(saved) = record.filter(|saved| !saved.completed) {
+        flow.mode = saved.mode;
+    }
     if picker && flow.step == Step::Intro {
         flow.step = Step::Source;
     }
@@ -24,12 +27,14 @@ pub(super) fn flow(record: Option<&OnboardingRecord>, picker: bool) -> Flow {
 
 #[cfg(test)]
 mod tests {
+    use super::super::flow::SetupMode;
     use super::*;
 
     #[test]
     fn the_handoff_opens_the_picker_once_and_preserves_redo_choices() {
         let mut saved = OnboardingRecord {
             completed: true,
+            mode: SetupMode::Custom,
             step: Some(Step::Outro.key().into()),
             source: Some(Source::Chrome.key().into()),
             preset: Some(Source::Chrome.key().into()),
@@ -37,11 +42,13 @@ mod tests {
         let redo = flow(Some(&saved), true);
         assert_eq!(redo.step, Step::Source);
         assert!(redo.redo);
+        assert_eq!(redo.mode, SetupMode::Quick);
         assert_eq!(redo.source, Some(Source::Chrome));
         assert_eq!(redo.preset, Source::Chrome);
         assert!(!redo.prefill_preset);
         assert_eq!(flow(None, true).step, Step::Source);
         saved.completed = false;
+        assert_eq!(flow(Some(&saved), true).mode, SetupMode::Custom);
         saved.step = Some(Step::Pins.key().into());
         assert_eq!(flow(Some(&saved), true).step, Step::Pins);
     }

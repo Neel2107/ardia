@@ -365,6 +365,7 @@ impl OnboardingWindowView {
         }
         self.host.save_onboarding(OnboardingRecord {
             completed: false,
+            mode: self.flow.mode,
             step: Some(self.flow.step.key().to_owned()),
             source: self.flow.source.map(|s| s.key().to_owned()),
             preset: Some(self.flow.preset.key().to_owned()),
@@ -696,6 +697,7 @@ impl OnboardingWindowView {
         let record = if self.flow.redo {
             OnboardingRecord {
                 completed: true,
+                mode: self.flow.mode,
                 step: None,
                 source: self.flow.source.map(|s| s.key().to_owned()),
                 preset: Some(self.flow.source.unwrap_or(Source::Dia).key().to_owned()),
@@ -709,6 +711,7 @@ impl OnboardingWindowView {
             }
             OnboardingRecord {
                 completed: true,
+                mode: self.flow.mode,
                 step: Some(self.flow.step.key().to_owned()),
                 source: self.flow.source.map(|s| s.key().to_owned()),
                 preset: Some(self.flow.preset.key().to_owned()),
