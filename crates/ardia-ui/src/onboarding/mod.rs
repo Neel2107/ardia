@@ -105,7 +105,7 @@ pub struct OnboardingWindowView {
     pub(crate) system: OnboardingSystem,
     pub(crate) tiles: Vec<source::SourceTile>,
     pub(crate) source_motion: source::SourceMotion,
-    pub(crate) mock_focus: mock::MockFocus,
+    pub(crate) selected_preview: Option<mock::PreviewId>,
     pub(crate) mock: mock::MockWindow,
     pub(crate) director: mock::SceneDirector,
     pub(crate) stage: preview::Stage,
@@ -203,7 +203,7 @@ impl OnboardingWindowView {
             system,
             tiles: Vec::new(),
             source_motion: source::SourceMotion::default(),
-            mock_focus: mock::MockFocus::default(),
+            selected_preview: None,
             mock: mock::MockWindow::new(),
             director: mock::SceneDirector::new(None),
             stage: preview::Stage::default(),
@@ -283,17 +283,6 @@ impl OnboardingWindowView {
 
     pub(crate) fn focus_handle_of(&self) -> FocusHandle {
         self.focus.clone()
-    }
-
-    pub(crate) fn section_key_in(&self, cx: &FlowContext, id: QuestionId) -> String {
-        self.flow
-            .sections(cx)
-            .into_iter()
-            .find(|(_, _, q)| *q == id)
-            .map_or_else(
-                || format!("{id:?}"),
-                |(step, _, q)| format!("{}.{q:?}", step.key()),
-            )
     }
 
     pub(crate) fn ink(&self) -> Ink {
@@ -1510,11 +1499,7 @@ impl OnboardingWindowView {
                 .child(intro);
         }
         let flow_cx = self.context();
-        let active_key = self
-            .flow
-            .current(&flow_cx)
-            .map(|id| self.section_key_in(&flow_cx, id));
-        self.mock_focus.show(active_key);
+        self.selected_preview = None;
         let header = self.header(cx);
         let stack = self.section_stack(&flow_cx, window, cx);
         if std::mem::take(&mut self.wants_frame) {

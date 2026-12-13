@@ -664,45 +664,6 @@ pub fn preview_for(prefix: &str, value: &str) -> Option<PreviewId> {
     })
 }
 
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct MockFocus {
-    section: Option<String>,
-    hovered: Option<PreviewId>,
-    settled: Option<(String, Option<PreviewId>)>,
-}
-
-impl MockFocus {
-    pub fn hover(&mut self, id: PreviewId, on: bool) {
-        use PreviewId::{StyleClassic, StyleGlass};
-        if on || (self.hovered == Some(id) && matches!(id, StyleGlass | StyleClassic)) {
-            self.hovered = on.then_some(id);
-        }
-    }
-
-    pub fn choose(&mut self, key: &str, id: Option<PreviewId>) {
-        self.hovered = None;
-        self.settled = Some((key.to_owned(), id));
-    }
-
-    pub fn settle(&mut self, key: &str, id: Option<PreviewId>) {
-        self.settled = Some((key.to_owned(), id));
-    }
-
-    pub fn show(&mut self, section: Option<String>) {
-        if self.section != section {
-            self.section = section;
-            self.hovered = None;
-        }
-    }
-
-    pub fn current(&self) -> Option<PreviewId> {
-        self.hovered.or(match (&self.settled, &self.section) {
-            (Some((key, id)), Some(section)) if key == section => *id,
-            _ => None,
-        })
-    }
-}
-
 pub fn with_preview(settings: &Settings, id: Option<PreviewId>) -> Settings {
     let mut out = settings.clone();
     if let Some(id) = id {
@@ -3865,45 +3826,6 @@ mod tests {
             start + Duration::from_millis(700 + 250 + 400),
         );
         assert_eq!(scene, Some(PreviewId::TabsSidebar));
-    }
-
-    #[test]
-    fn leaving_a_style_card_restores_the_selection_for_the_tint_controls() {
-        use PreviewId::{StyleClassic, StyleGlass};
-
-        let mut focus = MockFocus::default();
-        let key = "layout.style";
-        focus.show(Some(key.into()));
-        focus.choose(key, Some(StyleGlass));
-        focus.hover(StyleClassic, true);
-        assert_eq!(focus.current(), Some(StyleClassic));
-        focus.hover(StyleClassic, false);
-        assert_eq!(focus.current(), Some(StyleGlass));
-
-        focus.choose(key, Some(StyleClassic));
-        focus.hover(StyleClassic, true);
-        focus.hover(StyleGlass, true);
-        focus.hover(StyleClassic, false);
-        assert_eq!(focus.current(), Some(StyleGlass));
-        focus.hover(StyleGlass, false);
-        assert_eq!(focus.current(), Some(StyleClassic));
-    }
-
-    #[test]
-    fn hover_wins_until_a_choice_or_a_new_section_clears_it() {
-        let mut focus = MockFocus::default();
-        focus.show(Some("layout.tabs".into()));
-        focus.settle("layout.tabs", Some(PreviewId::TabsSidebar));
-        assert_eq!(focus.current(), Some(PreviewId::TabsSidebar));
-        focus.hover(PreviewId::TabsTop, true);
-        focus.hover(PreviewId::TabsTop, false);
-        assert_eq!(focus.current(), Some(PreviewId::TabsTop));
-        focus.choose("layout.tabs", Some(PreviewId::TabsSidebar));
-        assert_eq!(focus.current(), Some(PreviewId::TabsSidebar));
-        focus.hover(PreviewId::TabsTop, true);
-        focus.show(Some("layout.color".into()));
-        assert_eq!(focus.current(), None);
-        assert_eq!(preview_for("quit", "false"), Some(PreviewId::QuitFresh));
     }
 
     #[gpui::test]
