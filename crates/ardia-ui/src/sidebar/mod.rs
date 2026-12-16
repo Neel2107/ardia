@@ -29,6 +29,7 @@ pub mod paint_log;
 pub mod peek_backdrop;
 pub mod pinned_grid;
 pub mod pinned_split;
+pub mod profile_wheel;
 pub mod resize;
 pub mod row_look;
 pub mod scroll_edge;

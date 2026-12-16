@@ -1,0 +1,646 @@
+use std::collections::HashMap;
+use std::f32::consts::FRAC_PI_2;
+use std::time::{Duration, Instant};
+
+use ardia_state::ProfileId;
+use ardia_theme::motion::{Spring, SpringCurve};
+use ardia_theme::tokens::radius;
+use gpui::{
+    AnyElement, BoxShadow, FontWeight, Hsla, MouseButton, SharedString, deferred, div, point,
+    prelude::*,
+};
+
+use crate::msg::{MenuTarget, Msg};
+use crate::primitives::a11y::Accessible;
+use crate::primitives::theme_bridge::hsla;
+use crate::scale::px;
+use crate::sidebar::motion_clock;
+use crate::window::chrome::Chrome;
+
+pub const TILE: f32 = 28.0;
+pub const SIDE_SLOTS: f32 = 3.0;
+const EDGE_GAP: f32 = 6.0;
+const STEP: f32 = 0.27;
+const RADIUS: f32 = 118.0;
+const TOP_LIFT: f32 = 110.0;
+const PAD: f32 = 20.0;
+const LABEL_ROOM: f32 = 30.0;
+const NOTCH: f32 = 34.0;
+const LINE: f32 = 16.0;
+const SWELL: f32 = 0.22;
+const STAGGER: f32 = 0.016;
+const OPEN_AFTER: Duration = Duration::from_millis(50);
+const CLOSE_AFTER: Duration = Duration::from_millis(160);
+const SNAP_AFTER: Duration = Duration::from_millis(120);
+const REVEAL: Spring = Spring::new(0.42, 1.0);
+const HIDE: Spring = Spring::new(0.3, 1.0);
+const GLIDE: Spring = Spring::new(0.34, 1.0);
+const HOVER: Spring = Spring::new(0.26, 1.0);
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Slot {
+    pub x: f32,
+    pub y: f32,
+    pub scale: f32,
+    pub opacity: f32,
+    pub haze: f32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Dot {
+    pub x: f32,
+    pub y: f32,
+    pub size: f32,
+    pub color: Hsla,
+}
+
+pub fn reach(distance: f32, side: f32) -> f32 {
+    let x = ((side + 1.5 - distance) / 1.8).clamp(0.0, 1.0);
+    x * x * (3.0 - 2.0 * x)
+}
+
+pub fn side_slots(width: f32) -> f32 {
+    let room = (width / 2.0 - TILE / 2.0 - EDGE_GAP) / RADIUS;
+    (room.clamp(0.0, 1.0).asin() / STEP)
+        .floor()
+        .clamp(1.0, SIDE_SLOTS)
+}
+
+pub fn slot(offset: f32, center_x: f32, dot_y: f32, side: f32) -> Slot {
+    let radius = RADIUS;
+    let reach_end = side + 1.6;
+    let angle = FRAC_PI_2 - offset.clamp(-reach_end, reach_end) * STEP;
+    let hub = dot_y - TOP_LIFT + radius;
+    let shown = reach(offset.abs(), side);
+    Slot {
+        x: center_x + radius * angle.cos(),
+        y: hub - radius * angle.sin(),
+        scale: 0.5 + 0.5 * shown,
+        opacity: shown,
+        haze: 1.0 - shown,
+    }
+}
+
+pub fn scroll_bounds(count: usize, side: f32) -> (f32, f32) {
+    let last = count.saturating_sub(1) as f32;
+    let middle = last / 2.0;
+    (side.min(middle), (last - side).max(middle))
+}
+
+pub fn home(count: usize, active: usize, side: f32) -> f32 {
+    let (low, high) = scroll_bounds(count, side);
+    (active as f32).clamp(low, high)
+}
+
+#[derive(Clone, Copy)]
+struct Glide {
+    from: f32,
+    to: f32,
+    start: Instant,
+    curve: Option<SpringCurve>,
+}
+
+impl Glide {
+    fn at(value: f32, now: Instant) -> Self {
+        Glide {
+            from: value,
+            to: value,
+            start: now,
+            curve: None,
+        }
+    }
+
+    fn value(&self, now: Instant) -> f32 {
+        let Some(curve) = self.curve.filter(|_| !motion_clock::still()) else {
+            return self.to;
+        };
+        if now < self.start {
+            return self.from;
+        }
+        let seconds = now.duration_since(self.start).as_secs_f64();
+        if seconds >= curve.settling_time(0.001) {
+            return self.to;
+        }
+        self.from + (self.to - self.from) * curve.value(seconds, 0.0) as f32
+    }
+
+    fn running(&self, now: Instant) -> bool {
+        self.curve.is_some_and(|curve| {
+            !motion_clock::still()
+                && (now < self.start
+                    || now.duration_since(self.start).as_secs_f64() < curve.settling_time(0.001))
+        })
+    }
+
+    fn toward(&mut self, to: f32, now: Instant, delay: f32, spring: Spring) {
+        if (self.to - to).abs() < 1e-4 {
+            return;
+        }
+        self.from = self.value(now);
+        self.to = to;
+        self.start = now + Duration::from_secs_f32(delay.max(0.0));
+        self.curve = Some(spring.snapshot());
+    }
+}
+
+struct Wheel {
+    open: bool,
+    want: Option<(bool, Instant)>,
+    over_dots: bool,
+    over_panel: bool,
+    reveal: Vec<Glide>,
+    swell: Vec<Glide>,
+    label: Glide,
+    scroll: Glide,
+    scroll_to: f32,
+    spun: Option<Instant>,
+    hot: Option<usize>,
+    count: usize,
+    side: f32,
+}
+
+impl Default for Wheel {
+    fn default() -> Self {
+        let now = motion_clock::now();
+        Wheel {
+            open: false,
+            want: None,
+            over_dots: false,
+            over_panel: false,
+            reveal: Vec::new(),
+            swell: Vec::new(),
+            label: Glide::at(0.0, now),
+            scroll: Glide::at(0.0, now),
+            scroll_to: 0.0,
+            spun: None,
+            hot: None,
+            count: 0,
+            side: SIDE_SLOTS,
+        }
+    }
+}
+
+impl Wheel {
+    fn aim(&mut self, now: Instant) {
+        let want = if self.open {
+            self.over_panel
+        } else {
+            self.over_dots
+        };
+        if want == self.open {
+            self.want = None;
+        } else if self.want.map(|(w, _)| w) != Some(want) {
+            let wait = if want { OPEN_AFTER } else { CLOSE_AFTER };
+            self.want = Some((want, now + wait));
+        }
+    }
+
+    fn settle(&mut self, count: usize, side: f32, active: usize, allowed: bool, now: Instant) {
+        if self.reveal.len() != count {
+            let at = if self.open { 1.0 } else { 0.0 };
+            self.reveal = vec![Glide::at(at, now); count];
+            self.swell = vec![Glide::at(0.0, now); count];
+        }
+        self.count = count;
+        self.side = side;
+        if !allowed {
+            self.over_dots = false;
+            self.over_panel = false;
+            self.want = None;
+            if self.open {
+                self.set_open(false, active, now);
+            }
+        }
+        if let Some((want, at)) = self.want
+            && now >= at
+        {
+            self.want = None;
+            self.set_open(want, active, now);
+        }
+        if let Some(at) = self.spun
+            && now >= at + SNAP_AFTER
+        {
+            self.spun = None;
+            let (low, high) = scroll_bounds(count, side);
+            self.scroll_to = self.scroll_to.round().clamp(low, high);
+            self.scroll.toward(self.scroll_to, now, 0.0, GLIDE);
+        }
+    }
+
+    fn set_open(&mut self, open: bool, active: usize, now: Instant) {
+        self.open = open;
+        self.over_panel = open;
+        if open {
+            let start = home(self.count, active, self.side);
+            self.scroll = Glide::at(start, now);
+            self.scroll_to = start;
+        }
+        let at = self.scroll.value(now);
+        let far = self.side + 1.5;
+        for (index, glide) in self.reveal.iter_mut().enumerate() {
+            let order = (index as f32 - at).abs().min(far);
+            let (target, delay, spring) = if open {
+                (1.0, order * STAGGER, REVEAL)
+            } else {
+                (0.0, (far - order) * STAGGER * 0.45, HIDE)
+            };
+            glide.toward(target, now, delay, spring);
+        }
+        if !open {
+            self.heat(None, now);
+        }
+    }
+
+    fn heat(&mut self, hot: Option<usize>, now: Instant) {
+        self.hot = hot;
+        for (index, glide) in self.swell.iter_mut().enumerate() {
+            let target = hot.map_or(0.0, |h| {
+                let d = index as f32 - h as f32;
+                SWELL * (-(d * d) / 0.6).exp()
+            });
+            glide.toward(target, now, 0.0, HOVER);
+        }
+        let label = if hot.is_some() { 1.0 } else { 0.0 };
+        self.label.toward(label, now, 0.0, HOVER);
+    }
+
+    fn spin(&mut self, delta: f32, lines: bool, now: Instant) {
+        if !self.open || delta == 0.0 {
+            return;
+        }
+        let (low, high) = scroll_bounds(self.count, self.side);
+        self.scroll_to = (self.scroll_to + delta / NOTCH).clamp(low - 0.45, high + 0.45);
+        if lines {
+            self.scroll.toward(self.scroll_to, now, 0.0, GLIDE);
+        } else {
+            self.scroll = Glide::at(self.scroll_to, now);
+        }
+        self.spun = Some(now);
+    }
+
+    fn shown(&self, now: Instant) -> bool {
+        self.open || self.reveal.iter().any(|g| g.value(now) > 0.001)
+    }
+
+    fn moving(&self, now: Instant) -> bool {
+        self.want.is_some()
+            || self.spun.is_some()
+            || self.scroll.running(now)
+            || self.label.running(now)
+            || self.reveal.iter().any(|g| g.running(now))
+            || self.swell.iter().any(|g| g.running(now))
+    }
+}
+
+crate::window::forget::window_state! {
+    static WHEELS: HashMap<String, Wheel>;
+}
+
+fn with_wheel<R>(key: &str, f: impl FnOnce(&mut Wheel) -> R) -> R {
+    WHEELS.with(|wheels| f(wheels.borrow_mut().entry(key.to_owned()).or_default()))
+}
+
+pub fn over_dots(key: &str, over: bool) {
+    with_wheel(key, |w| {
+        w.over_dots = over;
+        w.aim(motion_clock::now());
+    });
+}
+
+pub fn shown(key: &str, now: Instant) -> bool {
+    with_wheel(key, |w| w.shown(now))
+}
+
+pub fn moving(key: &str, now: Instant) -> bool {
+    with_wheel(key, |w| w.moving(now))
+}
+
+fn lerp(a: f32, b: f32, t: f32) -> f32 {
+    a + (b - a) * t
+}
+
+fn blend(a: Hsla, b: Hsla, t: f32) -> Hsla {
+    let (a, b) = (a.to_rgb(), b.to_rgb());
+    Hsla::from(gpui::Rgba {
+        r: lerp(a.r, b.r, t),
+        g: lerp(a.g, b.g, t),
+        b: lerp(a.b, b.b, t),
+        a: lerp(a.a, b.a, t),
+    })
+}
+
+fn curve(from: (f32, f32), to: (f32, f32), t: f32) -> (f32, f32) {
+    let bend = (lerp(from.0, to.0, 0.22), lerp(from.1, to.1, 0.92));
+    let u = 1.0 - t;
+    (
+        u * u * from.0 + 2.0 * u * t * bend.0 + t * t * to.0,
+        u * u * from.1 + 2.0 * u * t * bend.1 + t * t * to.1,
+    )
+}
+
+struct Face {
+    id: ProfileId,
+    name: SharedString,
+    letter: SharedString,
+    ring: Hsla,
+    fill: Hsla,
+}
+
+fn faces(c: &Chrome, ids: &[ProfileId]) -> Vec<Face> {
+    ids.iter()
+        .map(|id| {
+            let profile = c.state.profile(id.as_str());
+            let name = profile.map_or_else(String::new, |p| p.name.clone());
+            let ring = profile.map_or(c.p.mark, |p| hsla(p.color.preset().spec().swatch));
+            let letter = profile
+                .and_then(|p| p.switcher_icon().map(str::to_owned))
+                .filter(|icon| crate::icon_picker::symbols::icon_symbol(Some(icon)).is_none())
+                .unwrap_or_else(|| {
+                    name.chars()
+                        .next()
+                        .map_or_else(String::new, |ch| ch.to_uppercase().collect())
+                });
+            Face {
+                id: id.clone(),
+                name: SharedString::from(name),
+                letter: SharedString::from(letter),
+                ring,
+                fill: Hsla {
+                    s: (ring.s * 0.9).min(0.9),
+                    l: 0.86,
+                    a: 1.0,
+                    ..ring
+                },
+            }
+        })
+        .collect()
+}
+
+pub fn wheel(
+    c: &Chrome,
+    ids: &[ProfileId],
+    active: usize,
+    dots: &[Dot],
+    width: f32,
+    keep_left: f32,
+    allowed: bool,
+) -> Option<AnyElement> {
+    let key = c.window.id.as_str().to_owned();
+    let now = motion_clock::now();
+    let count = ids.len().min(dots.len());
+    let side = side_slots(width);
+    let (open, reveal, swell, scroll, hot, label) = with_wheel(&key, |w| {
+        w.settle(count, side, active, allowed, now);
+        (
+            w.open,
+            w.reveal.iter().map(|g| g.value(now)).collect::<Vec<_>>(),
+            w.swell.iter().map(|g| g.value(now)).collect::<Vec<_>>(),
+            w.scroll.value(now),
+            w.hot,
+            w.label.value(now),
+        )
+    });
+    if count < 2 || !(open || reveal.iter().any(|t| *t > 0.001)) {
+        return None;
+    }
+    let center = (dots[0].x + dots[count - 1].x) / 2.0;
+    let dot_y = dots[0].y;
+    let faces = faces(c, ids);
+    let ink = gpui::hsla(0.0, 0.0, 0.15, 1.0);
+    let dark = c.p.dark;
+    let placed: Vec<(usize, Slot, (f32, f32), f32, f32)> = (0..count)
+        .map(|i| {
+            let s = slot(i as f32 - scroll, center, dot_y, side);
+            let t = reveal[i];
+            let at = curve((dots[i].x, dots[i].y), (s.x, s.y), t);
+            let size = lerp(dots[i].size, TILE * s.scale * (1.0 + swell[i]), t);
+            (i, s, at, size, t)
+        })
+        .collect();
+    let seen = placed.iter().filter(|(_, s, _, _, t)| s.opacity * t > 0.1);
+    let (mut x0, mut x1, mut y0) = (
+        dots[0].x - TILE / 2.0,
+        dots[count - 1].x + TILE / 2.0,
+        dot_y - TILE,
+    );
+    for (_, _, at, size, _) in seen {
+        x0 = x0.min(at.0 - size / 2.0);
+        x1 = x1.max(at.0 + size / 2.0);
+        y0 = y0.min(at.1 - size / 2.0);
+    }
+    let x0 = (x0 - PAD).max(keep_left);
+    let x1 = (x1 + PAD).min(width);
+    let y0 = y0 - LABEL_ROOM;
+    let bottom = ardia_theme::layout::sidebar::FOOTER_HEIGHT;
+    let mut order: Vec<usize> = (0..count).collect();
+    order.sort_by(|a, b| {
+        let da = (*a as f32 - scroll).abs() - if Some(*a) == hot { 99.0 } else { 0.0 };
+        let db = (*b as f32 - scroll).abs() - if Some(*b) == hot { 99.0 } else { 0.0 };
+        db.total_cmp(&da)
+    });
+    let tiles = order.into_iter().map(|i| {
+        let (_, s, at, size, t) = placed[i];
+        let face = &faces[i];
+        let fill = blend(dots[i].color, face.fill, t);
+        let corner = lerp(size / 2.0, radius::control() * size / TILE, t);
+        let haze = s.haze * t;
+        let lifted = 1.0 + swell[i] * 3.0;
+        let mut shadows = vec![BoxShadow {
+            color: face.ring.opacity(t),
+            offset: point(px(0.), px(0.)),
+            blur_radius: px(0.),
+            spread_radius: px(2.0 * t),
+            inset: true,
+        }];
+        if i == active {
+            shadows.push(BoxShadow {
+                color: c.p.text.opacity(0.9 * t),
+                offset: point(px(0.), px(0.)),
+                blur_radius: px(0.),
+                spread_radius: px(1.5 * t),
+                inset: false,
+            });
+        }
+        shadows.push(BoxShadow {
+            color: gpui::black().opacity(if dark { 0.4 } else { 0.18 } * t),
+            offset: point(px(0.), px(3.0 * t * lifted)),
+            blur_radius: px(8.0 * t * lifted),
+            spread_radius: px(0.),
+            inset: false,
+        });
+        if haze > 0.01 {
+            shadows.push(BoxShadow {
+                color: face.fill.opacity(0.55 * haze),
+                offset: point(px(0.), px(0.)),
+                blur_radius: px(10.0 * haze),
+                spread_radius: px(3.0 * haze),
+                inset: false,
+            });
+        }
+        let letter = ((t - 0.45) / 0.55).clamp(0.0, 1.0);
+        let key = key.clone();
+        let tile = div()
+            .id(SharedString::from(format!("profile-wheel:{}", face.id)))
+            .a11y_button(face.name.clone())
+            .absolute()
+            .left(px(at.0 - x0 - size / 2.0))
+            .top(px(at.1 - y0 - size / 2.0))
+            .size(px(size))
+            .rounded(px(corner))
+            .bg(fill)
+            .opacity(lerp(1.0, s.opacity, (t / 0.35).clamp(0.0, 1.0)))
+            .shadow(shadows)
+            .flex()
+            .items_center()
+            .justify_center()
+            .text_size(px(13.0 * size / TILE))
+            .font_weight(FontWeight::BOLD)
+            .text_color(ink.opacity(letter))
+            .child(face.letter.clone());
+        if !open || s.opacity < 0.35 {
+            return tile.into_any_element();
+        }
+        let hover_key = key.clone();
+        let emit = c.emit.clone();
+        let menu = c.emit.clone();
+        let window_id = c.window.id.clone();
+        let id = face.id.clone();
+        let menu_id = face.id.clone();
+        tile.cursor_pointer()
+            .on_hover(move |over, window, _| {
+                with_wheel(&hover_key, |w| {
+                    let now = motion_clock::now();
+                    if *over {
+                        w.heat(Some(i), now);
+                    } else if w.hot == Some(i) {
+                        w.heat(None, now);
+                    }
+                });
+                window.refresh();
+            })
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .on_click(move |_, window, cx| {
+                with_wheel(&key, |w| {
+                    w.over_dots = false;
+                    w.over_panel = false;
+                    w.want = Some((false, motion_clock::now()));
+                });
+                crate::sidebar::footer::page_to_profile(&window_id, &id, i, &emit, window, cx);
+            })
+            .on_mouse_down(MouseButton::Right, move |event, window, cx| {
+                cx.stop_propagation();
+                menu.send(
+                    Msg::Menu(Some((
+                        MenuTarget::ProfileItem(menu_id.clone()),
+                        event.position,
+                    ))),
+                    window,
+                    cx,
+                );
+            })
+            .into_any_element()
+    });
+    let tag = hot.filter(|_| open && label > 0.01).map(|h| {
+        let (_, _, at, size, _) = placed[h];
+        div()
+            .absolute()
+            .left(px(at.0 - x0 - 100.0))
+            .w(px(200.0))
+            .bottom(px(
+                bottom - y0 - (at.1 - y0 - size / 2.0) + 6.0 - (1.0 - label) * 4.0
+            ))
+            .flex()
+            .justify_center()
+            .opacity(label)
+            .child(crate::primitives::controls::tooltip_above_plate_raw(
+                faces[h].name.clone(),
+                &c.p,
+            ))
+    });
+    let hover_key = key.clone();
+    let spin_key = key.clone();
+    let root = div()
+        .id("profile-wheel")
+        .debug_selector(|| "profile-wheel".into())
+        .absolute()
+        .left(px(x0))
+        .top(px(y0))
+        .w(px((x1 - x0).max(0.0)))
+        .h(px(bottom - y0))
+        .when(open, |this| {
+            this.occlude()
+                .on_hover(move |over, window, _| {
+                    with_wheel(&hover_key, |w| {
+                        w.over_panel = *over;
+                        w.aim(motion_clock::now());
+                    });
+                    window.refresh();
+                })
+                .on_scroll(move |event, window, cx| {
+                    cx.stop_propagation();
+                    let lines = matches!(event.delta, gpui::ScrollDelta::Lines(_));
+                    let delta = event.delta.pixel_delta(px(LINE));
+                    let along = if delta.x.abs() > delta.y.abs() {
+                        delta.x
+                    } else {
+                        delta.y
+                    };
+                    let moved = -crate::scale::points(along);
+                    with_wheel(&spin_key, |w| w.spin(moved, lines, motion_clock::now()));
+                    window.refresh();
+                })
+        })
+        .children(tiles)
+        .children(tag);
+    Some(deferred(root).with_priority(1).into_any_element())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_wheel_shows_its_slots_and_fades_the_rest() {
+        assert_eq!(reach(0.0, 3.0), 1.0);
+        assert!(reach(3.0, 3.0) > 0.9);
+        assert!(reach(4.0, 3.0) > 0.1 && reach(4.0, 3.0) < 0.3);
+        assert_eq!(reach(5.0, 3.0), 0.0);
+    }
+
+    #[test]
+    fn the_centre_slot_sits_highest_and_the_ends_mirror() {
+        let top = slot(0.0, 140.0, 400.0, 3.0);
+        let left = slot(-3.0, 140.0, 400.0, 3.0);
+        let right = slot(3.0, 140.0, 400.0, 3.0);
+        assert!((top.x - 140.0).abs() < 1e-3);
+        assert!((top.y - (400.0 - TOP_LIFT)).abs() < 1e-3);
+        assert!(left.y > top.y && (left.y - right.y).abs() < 1e-3);
+        assert!((140.0 - left.x - (right.x - 140.0)).abs() < 1e-3);
+    }
+
+    #[test]
+    fn a_narrow_sidebar_shows_fewer_slots_without_squeezing_them() {
+        assert_eq!(side_slots(280.0), 3.0);
+        assert_eq!(side_slots(190.0), 2.0);
+        for width in [160.0, 190.0, 240.0, 280.0, 400.0] {
+            let side = side_slots(width);
+            let edge = slot(side, width / 2.0, 400.0, side);
+            assert!(edge.x + TILE / 2.0 <= width, "{width}");
+            let next = slot(side - 1.0, width / 2.0, 400.0, side);
+            assert!(
+                (edge.x - next.x).hypot(edge.y - next.y) >= TILE + 2.0,
+                "{width}"
+            );
+        }
+    }
+
+    #[test]
+    fn scrolling_keeps_the_arc_full_and_opens_on_the_active_profile() {
+        assert_eq!(scroll_bounds(12, 3.0), (3.0, 8.0));
+        assert_eq!(scroll_bounds(4, 3.0), (1.5, 1.5));
+        assert_eq!(home(12, 0, 3.0), 3.0);
+        assert_eq!(home(12, 6, 3.0), 6.0);
+        assert_eq!(home(12, 11, 3.0), 8.0);
+        assert_eq!(home(12, 0, 2.0), 2.0);
+    }
+}
