@@ -237,7 +237,7 @@ fn fade_out_later(key: String, window: &mut Window, cx: &mut App) {
     if wait.is_zero() {
         return;
     }
-    crate::sidebar::hover_card::refresh_after(window, cx, wait, move |_| {
+    crate::sidebar::hover_card::refresh_once_faded(window, cx, now + wait, move |_| {
         with(&key, |s| {
             let done = s
                 .leaving

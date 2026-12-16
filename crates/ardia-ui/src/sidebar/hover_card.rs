@@ -240,6 +240,34 @@ pub(crate) fn refresh_after(
         .detach();
 }
 
+pub(crate) fn refresh_once_faded(
+    window: &mut Window,
+    cx: &mut App,
+    at: Instant,
+    then: impl FnOnce(&App) -> bool + 'static,
+) {
+    window
+        .spawn(cx, async move |cx| {
+            loop {
+                let Ok(left) = cx.update(|_, cx| {
+                    at.saturating_duration_since(crate::sidebar::motion_clock::now_in(cx))
+                }) else {
+                    return;
+                };
+                if left.is_zero() {
+                    break;
+                }
+                cx.background_executor().timer(left).await;
+            }
+            let _ = cx.update(|window, cx| {
+                if then(cx) {
+                    window.refresh();
+                }
+            });
+        })
+        .detach();
+}
+
 fn interrupt_state(window_key: &str) -> (bool, Option<LeaveHook>) {
     crate::media::volume::release_under(&mini_owner(window_key));
     let had = with_state(window_key, |s| {
@@ -349,7 +377,7 @@ pub fn dismiss(window_key: &str, window: &mut Window, cx: &mut App) {
     if wait.is_zero() {
         return;
     }
-    refresh_after(window, cx, wait, move |_| {
+    refresh_once_faded(window, cx, now + wait, move |_| {
         with_state(&key, |s| {
             if s.leave_generation == leave {
                 s.leaving = None;
@@ -1433,5 +1461,49 @@ mod tests {
         assert_eq!(card_address("", false), "");
         assert!(!card_address("https://github.com/a/b", false).contains('/'));
         assert!(card_address("https://github.com/a/b", true).contains("/a/b"));
+    }
+
+    struct Blank;
+
+    impl gpui::Render for Blank {
+        fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+            gpui::div()
+        }
+    }
+
+    #[gpui::test]
+    fn the_leave_fade_ends_on_the_motion_clock_not_the_executor(cx: &mut gpui::TestAppContext) {
+        let _clock = crate::tests::support::SteppedClock::start();
+        let key = "hover-card-leave-on-the-motion-clock";
+        let window = cx.add_window(|_, _| Blank);
+        let now = cx.update(|cx| crate::sidebar::motion_clock::now_in(cx));
+        with_state(key, |s| {
+            s.shown = Some(Shown {
+                tab: TabId::new("t"),
+                anchor: row(6., 200.),
+                generation: 1,
+                calendar_preview: false,
+            });
+            s.fade = Some(Fade::retarget(1.0, 1.0, now, false));
+        });
+        window
+            .update(cx, |_, window, cx| dismiss(key, window, cx))
+            .expect("open");
+        let leaving = || with_state(key, |s| s.leaving.is_some());
+        assert!(leaving(), "dismissing starts the leave fade");
+        let span = Duration::from_millis(HOVER_CARD_FADE_MS);
+        cx.executor().advance_clock(span * 3);
+        cx.run_until_parked();
+        assert!(
+            leaving(),
+            "the executor passing the fade's span alone keeps the card fading"
+        );
+        crate::sidebar::motion_clock::advance(span);
+        cx.executor().advance_clock(span);
+        cx.run_until_parked();
+        assert!(
+            !leaving(),
+            "the card leaves once the motion clock reaches the end of its fade"
+        );
     }
 }
