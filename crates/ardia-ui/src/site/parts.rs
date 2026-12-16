@@ -605,7 +605,7 @@ pub fn section_label(
     bottom: f32,
     accessory: Option<AnyElement>,
 ) -> AnyElement {
-    crate::primitives::controls::section_label(title, &c.p)
+    crate::primitives::controls::section_label(title, c.p)
         .spacing(top, bottom)
         .when_some(accessory, |label, accessory| label.accessory(accessory))
         .into_any_element()
