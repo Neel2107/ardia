@@ -96,7 +96,7 @@ pub(super) fn shortcut_key_fields(
     let id: &str = &entry.id;
     let recording = view.recording.as_deref() == Some(id);
     let hovered = view.hovered_shortcut.as_deref() == Some(id);
-    let record = PushButton::surface(
+    let record = PushButton::target(
         SharedString::from(format!("{prefix}:{id}")),
         format!(
             "{}, {}",
@@ -109,7 +109,6 @@ pub(super) fn shortcut_key_fields(
                 crate::i18n::tf("Shortcut {keys}", &[("keys", &entry.shown)])
             }
         ),
-        view.emit.click(Msg::Recording(Some(entry.id.clone()))),
     );
     let mut fields = vec![
         record
@@ -119,6 +118,7 @@ pub(super) fn shortcut_key_fields(
             .flex_col()
             .items_stretch()
             .cursor_pointer()
+            .on_click(view.emit.click(Msg::Recording(Some(entry.id.clone()))))
             .on_hover({
                 let emit = view.emit.clone();
                 let id = entry.id.clone();
