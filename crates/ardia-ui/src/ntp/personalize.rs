@@ -596,9 +596,9 @@ fn panel(
                                 .flex()
                                 .items_center()
                                 .justify_between()
-                                .when(!side_on, |this| this.opacity(OFF_OPACITY))
                                 .child(
                                     div()
+                                        .when(!side_on, |this| this.opacity(OFF_OPACITY))
                                         .text_size(
                                             px(crate::primitives::tokens::type_size::small()),
                                         )
@@ -611,6 +611,8 @@ fn panel(
                                         usize::from(corner.side == SidebarSide::Right),
                                         p,
                                     )
+                                    .label(SIDE)
+                                    .disabled(!side_on)
                                     .option("Left", None)
                                     .option("Right", None)
                                     .on_select(

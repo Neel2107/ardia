@@ -363,7 +363,6 @@ pub fn check_row(
     let p = c.p;
     let id: SharedString = id.into();
     let label_selector = format!("{id}-label");
-    let toggle = on_change.clone();
     let label: SharedString = label.into();
     crate::primitives::controls::Checkbox::row(ElementId::Name(id.clone()), label.clone(), value)
         .debug_selector(move || id.to_string())
@@ -372,12 +371,9 @@ pub fn check_row(
         .gap(px(space::M))
         .on_click(move |_, window, cx| {
             cx.stop_propagation();
-            toggle(!value, window, cx)
+            on_change(!value, window, cx)
         })
-        .child(
-            Checkbox::new("check-row-box", value, "", p)
-                .on_toggle(move |next, window, cx| on_change(next, window, cx)),
-        )
+        .child(Checkbox::new("check-row-box", value, "", p))
         .child(
             div()
                 .debug_selector(move || label_selector)

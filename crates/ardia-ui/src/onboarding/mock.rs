@@ -1063,7 +1063,7 @@ impl<'a> Kit<'a> {
         degrees: f32,
     ) -> AnyElement {
         let name = crate::primitives::symbol_glyphs::drawn_symbol_name(name);
-        let point = size * self.g.s;
+        let point = size * self.g.s * crate::scale::current();
         let tint = c(color);
         let fallback = self.glyph(&name, size, color, weight, boxed);
         if !crate::primitives::symbol_glyphs::has_symbol_renderer() {

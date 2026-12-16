@@ -3268,7 +3268,8 @@ fn inline_row(view: &SettingsWindowView, row: &'static Row) -> AnyElement {
             let control = options
                 .iter()
                 .fold(
-                    Segmented::new(SharedString::from(format!("choice:{key}")), selected, p),
+                    Segmented::new(SharedString::from(format!("choice:{key}")), selected, p)
+                        .label(row.title),
                     |control, (_, label)| control.option(*label, None),
                 )
                 .on_select(move |index, window, cx| {

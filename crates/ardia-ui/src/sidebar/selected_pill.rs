@@ -204,12 +204,12 @@ pub fn note_page_left(slot_key: &str, left: f32) {
     });
 }
 
-fn page_slide(slot_key: &str) -> f32 {
+fn page_bounds(slot_key: &str) -> (f32, f32) {
     PILLS.with(|cell| {
         cell.borrow()
             .get(slot_key)
-            .and_then(|state| Some(state.page_left? - state.painted_page_left?))
-            .unwrap_or(0.0)
+            .and_then(|state| Some((state.page_left?, state.painted_page_left?)))
+            .unwrap_or((0.0, 0.0))
     })
 }
 
@@ -427,14 +427,16 @@ pub fn selected_row_pill(c: &Chrome) -> Option<AnyElement> {
     let side = transition.side;
     let tab = c.state.tab(transition.tab.as_str())?.clone();
     let pose = transition.pose(now, still);
-    let opacity = pose.opacity;
-    let travel = pose.travel;
-    let scale_now = pose.scale;
     let running = transition.running(now, still);
     let width = PAD_LEFT + ICON + ICON_GAP + ARROW + PAD_RIGHT;
-    let view_left = f32::from(view.origin.x) + page_slide(&pill_key) * scale;
+    let (page_left, painted_left) = page_bounds(&pill_key);
+    let view_left = f32::from(view.origin.x) + (page_left - painted_left) * scale;
+    let stationary_left = f32::from(view.origin.x) - painted_left * scale;
     let view_width = f32::from(view.size.width);
-    let x = (view_width - width * scale) / 2.0;
+    let clip_left = view_left.max(stationary_left);
+    let clip_width =
+        ((view_left + view_width).min(stationary_left + view_width) - clip_left).max(0.0);
+    let x = view_left + (view_width - width * scale) / 2.0 - clip_left;
     let live_top = f32::from(view.origin.y)
         + match side {
             Side::Above => GAP * scale,
@@ -448,7 +450,7 @@ pub fn selected_row_pill(c: &Chrome) -> Option<AnyElement> {
         }
         state.resting_top.unwrap_or(live_top)
     });
-    let y = resting_top - f32::from(view.origin.y) + travel * scale;
+    let y = resting_top - f32::from(view.origin.y) + pose.travel * scale;
     let marks = row_look::row_marks(c.state, &tab);
     let favicon = c.favicon(&tab);
     let reveal_handle = handle;
@@ -460,8 +462,8 @@ pub fn selected_row_pill(c: &Chrome) -> Option<AnyElement> {
                 crate::bookmarks_bar::drop_on_floating_sidebar(c),
             )
         })
-        .opacity(opacity)
-        .scale(scale_now)
+        .opacity(pose.opacity)
+        .scale(pose.scale)
         .on_click(move |_, window, _| {
             ardia_telemetry::counts::count("selected_row_pill_presses");
             reveal(&reveal_handle, &reveal_key, &reveal_tab);
@@ -481,9 +483,9 @@ pub fn selected_row_pill(c: &Chrome) -> Option<AnyElement> {
                         .child(
                             div()
                                 .absolute()
-                                .left(gpui::px(view_left))
+                                .left(gpui::px(clip_left))
                                 .top(view.origin.y)
-                                .w(view.size.width)
+                                .w(gpui::px(clip_width))
                                 .h(view.size.height)
                                 .overflow_hidden()
                                 .child(

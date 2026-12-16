@@ -233,7 +233,7 @@ fn title(c: &Chrome, group: &TabGroup, label: SharedString) -> AnyElement {
     let color = group_title_color(c.look.dark, c.look.high_contrast);
     let mark = shared_mark(c, group);
     let size = c.points(type_size::body());
-    group_title(label, color, size, c.points(line_height::PROSE_BODY))
+    group_title(label, color, size, c.points(line_height::body()))
         .when_some(mark, |this, mark| {
             let tint = if mark == SharedMark::Error {
                 c.p.destructive

@@ -176,6 +176,12 @@ pub struct Slide {
 }
 
 impl Slide {
+    pub fn clear(&mut self) {
+        self.spans.clear();
+        self.shown = None;
+        self.edges = None;
+    }
+
     pub fn measured(&mut self, spans: Vec<Span>) -> bool {
         if self.spans == spans {
             return false;
@@ -258,7 +264,12 @@ impl RenderOnce for Segmented {
         let slide =
             window.use_keyed_state(press_key(&self.id, "slide"), cx, |_, _| Slide::default());
         let still = cx.reduce_motion();
-        let shown = slide.update(cx, |slide, _| slide.frame(selected, still, now));
+        let shown = if count == 0 {
+            slide.update(cx, |slide, _| slide.clear());
+            None
+        } else {
+            slide.update(cx, |slide, _| slide.frame(selected, still, now))
+        };
         if shown.is_some_and(|(_, running)| running) {
             window.request_animation_frame();
         }
@@ -396,6 +407,7 @@ impl RenderOnce for Segmented {
             .when(!wrap, |this| this.flex_none())
             .when(wrap, |this| this.max_w_full())
             .when(fill, |this| this.w_full())
+            .role(Role::RadioGroup)
             .when_some(track_label, |this, label| {
                 this.a11y(Role::RadioGroup, label)
             })
@@ -422,6 +434,7 @@ impl RenderOnce for Segmented {
                         .when(fill, |this| this.w_full())
                         .on_children_prepainted(move |bounds, window, cx| {
                             let Some(first) = bounds.first() else {
+                                measure.update(cx, |slide, _| slide.clear());
                                 return;
                             };
                             let origin = first.origin;

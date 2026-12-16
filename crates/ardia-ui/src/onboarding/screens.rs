@@ -264,11 +264,11 @@ impl OnboardingWindowView {
         fcx: &flow::Context,
         cx: &mut Context<Self>,
     ) -> Vec<Segment> {
-        let current = self.flow.resolve(key, fcx);
+        let current = normalize_number(self.flow.resolve(key, fcx));
         options
             .into_iter()
             .map(|(value, title)| {
-                let selected = value == current;
+                let selected = normalize_number(value.clone()) == current;
                 let chosen = value;
                 Segment {
                     image: None,

@@ -699,7 +699,8 @@ pub fn share_picker(c: &Chrome, tab: &TabId) -> Option<AnyElement> {
                                 "share-segments",
                                 Segment::ALL.iter().position(|s| *s == segment).unwrap_or(0),
                                 p,
-                            ),
+                            )
+                            .label("Share source"),
                             |seg, s| seg.option(s.title(), None),
                         )
                         .fill(true)

@@ -263,9 +263,10 @@ impl ReportSheetView {
             .child(
                 kinds
                     .iter()
-                    .fold(Segmented::new("report-kind", selected, p), |s, k| {
-                        s.option(k.title(), None)
-                    })
+                    .fold(
+                        Segmented::new("report-kind", selected, p).label("Report kind"),
+                        |s, k| s.option(k.title(), None),
+                    )
                     .on_select(move |i, _, _| {
                         if let Some(kind) = ReportKind::ALL.get(i) {
                             host.report_command(ReportCommand::SetKind(*kind));
