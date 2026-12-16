@@ -1421,11 +1421,9 @@ fn handoff_pill(c: &Chrome, page: Rect, tab: &TabId, card: &HandoffCard) -> AnyE
     };
     let cancel = PillButton::new("handoff-pill-cancel", "Cancel", p)
         .chip()
-        .keyboard()
         .on_click(c.emit.click(answer(false)));
     let done = PillButton::new("handoff-pill-done", "Done", p)
         .chip()
-        .keyboard()
         .on_click(c.emit.click(answer(true)));
     let width = HANDOFF_PILL_WIDTH.min((page.w - 2.0 * space::L).max(0.0));
     let left = (page.x + page.w - width - space::L).max(page.x);

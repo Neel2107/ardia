@@ -259,8 +259,10 @@ impl RenderOnce for Toggle {
         }
         let asks_first = self.asks_first;
         let handler = self.on_toggle.filter(|_| !self.disabled);
-        div()
-            .id(self.id)
+        let focus = keyboard_focus(&self.id, handler.is_some(), window, cx);
+        let focused = handler.is_some() && focus.is_focused(window);
+        let corner = capsule(m.height);
+        keyboard_only(div().id(self.id), &focus)
             .a11y_maybe(Role::Switch, self.label)
             .aria_disabled(self.disabled)
             .a11y_toggled(on)
@@ -287,31 +289,38 @@ impl RenderOnce for Toggle {
             .child(
                 div()
                     .relative()
-                    .w(px(m.width))
-                    .h(px(m.height))
-                    .rounded(px(capsule(m.height)))
-                    .bg(off_color)
-                    .overflow_hidden()
                     .child(
                         div()
-                            .absolute()
-                            .inset_0()
-                            .rounded(px(capsule(m.height)))
-                            .bg(on_color.opacity(progress)),
+                            .relative()
+                            .w(px(m.width))
+                            .h(px(m.height))
+                            .rounded(px(corner))
+                            .bg(off_color)
+                            .overflow_hidden()
+                            .child(
+                                div()
+                                    .absolute()
+                                    .inset_0()
+                                    .rounded(px(corner))
+                                    .bg(on_color.opacity(progress)),
+                            )
+                            .child(
+                                div()
+                                    .absolute()
+                                    .top(px(m.inset))
+                                    .left(px(m.inset + m.travel() * progress))
+                                    .size(px(m.knob))
+                                    .rounded(px(capsule(m.knob)))
+                                    .bg(self.p.knob)
+                                    .when_some(knob_border, |this, border| {
+                                        this.border(px(crate::primitives::tokens::HAIRLINE))
+                                            .border_color(border)
+                                    }),
+                            ),
                     )
-                    .child(
-                        div()
-                            .absolute()
-                            .top(px(m.inset))
-                            .left(px(m.inset + m.travel() * progress))
-                            .size(px(m.knob))
-                            .rounded(px(capsule(m.knob)))
-                            .bg(self.p.knob)
-                            .when_some(knob_border, |this, border| {
-                                this.border(px(crate::primitives::tokens::HAIRLINE))
-                                    .border_color(border)
-                            }),
-                    ),
+                    .when(focused, |this| {
+                        this.child(focus_ring(self.p.form_accent, corner, false))
+                    }),
             )
             .into_any_element()
     }

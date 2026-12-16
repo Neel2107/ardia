@@ -103,19 +103,32 @@ pub fn press_scaled<E: Styled>(element: E, scale: f32) -> E {
     }
 }
 
+struct Pressable {
+    element: Stateful<Div>,
+    shown: Interaction,
+    focused: bool,
+}
+
 fn interactive(
     id: ElementId,
     press_scale: Option<f32>,
+    activatable: bool,
     window: &mut Window,
     cx: &mut App,
     shown: impl FnOnce(bool, bool) -> bool,
     instant: bool,
-) -> (Stateful<Div>, Interaction) {
+) -> Pressable {
+    let focus = keyboard_focus(&id, activatable, window, cx);
+    let focused = activatable && focus.is_focused(window);
     let state = press_state(&id, window, cx);
-    let interaction = resolve_interaction(&state, press_scale, shown, instant, window, cx);
-    let element = track_press(div().id(id), &state)
+    let shown = resolve_interaction(&state, press_scale, shown, instant, window, cx);
+    let element = keyboard_only(track_press(div().id(id), &state), &focus)
         .child(crate::primitives::hover_fill::bounds_probe(&state));
-    (element, interaction)
+    Pressable {
+        element,
+        shown,
+        focused,
+    }
 }
 
 fn block_disabled_mouse(element: Stateful<Div>, enabled: bool) -> Stateful<Div> {
@@ -187,6 +200,7 @@ pub struct IconButton {
     centres_ink: bool,
     selector: Option<&'static str>,
     bar: Option<Box<Look>>,
+    ring: Hsla,
 }
 
 pub(crate) struct MediaButton {
@@ -324,6 +338,7 @@ impl IconButton {
             centres_ink: false,
             selector: None,
             bar: None,
+            ring: p.form_accent,
         }
     }
 
@@ -470,9 +485,15 @@ impl IconButton {
         let enabled = self.activity.enabled();
         let ink = self.ink();
         let toggled = self.toggled.filter(|_| !self.activity.disabled);
-        let (element, shown) = interactive(
+        let handler = self.on_click.filter(|_| enabled);
+        let Pressable {
+            element,
+            shown,
+            focused,
+        } = interactive(
             self.id,
             None,
+            handler.is_some(),
             window,
             cx,
             |hovered, pressed| (enabled && (hovered || pressed)) || toggled.is_some(),
@@ -490,7 +511,6 @@ impl IconButton {
             .filter(|text| self.label.as_ref().is_some_and(|label| label != *text))
             .cloned();
         let label = self.label.or(tip);
-        let handler = self.on_click.filter(|_| enabled);
         let selector = self.selector;
         block_disabled_mouse(clicks(element, handler, label), enabled)
             .when_some(description, |this, text| this.aria_description(text))
@@ -555,6 +575,9 @@ impl IconButton {
                         }
                     }
                 }
+            })
+            .when(focused, |this| {
+                this.child(focus_ring(self.ring, self.radius, false))
             })
     }
 }
@@ -627,7 +650,6 @@ pub struct PillButton {
     tone: PillTone,
     primary: bool,
     activity: ButtonActivity,
-    keyboard: bool,
     p: Palette,
     bar: Option<Box<Look>>,
     leading: Option<Icon>,
@@ -646,7 +668,6 @@ impl PillButton {
             tone: PillTone::Prompt,
             primary: false,
             activity: ButtonActivity::default(),
-            keyboard: false,
             p: *p,
             bar: None,
             leading: None,
@@ -688,11 +709,6 @@ impl PillButton {
 
     pub fn selector(mut self, name: &'static str) -> Self {
         self.selector = Some(name);
-        self
-    }
-
-    pub fn keyboard(mut self) -> Self {
-        self.keyboard = true;
         self
     }
 
@@ -739,13 +755,15 @@ impl PillButton {
         let tone = self.tone;
         let enabled = self.activity.enabled();
         let (height, corner) = self.metrics();
-        let focus = self
-            .keyboard
-            .then(|| keyboard_focus(&self.id, enabled, window, cx));
-        let ring = focus.as_ref().is_some_and(|focus| focus.is_focused(window));
-        let (element, shown) = interactive(
+        let handler = self.on_click.filter(|_| enabled);
+        let Pressable {
+            element,
+            shown,
+            focused,
+        } = interactive(
             self.id,
             (enabled && tone != PillTone::Bar).then_some(CONTROL_PRESS_SCALE),
+            handler.is_some(),
             window,
             cx,
             |hovered, pressed| enabled && (hovered || pressed),
@@ -831,35 +849,24 @@ impl PillButton {
                 body.child(button_spinner(ink))
             });
         let tip = self.icon_only.then(|| self.title.clone());
-        block_disabled_mouse(
-            clicks(element, self.on_click.filter(|_| enabled), Some(self.title)),
-            enabled,
-        )
-        .when_some(selector, |this, name| {
-            this.debug_selector(move || name.into())
-        })
-        .when(secondary.is_some_and(|bar| bar.glass), |this| {
-            this.group(GLASS_CONTROL_GROUP)
-        })
-        .when_some(tip, |this, text| this.tooltip(tooltip(text, &self.p)))
-        .when_some(focus, |this, focus| {
-            this.track_focus(&focus)
-                .on_key_down(|event: &gpui::KeyDownEvent, _, cx| {
-                    if presses_focused_button(&event.keystroke) {
-                        cx.stop_propagation();
-                    }
-                })
-        })
-        .map(|button| self.activity.accessibility(button))
-        .flex_none()
-        .relative()
-        .when(self.activity.disabled && tone != PillTone::Bar, |this| {
-            this.opacity(DISABLED_OPACITY)
-        })
-        .child(press_scaled(body, shown.scale))
-        .when(ring, |this| {
-            this.child(focus_ring(self.p.form_accent, corner, false))
-        })
+        block_disabled_mouse(clicks(element, handler, Some(self.title)), enabled)
+            .when_some(selector, |this, name| {
+                this.debug_selector(move || name.into())
+            })
+            .when(secondary.is_some_and(|bar| bar.glass), |this| {
+                this.group(GLASS_CONTROL_GROUP)
+            })
+            .when_some(tip, |this, text| this.tooltip(tooltip(text, &self.p)))
+            .map(|button| self.activity.accessibility(button))
+            .flex_none()
+            .relative()
+            .when(self.activity.disabled && tone != PillTone::Bar, |this| {
+                this.opacity(DISABLED_OPACITY)
+            })
+            .child(press_scaled(body, shown.scale))
+            .when(focused, |this| {
+                this.child(focus_ring(self.p.form_accent, corner, false))
+            })
     }
 }
 
@@ -918,9 +925,15 @@ impl StepperButton {
     fn stock(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let enabled = !self.disabled;
         let p = self.p;
-        let (element, shown) = interactive(
+        let handler = self.on_click.filter(|_| enabled);
+        let Pressable {
+            element,
+            shown,
+            focused,
+        } = interactive(
             self.id,
             Some(ICON_PRESS_SCALE),
+            handler.is_some(),
             window,
             cx,
             |hovered, pressed| enabled && (hovered || pressed),
@@ -932,38 +945,34 @@ impl StepperButton {
             p.control_hover
         };
         let tip = self.tip;
-        block_disabled_mouse(
-            clicks(
-                element,
-                self.on_click.filter(|_| enabled),
-                Some(tip.clone()),
-            ),
-            enabled,
-        )
-        .aria_disabled(!enabled)
-        .relative()
-        .flex_none()
-        .w(px(self.width))
-        .h(px(self.height))
-        .flex()
-        .items_center()
-        .justify_center()
-        .when(!enabled, |this| this.opacity(DISABLED_OPACITY))
-        .children(hover_swap(shown, p.control, fill, radius::badge()))
-        .child(div().relative().child(scaled_glyph(
-            self.glyph,
-            STEPPER_GLYPH,
-            STEPPER_GLYPH_BOX,
-            p.icon,
-            shown.scale,
-            SymbolWeight::Semibold,
-        )))
-        .child(border_layer(
-            p.control_border,
-            BORDER_WIDTH,
-            radius::badge(),
-        ))
-        .tooltip(tooltip(tip, &p))
+        block_disabled_mouse(clicks(element, handler, Some(tip.clone())), enabled)
+            .aria_disabled(!enabled)
+            .relative()
+            .flex_none()
+            .w(px(self.width))
+            .h(px(self.height))
+            .flex()
+            .items_center()
+            .justify_center()
+            .when(!enabled, |this| this.opacity(DISABLED_OPACITY))
+            .children(hover_swap(shown, p.control, fill, radius::badge()))
+            .child(div().relative().child(scaled_glyph(
+                self.glyph,
+                STEPPER_GLYPH,
+                STEPPER_GLYPH_BOX,
+                p.icon,
+                shown.scale,
+                SymbolWeight::Semibold,
+            )))
+            .child(border_layer(
+                p.control_border,
+                BORDER_WIDTH,
+                radius::badge(),
+            ))
+            .when(focused, |this| {
+                this.child(focus_ring(p.form_accent, radius::badge(), false))
+            })
+            .tooltip(tooltip(tip, &p))
     }
 }
 
@@ -1002,9 +1011,14 @@ impl CloseButton {
 impl CloseButton {
     fn stock(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let p = self.p;
-        let (element, shown) = interactive(
+        let Pressable {
+            element,
+            shown,
+            focused,
+        } = interactive(
             self.id,
             Some(ICON_PRESS_SCALE),
+            self.on_click.is_some(),
             window,
             cx,
             |hovered, _| hovered,
@@ -1027,6 +1041,9 @@ impl CloseButton {
                 shown.scale,
                 SymbolWeight::Semibold,
             )))
+            .when(focused, |this| {
+                this.child(focus_ring(p.form_accent, radius::badge(), false))
+            })
     }
 }
 
@@ -1091,6 +1108,8 @@ impl Badge {
 
 mod badge_face;
 mod bar;
+#[cfg(test)]
+mod keyboard_tests;
 mod slots;
 
 pub use bar::bar_pill_width;
@@ -1340,11 +1359,14 @@ impl PushButton {
         let look = push_look(&self.p, kind);
         let link = kind == ButtonKind::Link;
         let swaps = look.hover.is_some();
-        let focus = keyboard_focus(&self.id, enabled, window, cx);
-        let ring = focus.is_focused(window);
-        let (element, shown) = interactive(
+        let Pressable {
+            element,
+            shown,
+            focused,
+        } = interactive(
             self.id,
             enabled.then_some(CONTROL_PRESS_SCALE),
+            enabled && self.on_click.is_some(),
             window,
             cx,
             |hovered, pressed| enabled && swaps && (hovered || pressed),
@@ -1414,12 +1436,6 @@ impl PushButton {
                 })
             });
         block_disabled_mouse(clicks(element, on_click, Some(self.label)), enabled)
-            .track_focus(&focus)
-            .on_key_down(|event: &gpui::KeyDownEvent, _, cx| {
-                if presses_focused_button(&event.keystroke) {
-                    cx.stop_propagation();
-                }
-            })
             .map(|button| self.activity.accessibility(button))
             .flex_none()
             .relative()
@@ -1427,7 +1443,7 @@ impl PushButton {
                 this.opacity(DISABLED_OPACITY)
             })
             .child(press_scaled(body, shown.scale))
-            .when(ring, |this| {
+            .when(focused, |this| {
                 this.child(focus_ring(self.p.form_accent, corner, link))
             })
     }
@@ -1457,7 +1473,7 @@ pub fn presses_focused_button(keystroke: &gpui::Keystroke) -> bool {
 pub(crate) fn keyboard_only(element: Stateful<Div>, focus: &gpui::FocusHandle) -> Stateful<Div> {
     element
         .track_focus(focus)
-        .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
+        .on_any_mouse_down(|_, window, _| window.prevent_default())
         .on_key_down(|event: &gpui::KeyDownEvent, _, cx| {
             if presses_focused_button(&event.keystroke) {
                 cx.stop_propagation();
