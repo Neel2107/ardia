@@ -624,7 +624,8 @@ fn live_item_row(x: &Ctx, item: &Item, in_stack: bool) -> AnyElement {
             let emit = c.emit.clone();
             let window_id = c.window.id.clone();
             crate::sidebar::hover_card::attach_card(row, c, &card_key, width, hover, move || {
-                crate::primitives::controls::hover_card(width, &p)
+                crate::primitives::controls::hover_card(&p)
+                    .w(px(width))
                     .child(div().p(px(ardia_theme::tokens::space::L)).child(
                         crate::live::card::live_item_card(
                             &crate::live::card::CardContext {

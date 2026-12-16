@@ -6,7 +6,7 @@ use gpui::{
 };
 
 use crate::look::Palette;
-use crate::primitives::controls::{ButtonKind, PUSH_HEIGHT, PushButton, shadow};
+use crate::primitives::controls::{ButtonKind, PUSH_HEIGHT, PushButton};
 use crate::primitives::icons::{Icon, icon};
 use crate::scale::px;
 

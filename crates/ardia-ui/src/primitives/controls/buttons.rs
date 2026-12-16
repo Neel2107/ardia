@@ -4,8 +4,8 @@ use std::time::Duration;
 
 use crate::scale::px;
 use ardia_theme::tokens::{
-    DISABLED_OPACITY, FontWeight as Weight, IconButtonSize, TypeSize, bar_button, capsule,
-    hairline, pill_height, radius, space,
+    DISABLED_OPACITY, IconButtonSize, TypeSize, bar_button, capsule, hairline, pill_height, radius,
+    space,
 };
 use gpui::{
     AnyElement, App, ClickEvent, Div, ElementId, FontWeight, Hsla, IntoElement, MouseButton,
@@ -38,9 +38,6 @@ pub const CHIP_DIM: f32 = 0.85;
 pub const PANEL_CLOSE_BOX: f32 = 22.0;
 pub const PANEL_CLOSE_GLYPH: f32 = PUSH_GLYPH;
 pub const PANEL_CLOSE_GLYPH_BOX: f32 = 14.0;
-fn weight(token: Weight) -> FontWeight {
-    FontWeight(f32::from(token.value()))
-}
 
 fn fill_layer(color: Hsla, corner: f32) -> Div {
     div()
@@ -805,20 +802,20 @@ impl PillButton {
                     .px(px(space::M))
                     .when(look.dim, |this| this.opacity(CHIP_DIM))
                     .text_size(px(TypeSize::Small.points()))
-                    .font_weight(weight(Weight::Medium)),
+                    .font_weight(FontWeight::MEDIUM),
                 PillTone::Prompt => this
                     .px(px(space::L))
                     .text_size(px(TypeSize::Body.points()))
-                    .font_weight(weight(Weight::Medium)),
+                    .font_weight(FontWeight::MEDIUM),
                 PillTone::Bar => this
                     .min_w(px(self.min_width.max(height)))
                     .gap(px(space::S))
                     .text_size(px(TypeSize::Body.points()))
-                    .font_weight(weight(if self.primary {
-                        Weight::Semibold
+                    .font_weight(if self.primary {
+                        FontWeight::SEMIBOLD
                     } else {
-                        Weight::Regular
-                    }))
+                        FontWeight::NORMAL
+                    })
                     .map(|this| {
                         if self.icon_only {
                             this.w(px(height))
@@ -1061,10 +1058,10 @@ pub enum BadgeSize {
 }
 
 impl BadgeSize {
-    pub const fn metrics(self) -> (f32, TypeSize, Weight) {
+    pub const fn metrics(self) -> (f32, TypeSize, FontWeight) {
         match self {
-            BadgeSize::S => (14.0, TypeSize::Badge, Weight::Bold),
-            BadgeSize::M => (18.0, TypeSize::Tiny, Weight::Semibold),
+            BadgeSize::S => (14.0, TypeSize::Badge, FontWeight::BOLD),
+            BadgeSize::M => (18.0, TypeSize::Tiny, FontWeight::SEMIBOLD),
         }
     }
 }
@@ -1533,7 +1530,7 @@ impl KeyCap {
             .items_center()
             .justify_center()
             .text_size(px(TypeSize::Caption.points()))
-            .font_weight(weight(Weight::Medium))
+            .font_weight(FontWeight::MEDIUM)
             .text_color(p.text_secondary)
             .child(key)
     }
@@ -1655,7 +1652,7 @@ impl RenderOnce for KeyCap {
                     .items_center()
                     .justify_center()
                     .text_size(px(TypeSize::Small.points() * scale))
-                    .font_weight(weight(Weight::Regular))
+                    .font_weight(FontWeight::NORMAL)
                     .text_color(ink)
                     .whitespace_nowrap()
                     .child(SharedString::from(key.to_owned()))
@@ -1814,11 +1811,11 @@ mod tests {
     fn badges_use_semantic_colors_and_sizes() {
         assert_eq!(
             BadgeSize::S.metrics(),
-            (14.0, TypeSize::Badge, Weight::Bold)
+            (14.0, TypeSize::Badge, FontWeight::BOLD)
         );
         assert_eq!(
             BadgeSize::M.metrics(),
-            (18.0, TypeSize::Tiny, Weight::Semibold)
+            (18.0, TypeSize::Tiny, FontWeight::SEMIBOLD)
         );
         for p in palettes() {
             assert_eq!(

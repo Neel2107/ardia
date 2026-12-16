@@ -18,7 +18,7 @@ mod shell;
 
 use ardia_state::omnibox::url::encode_uri_component;
 use ardia_state::{BrowserState, TabId, WindowId};
-use gpui::{AnyElement, IntoElement};
+use gpui::{AnyElement, IntoElement, Styled};
 
 use crate::chrome_slots::{self, SlotId};
 use crate::primitives::icons::Icon;

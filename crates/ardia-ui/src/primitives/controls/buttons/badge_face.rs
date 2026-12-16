@@ -2,7 +2,15 @@ use super::*;
 
 impl Badge {
     pub(crate) fn toolbar(text: SharedString, fill: Hsla, ink: Hsla) -> Div {
-        face(text, fill, ink, 11., TypeSize::Badge, Weight::Semibold, 2.5)
+        face(
+            text,
+            fill,
+            ink,
+            11.,
+            TypeSize::Badge,
+            FontWeight::SEMIBOLD,
+            2.5,
+        )
     }
 }
 
@@ -20,7 +28,7 @@ fn face(
     ink: Hsla,
     height: f32,
     size: TypeSize,
-    weight_token: Weight,
+    weight_token: FontWeight,
     padding: f32,
 ) -> Div {
     div()
@@ -34,7 +42,7 @@ fn face(
         .bg(fill)
         .text_size(px(size.points()))
         .line_height(px(size.line_height()))
-        .font_weight(weight(weight_token))
+        .font_weight(weight_token)
         .font_features(crate::primitives::fade_label::tabular_digits())
         .text_color(ink)
         .whitespace_nowrap()

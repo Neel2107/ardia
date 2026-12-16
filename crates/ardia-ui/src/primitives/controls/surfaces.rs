@@ -562,7 +562,7 @@ pub fn card_surface<E: Styled>(element: E, tone: CardTone, p: &Palette) -> E {
         .bg(fill)
         .border(px(0.5))
         .border_color(p.panel_border)
-        .shadow(vec![level_shadow(p.card_shadow, &shadow::CARD)])
+        .shadow(vec![level_shadow(p.card_shadow, &shadow::POPOVER)])
 }
 
 pub enum HoverCardLayout {
