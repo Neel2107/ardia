@@ -8,7 +8,7 @@ use gpui::{
 };
 
 use super::{OPENER_HOLD, Player, session_title, with_motion};
-use crate::primitives::controls::{focus_ring, keyboard_focus, keyboard_only};
+use crate::primitives::controls::{IconButton, focus_ring, keyboard_focus, keyboard_only};
 use crate::scale::px;
 use crate::window::chrome::Chrome;
 
@@ -71,6 +71,45 @@ pub(super) fn keyboard_switch(
         enabled,
         corner,
         ring: c.p.form_accent,
+        holds,
+    }
+    .into_any_element()
+}
+
+#[derive(IntoElement)]
+struct KeyboardButton {
+    id: gpui::ElementId,
+    button: IconButton,
+    palette: crate::look::Palette,
+    enabled: bool,
+    holds: Option<(String, usize)>,
+}
+
+impl RenderOnce for KeyboardButton {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let focus = keyboard_focus(&self.id, self.enabled, window, cx);
+        let focused = self.enabled && focus.is_focused(window);
+        if let Some((motion_key, index)) = &self.holds
+            && with_motion(motion_key, |m| m.hold_row(*index, focused))
+        {
+            window.request_animation_frame();
+        }
+        self.button.keyboard(focus, &self.palette)
+    }
+}
+
+pub(super) fn keyboard_button(
+    c: &Chrome,
+    id: gpui::ElementId,
+    button: IconButton,
+    enabled: bool,
+    holds: Option<(String, usize)>,
+) -> AnyElement {
+    KeyboardButton {
+        id,
+        button,
+        palette: *c.p,
+        enabled,
         holds,
     }
     .into_any_element()

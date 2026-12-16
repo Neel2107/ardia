@@ -3133,7 +3133,7 @@ pub fn kept_site_rows(view: &SettingsWindowView) -> Vec<AnyElement> {
                                 Icon::Trash,
                                 &p,
                             )
-                            .size(ardia_theme::tokens::icon_button::S)
+                            .size(ardia_theme::tokens::icon_button::M)
                             .tooltip("Remove", &p)
                             .label(crate::i18n::tf("Remove {site}", &[("site", &site)]))
                             .on_click(view.emit.click(Msg::Command(SharedString::from(format!(
@@ -3945,7 +3945,7 @@ fn interface_size(view: &SettingsWindowView) -> AnyElement {
                             crate::primitives::icons::Icon::Undo,
                             &p,
                         )
-                        .size(ardia_theme::tokens::icon_button::M)
+                        .size(ardia_theme::tokens::icon_button::S)
                         .tooltip("Back to 100%", &p)
                         .on_click(view.emit.click(set("interfaceScale", 1.0))),
                     ),

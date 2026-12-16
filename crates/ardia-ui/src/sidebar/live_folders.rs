@@ -518,9 +518,7 @@ fn live_item_row(x: &Ctx, item: &Item, in_stack: bool) -> AnyElement {
     let slot_over = control
         .filter(|_| completion.is_none())
         .map(|(glyph_icon, tip, press)| {
-            IconButton::new(row_id("live-control", &hover_key), glyph_icon, c.p)
-                .size(icon_button::S)
-                .tooltip(tip, c.p)
+            row_look::close_button(row_id("live-control", &hover_key), glyph_icon, tip, c.p)
                 .on_click(move |e, w, cx| {
                     cx.stop_propagation();
                     press(e, w, cx);
@@ -763,26 +761,29 @@ fn stack_block(x: &Ctx, id: &str, repo: &str, items: &[Item]) -> (AnyElement, f3
     let short = repo.split('/').nth(1).unwrap_or(repo).to_owned();
     let key = GroupId::new(format!("stack:{}:{id}", x.folder.id));
     let hide = (!tab_open).then(|| {
-        IconButton::new(row_id("live-stack-hide", key.as_str()), Icon::XMark, c.p)
-            .size(icon_button::S)
-            .tooltip("Hide Stack Until Refresh", c.p)
-            .on_click({
-                let sink = Rc::clone(x.sink);
-                let folder = x.folder.id.clone();
-                let stack = id.to_owned();
-                move |_, w, cx| {
-                    cx.stop_propagation();
-                    sink(
-                        LiveCommand::HideStack {
-                            folder: folder.clone(),
-                            stack: stack.clone(),
-                        },
-                        w,
-                        cx,
-                    );
-                }
-            })
-            .into_any_element()
+        row_look::close_button(
+            row_id("live-stack-hide", key.as_str()),
+            Icon::XMark,
+            "Hide Stack Until Refresh",
+            c.p,
+        )
+        .on_click({
+            let sink = Rc::clone(x.sink);
+            let folder = x.folder.id.clone();
+            let stack = id.to_owned();
+            move |_, w, cx| {
+                cx.stop_propagation();
+                sink(
+                    LiveCommand::HideStack {
+                        folder: folder.clone(),
+                        stack: stack.clone(),
+                    },
+                    w,
+                    cx,
+                );
+            }
+        })
+        .into_any_element()
     });
     let header = list_row(
         c,
