@@ -21,7 +21,7 @@ use crate::look::Palette;
 use crate::msg::{Emit, Msg};
 use crate::ntp::motion::{Curve, SMOOTH, SNAPPY, Tween};
 use crate::primitives::controls::{
-    CloseButton, HoverCardLayout, IconButton, PillButton, animated_hover_card, shadow,
+    CloseButton, HoverCardLayout, PillButton, animated_hover_card, shadow,
 };
 use crate::primitives::icons::{Icon, icon};
 use crate::primitives::theme_bridge::hsla;
@@ -39,7 +39,7 @@ pub const ASK_ESTIMATED_HEIGHT: f32 = 118.0;
 pub const ASK_CLEAR_OF_BAR: f32 = 24.0;
 pub const CARD_RADIUS: f32 = radius::CARD;
 const CLOSE_INSET: f32 = ardia_theme::tokens::space::S;
-const NOTES_CLOSE_BOX: f32 = postcard::CLOSE.box_size;
+const NOTES_CLOSE_BOX: f32 = ardia_theme::tokens::icon_button::M.box_size;
 pub const CHECK_IN_DELAY_MS: u64 = 300;
 pub const ASK_DELAY_MS: u64 = 600;
 pub const APPEAR_MS: u64 = 250;
@@ -667,12 +667,9 @@ fn postcard(
                                 .child(crate::i18n::t("Latest Release Notes")),
                         )
                         .child(
-                            IconButton::new("ntp-postcard-dismiss", Icon::XMark, &layer.p)
-                                .size(postcard::DISMISS)
-                                .capsule()
+                            CloseButton::new("ntp-postcard-dismiss", &layer.p)
                                 .color(layer.p.tooltip_text)
-                                .fills(gpui::transparent_black(), gpui::transparent_black())
-                                .tooltip("Dismiss release notes", &layer.p)
+                                .tooltip("Dismiss release notes")
                                 .on_click(move |_, window, cx| {
                                     retire_ui.update(cx, |ui, cx| {
                                         ui.postcard_leaving.get_or_insert(motion_clock::now());
@@ -874,11 +871,8 @@ fn notes_page(
                                 .items_center()
                                 .justify_center()
                                 .child(
-                                    IconButton::new("ntp-notes-close", Icon::XMark, &layer.p)
-                                        .size(postcard::CLOSE)
-                                        .capsule()
-                                        .color(layer.p.text_secondary)
-                                        .tooltip("Close release notes", &layer.p)
+                                    CloseButton::new("ntp-notes-close", &layer.p)
+                                        .tooltip("Close release notes")
                                         .on_click(move |_, window, cx| close_button(window, cx)),
                                 ),
                         ),

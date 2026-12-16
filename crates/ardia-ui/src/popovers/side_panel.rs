@@ -1,5 +1,5 @@
 use ardia_state::settings::SettingsPatch;
-use ardia_theme::tokens::{TypeSize, space};
+use ardia_theme::tokens::{TypeSize, icon_button, space};
 use gpui::{
     AnyElement, Corners, FontWeight, IntoElement, ObjectFit, ParentElement, Pixels, SharedString,
     Styled, div, img, prelude::*,
@@ -23,7 +23,7 @@ pub const MIN_WIDTH: f32 = 320.0;
 pub const MAX_WIDTH: f32 = 600.0;
 pub const DEFAULT_WIDTH: f32 = 360.0;
 pub const HEADER: f32 = 40.0;
-pub const HEADER_PAD_RIGHT: f32 = space::XS;
+pub const HEADER_PAD_RIGHT: f32 = space::M;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct SidePanelResize;
@@ -215,6 +215,7 @@ pub fn side_panel(
                 .child(
                     div().debug_selector(|| "side-panel-more".into()).child(
                         IconButton::new("side-panel-more", Icon::Ellipsis, p)
+                            .size(icon_button::S)
                             .tooltip("More", p)
                             .on_click({
                                 let emit = c.emit.clone();
@@ -233,10 +234,7 @@ pub fn side_panel(
                 )
                 .child(
                     div()
-                        .size(px(ardia_theme::tokens::icon_button::TOOLBAR.box_size))
-                        .flex()
-                        .items_center()
-                        .justify_center()
+                        .flex_none()
                         .debug_selector(|| "side-panel-close".into())
                         .child(
                             CloseButton::new("side-panel-close", p)

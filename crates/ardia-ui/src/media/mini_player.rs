@@ -17,8 +17,9 @@ use crate::icon_picker::symbols::{SymbolWeight, symbol};
 use crate::media::marquee::marquee;
 use crate::media::session::{MediaAction, Session, format_time, transport_icons};
 use crate::media::volume::{PillLook, VolumePill, pill_openness, prune_pills};
-use crate::primitives::controls::{IconButton, MediaButton, Slider, progress_bar, tooltip};
+use crate::primitives::controls::{IconButton, Slider, progress_bar, tooltip};
 use crate::primitives::favicon::render_favicon;
+use crate::primitives::icons::Icon;
 
 use crate::primitives::tokens::space;
 use crate::primitives::{hover_fill::pressed_scale, tokens::press_scale};
@@ -519,21 +520,25 @@ fn transport(
     run: impl Fn(&mut Window, &mut App) + 'static,
 ) -> AnyElement {
     let side = width.max(size + 4.0);
-    MediaButton {
-        id,
-        name,
-        side,
-        glyph: size,
-        tip,
-        enabled: true,
-        glyph_selector: None,
-    }
-    .render(c.host.as_ref(), c.p, run)
-    .absolute()
-    .left(px(left - (side - width) / 2.0))
-    .top(px(9.0))
-    .h(px(38.0))
-    .into_any_element()
+    let host = Arc::clone(c.host);
+    div()
+        .absolute()
+        .left(px(left - (side - width) / 2.0))
+        .top(px(9.0))
+        .h(px(38.0))
+        .flex()
+        .items_center()
+        .child(
+            IconButton::new(gpui::SharedString::from(id.clone()), Icon::Play, c.p)
+                .symbol(host, name)
+                .square(side, radius::control())
+                .glyph(size)
+                .shrinks_on_press()
+                .selector(id)
+                .tooltip(tip, c.p)
+                .on_click(move |_, window, cx| run(window, cx)),
+        )
+        .into_any_element()
 }
 
 pub fn pip_control(open: bool) -> (&'static str, &'static str) {
@@ -550,20 +555,27 @@ fn pip_button(c: &Chrome, key: &str, tab: &TabId) -> AnyElement {
     let id = format!("{key}:pip");
     let host = Arc::clone(c.host);
     let pip_tab = tab.clone();
-    MediaButton {
-        id,
-        name: icon,
-        side: SMALL_BUTTON,
-        glyph: SMALL_GLYPH,
-        tip,
-        enabled: true,
-        glyph_selector: Some(glyph_selector),
-    }
-    .render(c.host.as_ref(), c.p, move |window, _| {
-        host.send(HostCommand::ToggleMediaPip(pip_tab.clone()));
-        window.refresh();
-    })
-    .into_any_element()
+    div()
+        .flex_none()
+        .debug_selector(move || glyph_selector)
+        .child(
+            IconButton::new(
+                gpui::SharedString::from(id.clone()),
+                Icon::PictureInPicture,
+                c.p,
+            )
+            .symbol(Arc::clone(c.host), icon)
+            .size(icon_button::XS)
+            .glyph(SMALL_GLYPH)
+            .shrinks_on_press()
+            .selector(id)
+            .tooltip(tip, c.p)
+            .on_click(move |_, window, _| {
+                host.send(HostCommand::ToggleMediaPip(pip_tab.clone()));
+                window.refresh();
+            }),
+        )
+        .into_any_element()
 }
 
 fn volume_pill(c: &Chrome, key: &str, tab: &Tab, session: &Session) -> AnyElement {

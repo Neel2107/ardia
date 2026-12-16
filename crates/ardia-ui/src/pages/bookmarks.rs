@@ -1460,7 +1460,8 @@ fn bookmark_row(
                 .group_hover(group, |style| style.opacity(1.))
                 .child(
                     IconButton::new(("bookmark-more", row.index), Icon::Ellipsis, &p)
-                        .symbol(ctx.host.clone(), "ellipsis")
+                        .size(ardia_theme::tokens::icon_button::L)
+                        .glyph(crate::primitives::controls::ROW_GLYPH)
                         .tooltip("More actions", &p)
                         .on_click(move |_, window, cx| {
                             let at = window.mouse_position();

@@ -25,15 +25,16 @@ use crate::media::volume::{
 };
 use crate::msg::Msg;
 use crate::primitives::a11y::Accessible;
-use crate::primitives::controls::{MediaButton, PushButton, tooltip};
+use crate::primitives::controls::{IconButton, PushButton, tooltip};
 use crate::primitives::favicon::render_favicon;
+use crate::primitives::icons::Icon;
 use crate::primitives::{hover_fill::pressed_scale, tokens::press_scale};
 use crate::scale::px;
 use crate::window::chrome::Chrome;
 
 mod keyboard;
 
-use keyboard::{keyboard_switch, stack_opener, switch_to};
+use keyboard::{keyboard_button, keyboard_switch, stack_opener, switch_to};
 
 pub const ROW_HEIGHT: f32 = 40.0;
 const ROW_INSET: f32 = space::S;
@@ -925,17 +926,16 @@ fn icon_button(
     run: impl Fn(&mut Window, &mut App) + 'static,
 ) -> AnyElement {
     let element_id = gpui::ElementId::from(SharedString::from(id.clone()));
-    let element = MediaButton {
-        id,
-        name,
-        side: size.box_size,
-        glyph: size.glyph,
-        tip,
-        enabled,
-        glyph_selector: None,
-    }
-    .render(c.host.as_ref(), c.p, run);
-    keyboard_switch(c, element_id, element, enabled, radius::badge(), holds)
+    let button = IconButton::new(element_id.clone(), Icon::Play, c.p)
+        .symbol(Arc::clone(c.host), name)
+        .size(size)
+        .selector(id)
+        .disabled(!enabled)
+        .disabled_color(c.p.icon)
+        .shrinks_on_press()
+        .tooltip(tip, c.p)
+        .on_click(move |_, window, cx| run(window, cx));
+    keyboard_button(c, element_id, button, enabled, holds)
 }
 
 fn act(c: &Chrome, tab: &TabId, action: MediaAction) -> impl Fn(&mut Window, &mut App) + 'static {

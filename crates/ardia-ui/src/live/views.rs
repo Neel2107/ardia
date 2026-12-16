@@ -3,7 +3,7 @@ use std::time::Duration;
 use ardia_state::live::LiveState;
 use ardia_state::tabs::Tab;
 use ardia_state::{Action, TabId, WindowId};
-use ardia_theme::tokens::{capsule, icon_button, pill_height};
+use ardia_theme::tokens::{capsule, pill_height};
 use chrono::{Local, TimeZone, Timelike};
 use gpui::{
     Animation, AnimationExt, AnyElement, FontWeight, Hsla, IntoElement, ParentElement,
@@ -14,7 +14,7 @@ use crate::host::UiHost;
 use crate::icon_picker::symbols::{SymbolWeight, symbol};
 use crate::look::Palette;
 use crate::msg::{Emit, Msg};
-use crate::primitives::controls::{ButtonKind, IconButton, PushButton, action_chip};
+use crate::primitives::controls::{ButtonKind, CloseButton, IconButton, PushButton, action_chip};
 use crate::primitives::icons::Icon;
 use crate::primitives::tokens::radius;
 use crate::scale::px;
@@ -517,13 +517,10 @@ fn alert_dismiss_button(p: &Palette, emit: &Emit, dismiss: Msg, border: f32) -> 
         .absolute()
         .top(px(inset))
         .right(px(inset))
+        .debug_selector(|| "meeting-alert-ignore".into())
         .child(
-            IconButton::new("meeting-alert-ignore", Icon::XMark, p)
-                .selector("meeting-alert-ignore")
-                .square(tokens::ALERT_CLOSE_SIZE, tokens::ALERT_CLOSE_RADIUS)
-                .glyph(icon_button::XS.glyph)
-                .weight(SymbolWeight::Semibold)
-                .tooltip("Ignore", p)
+            CloseButton::new("meeting-alert-ignore", p)
+                .tooltip("Ignore")
                 .on_click(emit.click(dismiss)),
         )
         .into_any_element()

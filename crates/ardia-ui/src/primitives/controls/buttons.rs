@@ -195,77 +195,14 @@ pub struct IconButton {
     symbol_name: Option<SharedString>,
     weight: SymbolWeight,
     centres_ink: bool,
-    selector: Option<&'static str>,
+    selector: Option<SharedString>,
+    keyboard: Option<(gpui::FocusHandle, Hsla)>,
+    press_scale: Option<f32>,
     bar: Option<Box<Look>>,
     ring: Hsla,
 }
 
-pub(crate) struct MediaButton {
-    pub id: String,
-    pub name: &'static str,
-    pub tip: &'static str,
-    pub side: f32,
-    pub glyph: f32,
-    pub enabled: bool,
-    pub glyph_selector: Option<String>,
-}
-
-impl MediaButton {
-    pub fn render(
-        self,
-        host: &dyn crate::host::UiHost,
-        p: &Palette,
-        run: impl Fn(&mut Window, &mut App) + 'static,
-    ) -> Stateful<Div> {
-        let Self {
-            id,
-            name,
-            tip,
-            side,
-            glyph,
-            enabled,
-            glyph_selector,
-        } = self;
-        let (hover, pressed) = (p.toolbar_hover, p.toolbar_pressed);
-        let optical_x = if name == "play.fill" { 1.0 } else { 0.0 };
-        let button = div()
-            .id(SharedString::from(id.clone()))
-            .debug_selector(move || id)
-            .flex_none()
-            .size(px(side))
-            .rounded(px(radius::badge()))
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(
-                div()
-                    .relative()
-                    .left(px(optical_x))
-                    .when_some(glyph_selector, |this, key| this.debug_selector(move || key))
-                    .child(crate::icon_picker::symbols::symbol(
-                        host,
-                        name,
-                        glyph,
-                        side,
-                        SymbolWeight::Regular,
-                        p.icon,
-                    )),
-            );
-        if !enabled {
-            return button.a11y_button(tip).aria_disabled(true);
-        }
-        clicks(
-            button,
-            Some(Rc::new(move |_, window, cx| run(window, cx))),
-            Some(tip.into()),
-        )
-        .hover(move |s| s.bg(hover))
-        .active(move |s| {
-            crate::primitives::hover_fill::pressed_scale(s.bg(pressed), ICON_PRESS_SCALE)
-        })
-        .tooltip(tooltip(tip.into(), p))
-    }
-}
+const PLAY_SYMBOL_OPTICAL_X: f32 = 1.0;
 
 impl IconButton {
     pub fn toolbar_surface(
@@ -334,6 +271,8 @@ impl IconButton {
             weight: SymbolWeight::Regular,
             centres_ink: false,
             selector: None,
+            keyboard: None,
+            press_scale: None,
             bar: None,
             ring: p.form_accent,
         }
@@ -349,8 +288,18 @@ impl IconButton {
         self
     }
 
-    pub fn selector(mut self, name: &'static str) -> Self {
-        self.selector = Some(name);
+    pub fn selector(mut self, name: impl Into<SharedString>) -> Self {
+        self.selector = Some(name.into());
+        self
+    }
+
+    pub fn keyboard(mut self, focus: gpui::FocusHandle, p: &Palette) -> Self {
+        self.keyboard = Some((focus, p.form_accent));
+        self
+    }
+
+    pub fn shrinks_on_press(mut self) -> Self {
+        self.press_scale = Some(ICON_PRESS_SCALE);
         self
     }
 
@@ -483,19 +432,26 @@ impl IconButton {
         let ink = self.ink();
         let toggled = self.toggled.filter(|_| !self.activity.disabled);
         let handler = self.on_click.filter(|_| enabled);
+        let keyboard = self
+            .keyboard
+            .map(|(focus, ring)| (focus.tab_stop(enabled), ring));
         let Pressable {
             element,
             shown,
             focused,
         } = interactive(
             self.id,
-            None,
-            handler.is_some(),
+            self.press_scale.filter(|_| enabled),
+            handler.is_some() && keyboard.is_none(),
             window,
             cx,
             |hovered, pressed| (enabled && (hovered || pressed)) || toggled.is_some(),
             self.bar.is_some() || toggled.is_some(),
         );
+        let ring = match &keyboard {
+            Some((focus, ring)) => (enabled && focus.is_focused(window)).then_some(*ring),
+            None => focused.then_some(self.ring),
+        };
         let fill = match toggled {
             Some(fill) if !shown.pressed => fill,
             _ if shown.pressed => self.pressed,
@@ -510,9 +466,10 @@ impl IconButton {
         let label = self.label.or(tip);
         let selector = self.selector;
         block_disabled_mouse(clicks(element, handler, label), enabled)
+            .when_some(keyboard, |this, (focus, _)| keyboard_only(this, &focus))
             .when_some(description, |this, text| this.aria_description(text))
             .when_some(selector, |this, name| {
-                this.debug_selector(move || name.into())
+                this.debug_selector(move || name.to_string())
             })
             .map(|button| self.activity.accessibility(button))
             .relative()
@@ -522,6 +479,7 @@ impl IconButton {
             .flex()
             .items_center()
             .justify_center()
+            .map(|this| press_scaled(this, shown.scale))
             .map(|this| match &self.bar {
                 Some(bar) => bar_surface(this, bar, self.radius, shown, enabled),
                 None => this.children(hover_fill(shown, fill, self.radius)),
@@ -545,18 +503,27 @@ impl IconButton {
                 })
             })
             .when_some(self.tip, |this, (text, p)| this.tooltip(tooltip(text, &p)))
+            .when_some(ring, |this, ring| {
+                this.child(focus_ring(ring, self.radius, false))
+            })
             .child(if self.activity.loading {
                 spinner(self.glyph.min(self.square), ink).into_any_element()
             } else {
                 match self.symbol {
-                    Some((host, name)) => crate::icon_picker::symbols::symbol(
-                        host.as_ref(),
-                        &name,
-                        self.glyph,
-                        self.square,
-                        self.weight,
-                        ink,
-                    ),
+                    Some((host, name)) => div()
+                        .relative()
+                        .when(name == "play.fill", |this| {
+                            this.left(px(PLAY_SYMBOL_OPTICAL_X))
+                        })
+                        .child(crate::icon_picker::symbols::symbol(
+                            host.as_ref(),
+                            &name,
+                            self.glyph,
+                            self.square,
+                            self.weight,
+                            ink,
+                        ))
+                        .into_any_element(),
                     None => {
                         let glyph = match self.symbol_name {
                             Some(name) => crate::primitives::icons::symbol_icon(
@@ -978,6 +945,7 @@ pub struct CloseButton {
     id: ElementId,
     tip: SharedString,
     p: Palette,
+    ink: Option<Hsla>,
     on_click: Option<ClickHandler>,
 }
 
@@ -987,12 +955,18 @@ impl CloseButton {
             id: id.into(),
             tip: "Dismiss".into(),
             p: *p,
+            ink: None,
             on_click: None,
         }
     }
 
     pub fn tooltip(mut self, text: impl Into<SharedString>) -> Self {
         self.tip = crate::i18n::shared(text.into());
+        self
+    }
+
+    pub fn color(mut self, ink: Hsla) -> Self {
+        self.ink = Some(ink);
         self
     }
 
@@ -1034,7 +1008,7 @@ impl CloseButton {
                 Icon::XMark,
                 PANEL_CLOSE_GLYPH,
                 PANEL_CLOSE_GLYPH_BOX,
-                p.text_secondary,
+                self.ink.unwrap_or(p.text_secondary),
                 shown.scale,
                 SymbolWeight::Semibold,
             )))

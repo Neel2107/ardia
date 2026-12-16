@@ -245,7 +245,7 @@ fn icon_button(
         .debug_selector(move || selector.to_string())
         .child(
             IconButton::new(gpui::ElementId::Name(id), glyph, &p)
-                .size(ardia_theme::tokens::icon_button::S)
+                .size(ardia_theme::tokens::icon_button::M)
                 .tooltip(tooltip, &p)
                 .on_click(view.emit.click(on)),
         )
