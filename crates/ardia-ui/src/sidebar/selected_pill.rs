@@ -29,10 +29,10 @@ pub const ICON_GAP: f32 = ardia_theme::tokens::space::S;
 pub const ARROW: f32 = 10.0;
 pub const ENTER_SCALE_RISE: f32 = 18.0;
 pub const EXIT_DROP: f32 = 4.0;
-pub const ENTER_MS: u64 = 140;
-pub const ENTER_SCALE: f32 = 0.3;
-pub const EXIT_SCALE: f32 = 0.8;
-pub const EXIT_MS: u64 = 60;
+pub const ENTER_MS: u64 = 200;
+pub const ENTER_SCALE: f32 = 0.15;
+pub const EXIT_SCALE: f32 = 0.15;
+pub const EXIT_MS: u64 = 240;
 pub const SETTLE_MS: u64 = 400;
 pub const REVEAL_MARGIN: f32 = ardia_theme::tokens::space::S;
 

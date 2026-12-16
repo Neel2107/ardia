@@ -3,7 +3,7 @@ use std::time::Duration;
 use ardia_state::{Action, GroupId, TabId};
 use gpui::{Modifiers, MouseButton, TestAppContext, point, px};
 
-use super::support::{Browser, SteppedClock, outlast_page_focus_wait, rebuilds_per_frame};
+use super::support::{Browser, FRAME, SteppedClock, outlast_page_focus_wait, rebuilds_per_frame};
 
 fn pointer_on_the_page(browser: &Browser, cx: &mut TestAppContext) {
     let page = browser.drawn(cx, "sidebar");
@@ -120,7 +120,9 @@ fn the_selected_pill_leaving_rebuilds_no_rows(cx: &mut TestAppContext) {
         "the pill points at the selected row below"
     );
     browser.activate_tab(cx, &tabs[1]);
-    let frames = rebuilds_per_frame(&browser, cx, 12);
+    let exit = Duration::from_millis(crate::sidebar::selected_pill::EXIT_MS);
+    let exit_frames = exit.as_micros().div_ceil(FRAME.as_micros()) as usize + 2;
+    let frames = rebuilds_per_frame(&browser, cx, exit_frames);
     let busiest = report("pill leaving", &frames[1..]);
     assert!(
         browser.bounds(cx, "selected-row-pill").is_none(),
