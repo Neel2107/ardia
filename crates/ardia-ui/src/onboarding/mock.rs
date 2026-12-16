@@ -1053,7 +1053,7 @@ impl<'a> Kit<'a> {
         )
     }
 
-    fn turning_glyph(
+    fn drawn_glyph(
         &self,
         name: &str,
         size: f32,
@@ -1091,7 +1091,7 @@ impl<'a> Kit<'a> {
                                 bounds,
                                 &glyph,
                                 window.scale_factor(),
-                                false,
+                                true,
                             );
                             let _ = window.paint_image_mask(
                                 placed,
@@ -1243,12 +1243,13 @@ fn favicon(k: Kit, t: Tab, size: f32) -> AnyElement {
             .flex()
             .items_center()
             .justify_center()
-            .child(k.glyph(
+            .child(k.drawn_glyph(
                 "plus",
                 size * 0.8,
                 RgbaColor::hex(t.color),
                 SymbolWeight::Regular,
                 size,
+                0.0,
             ))
             .into_any_element();
     }
@@ -1260,12 +1261,13 @@ fn favicon(k: Kit, t: Tab, size: f32) -> AnyElement {
         .flex()
         .items_center()
         .justify_center()
-        .child(k.glyph(
+        .child(k.drawn_glyph(
             t.icon,
             size * 0.58,
             RgbaColor::WHITE,
             SymbolWeight::Semibold,
             size,
+            0.0,
         ))
         .into_any_element()
 }
@@ -2834,7 +2836,7 @@ fn tidy(k: Kit, t: &Tracker, opts: &SceneOpts, auto: bool) -> AnyElement {
         t.pulse(120.0, back + 200.0, 220.0, 260.0),
         t.trip(-6.0 * s, 0.0, 120.0, back + 200.0, 280.0, 260.0),
         vec![
-            k.turning_glyph(
+            k.drawn_glyph(
                 "clock",
                 13.0,
                 k.look.t.text_primary,
@@ -3188,7 +3190,7 @@ fn appearance(k: Kit, t: &Tracker, opts: &SceneOpts, mode: Option<bool>) -> AnyE
             opacity,
             t.trip(6.0 * s, 0.0, 300.0, back + 300.0, 280.0, 240.0),
             vec![
-                pk.turning_glyph(
+                pk.drawn_glyph(
                     if l.dark { "moon.fill" } else { "sun.max.fill" },
                     14.0,
                     RgbaColor::hex(if l.dark { 0xC7CCE6 } else { 0xE3A21A }),
