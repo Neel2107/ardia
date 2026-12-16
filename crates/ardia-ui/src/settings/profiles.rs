@@ -582,13 +582,7 @@ impl TrayMotion {
         self.thumb.running(now) || self.offsets.values().any(|tween| tween.running(now))
     }
 
-    fn sync(
-        &mut self,
-        ids: &[ProfileId],
-        selected: Option<&ProfileId>,
-        now: Instant,
-        reduce: bool,
-    ) {
+    fn sync(&mut self, ids: &[ProfileId], selected: Option<&ProfileId>, now: Instant) {
         if self.order_seen != ids {
             self.order_seen = ids.to_vec();
             self.offsets.clear();
@@ -605,12 +599,12 @@ impl TrayMotion {
                     self.thumb.jump(to);
                 }
             }
-            Some(_) if !reduce => {
+            Some(_) => {
                 let from = self.thumb.value(now);
                 self.thumb.jump(from);
                 self.thumb.retarget(to, now, THUMB_SPRING);
             }
-            _ => self.thumb.jump(to),
+            None => self.thumb.jump(to),
         }
         self.shown = Some(selected.clone());
     }
@@ -945,7 +939,6 @@ fn end_press(
 impl RenderOnce for ProfileTray {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let now = motion_clock::now();
-        let reduce = cx.reduce_motion();
         let p = self.p;
         let ids: Vec<ProfileId> = self.profiles.iter().map(|found| found.id.clone()).collect();
         let selected = self.selected.clone();
@@ -966,7 +959,7 @@ impl RenderOnce for ProfileTray {
             .filter(|_| window.last_input_was_keyboard());
         let (content_left, view_width, scroll, thumb, offsets, press, settling, measured_all) =
             state.update(cx, |motion, _| {
-                motion.sync(&ids, selected.as_ref(), now, reduce);
+                motion.sync(&ids, selected.as_ref(), now);
                 motion.reveal(selected.as_ref(), focused.as_ref());
                 let thumb = selected
                     .as_ref()
