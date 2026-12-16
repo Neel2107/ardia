@@ -115,6 +115,7 @@ pub struct ListRow {
     on_hover: Option<HoverHandler>,
     children: SmallVec<[AnyElement; 4]>,
     with_state: Option<StateChild>,
+    hover_accessory: Option<AnyElement>,
 }
 
 impl ListRow {
@@ -160,6 +161,7 @@ impl ListRow {
             on_hover: None,
             children: SmallVec::new(),
             with_state: None,
+            hover_accessory: None,
         }
     }
 
@@ -175,6 +177,11 @@ impl ListRow {
 
     pub fn interactive(mut self, interactive: bool) -> Self {
         self.interactive = interactive;
+        self
+    }
+
+    pub fn hover_accessory(mut self, accessory: impl IntoElement) -> Self {
+        self.hover_accessory = Some(accessory.into_any_element());
         self
     }
 
@@ -334,6 +341,14 @@ impl RenderOnce for ListRow {
             })
             .children(self.children)
             .when_some(self.with_state, |this, build| this.child(build(row_state)))
+            .when_some(self.hover_accessory, |this, accessory| {
+                this.child(
+                    div()
+                        .flex_none()
+                        .when(!row_state.hovered, |slot| slot.opacity(0.0))
+                        .child(accessory),
+                )
+            })
     }
 }
 

@@ -407,13 +407,10 @@ fn row(c: &Chrome, download: &Download) -> AnyElement {
             )
         })
         .when(done, |this| {
-            this.child(
+            this.hover_accessory(
                 div()
-                    .flex_none()
                     .w(px(ROW_BUTTON))
                     .mr(px(-(ROW_BUTTON - panel::ICON_SIZE) / 2.0))
-                    .opacity(0.0)
-                    .group_hover(group, |style| style.opacity(1.0))
                     .child(row_button(
                         c,
                         format!("download-reveal:{id}"),
