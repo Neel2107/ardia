@@ -433,15 +433,68 @@ pub fn separator(p: &Palette) -> impl IntoElement {
         .bg(p.divider)
 }
 
-pub fn section_label(text: impl Into<SharedString>, p: &Palette) -> impl IntoElement {
-    div()
-        .px(px(panel::INSET))
-        .pt(px(6.))
-        .pb(px(4.))
-        .text_size(px(crate::primitives::tokens::type_size::caption()))
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_color(p.text_tertiary)
-        .child(crate::i18n::shared(text.into()))
+#[derive(IntoElement)]
+pub struct SectionLabel {
+    text: SharedString,
+    inset: f32,
+    top: f32,
+    bottom: f32,
+    accessory: Option<gpui::AnyElement>,
+    p: Palette,
+}
+
+pub fn section_label(text: impl Into<SharedString>, p: &Palette) -> SectionLabel {
+    SectionLabel {
+        text: crate::i18n::shared(text.into()),
+        inset: panel::INSET,
+        top: 6.,
+        bottom: 4.,
+        accessory: None,
+        p: *p,
+    }
+}
+
+impl SectionLabel {
+    pub fn inset(mut self, inset: f32) -> Self {
+        self.inset = inset;
+        self
+    }
+
+    pub fn spacing(mut self, top: f32, bottom: f32) -> Self {
+        self.top = top;
+        self.bottom = bottom;
+        self
+    }
+
+    pub fn accessory(mut self, accessory: impl IntoElement) -> Self {
+        self.accessory = Some(accessory.into_any_element());
+        self
+    }
+}
+
+impl RenderOnce for SectionLabel {
+    fn render(self, _: &mut gpui::Window, _: &mut gpui::App) -> impl IntoElement {
+        div()
+            .px(px(self.inset))
+            .pt(px(self.top))
+            .pb(px(self.bottom))
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap(px(ardia_theme::tokens::space::S))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .text_size(px(crate::primitives::tokens::type_size::caption()))
+                    .line_height(px(crate::primitives::tokens::line_height::caption()))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(self.p.text_secondary)
+                    .child(self.text),
+            )
+            .children(self.accessory)
+    }
 }
 
 pub const TOOLTIP_PAD_X: f32 = 6.5;
