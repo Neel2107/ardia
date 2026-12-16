@@ -762,21 +762,19 @@ pub fn flight(c: &Chrome, motion: &Motion, now: Instant) -> Option<AnyElement> {
 pub const ARROW_OVERLAP: f32 = 0.5;
 pub const ARROW_GLASS_PAD: f32 = ardia_theme::tokens::space::S;
 
-pub fn arrow_corners(up: bool, tip_at: f32) -> [[f32; 2]; 3] {
+pub fn arrow_corners(up: bool) -> [[f32; 2]; 3] {
     let (tip, base) = if up { (0.0, 1.0) } else { (1.0, 0.0) };
-    [[0.0, base], [tip_at, tip], [1.0, base]]
+    [[0.0, base], [0.5, tip], [1.0, base]]
 }
 
-pub fn arrow_base_left(tip_x: f32, panel_width: f32) -> f32 {
-    let corner = ardia_theme::tokens::radius::card();
-    (tip_x - ARROW_WIDTH / 2.0)
-        .min(panel_width - corner - ARROW_WIDTH)
-        .max(corner)
+pub fn arrow_centre(button_centre: f32, panel_width: f32) -> f32 {
+    let inset = ardia_theme::tokens::radius::card() + ARROW_WIDTH / 2.0;
+    button_centre.min(panel_width - inset).max(inset)
 }
 
-pub fn padded_arrow_corners(up: bool, tip_at: f32) -> [[f32; 2]; 3] {
+pub fn padded_arrow_corners(up: bool) -> [[f32; 2]; 3] {
     let (width, height, pad) = (ARROW_WIDTH, ARROW_HEIGHT + ARROW_OVERLAP, ARROW_GLASS_PAD);
-    arrow_corners(up, tip_at).map(|[u, v]| {
+    arrow_corners(up).map(|[u, v]| {
         [
             (pad + u * width) / (width + 2.0 * pad),
             (pad + v * height) / (height + 2.0 * pad),
@@ -822,19 +820,11 @@ fn triangle_paint(
     .inset_0()
 }
 
-fn arrow(
-    glass: bool,
-    p: &crate::look::Palette,
-    up: bool,
-    tip_x: f32,
-    panel_width: f32,
-) -> impl IntoElement {
-    let left = arrow_base_left(tip_x, panel_width);
-    let tip_at = (tip_x - left) / ARROW_WIDTH;
-    let corners = arrow_corners(up, tip_at);
+fn arrow(glass: bool, p: &crate::look::Palette, up: bool, x: f32) -> impl IntoElement {
+    let corners = arrow_corners(up);
     div()
         .absolute()
-        .left(px(left))
+        .left(px(x - ARROW_WIDTH / 2.0))
         .when(up, |this| this.top(px(-ARROW_HEIGHT)))
         .when(!up, |this| this.bottom(px(-ARROW_HEIGHT)))
         .w(px(ARROW_WIDTH))
@@ -847,7 +837,7 @@ fn arrow(
                     .top(px(-ARROW_GLASS_PAD))
                     .w(px(ARROW_WIDTH + 2.0 * ARROW_GLASS_PAD))
                     .h(px(ARROW_HEIGHT + ARROW_OVERLAP + 2.0 * ARROW_GLASS_PAD))
-                    .child(panel_triangle_glass(padded_arrow_corners(up, tip_at), p)),
+                    .child(panel_triangle_glass(padded_arrow_corners(up), p)),
             )
         })
         .when(!glass, |this| {
@@ -878,7 +868,9 @@ pub fn downloads(c: &Chrome, appear: f32, closes_on_outside_press: bool) -> AnyE
     let p = c.p;
     let placed = placement_for(c);
     let upward = placed.bottom.is_some();
-    let arrow_x = button_rect(c).map_or(placed.width / 2.0, |b| b.x + b.w / 2.0 - placed.left);
+    let arrow_x = button_rect(c).map_or(placed.width / 2.0, |b| {
+        arrow_centre(b.x + b.w / 2.0 - placed.left, placed.width)
+    });
     let clearance = arrow_clearance(button_rect(c).is_some());
     let shift = if upward { SHIFT } else { -SHIFT } * (1.0 - appear);
     let shown = crate::pages::downloads::shown_downloads(c.state, &c.window.id);
@@ -924,7 +916,7 @@ pub fn downloads(c: &Chrome, appear: f32, closes_on_outside_press: bool) -> AnyE
             this.bottom(px(bottom + clearance - shift - dy))
         })
         .when(button_rect(c).is_some(), |this| {
-            this.child(arrow(c.look.glass, p, !upward, arrow_x, placed.width))
+            this.child(arrow(c.look.glass, p, !upward, arrow_x))
         })
         .py(px(0.))
         .pt(px(PAD_TOP))

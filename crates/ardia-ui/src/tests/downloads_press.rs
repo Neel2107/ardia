@@ -409,6 +409,8 @@ fn the_downloads_arrow_shows_the_panel_glass_inside_its_triangle(cx: &mut TestAp
     assert_the_arrow_matches_the_panel(&surfaces, "glass");
 }
 
+const ARROW_TIP_INSET: f32 = 6.0;
+
 fn arrow_triangle(browser: &Browser, cx: &mut TestAppContext) -> ([f32; 4], [[f32; 2]; 3]) {
     cx.in_window(browser.handle.into(), |_, window, cx| {
         window.refresh();
@@ -448,10 +450,18 @@ fn assert_the_arrow_points_at_the_button_clear_of_the_corners(
     let xs = corners.map(|[u, _]| frame_x + frame_w * u);
     let tip = xs[1];
     let (x, w) = (xs[0], xs[2] - xs[0]);
-    let centre = f32::from(button.center().x);
     assert!(
-        (tip - centre).abs() <= 0.5,
-        "the arrow's tip at {tip} sits over the Downloads button's centre {centre}"
+        (tip - (x + w / 2.0)).abs() <= 0.5,
+        "the arrow is symmetric: tip {tip}, base {x}..{}",
+        x + w
+    );
+    let (inner_left, inner_right) = (
+        f32::from(button.left()) + ARROW_TIP_INSET,
+        f32::from(button.right()) - ARROW_TIP_INSET,
+    );
+    assert!(
+        (inner_left..=inner_right).contains(&tip),
+        "the arrow's tip at {tip} points into the Downloads button {inner_left}..{inner_right}"
     );
     let corner = ardia_theme::tokens::radius::card();
     let (left, right) = (f32::from(panel.left()), f32::from(panel.right()));
