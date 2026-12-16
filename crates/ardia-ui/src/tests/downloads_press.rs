@@ -408,3 +408,89 @@ fn the_downloads_arrow_shows_the_panel_glass_inside_its_triangle(cx: &mut TestAp
     let surfaces = downloads_surfaces(cx, true);
     assert_the_arrow_matches_the_panel(&surfaces, "glass");
 }
+
+fn arrow_triangle(browser: &Browser, cx: &mut TestAppContext) -> ([f32; 4], [[f32; 2]; 3]) {
+    cx.in_window(browser.handle.into(), |_, window, cx| {
+        window.refresh();
+        window.draw(cx).clear(cx);
+        let scale = window.scale_factor();
+        let scene = window.rendered_scene().flatten_groups();
+        let frame = |bounds: gpui::Bounds<gpui::ScaledPixels>| {
+            [
+                bounds.origin.x.0 / scale,
+                bounds.origin.y.0 / scale,
+                bounds.size.width.0 / scale,
+                bounds.size.height.0 / scale,
+            ]
+        };
+        scene
+            .visual_effect_regions
+            .iter()
+            .filter_map(|region| Some((frame(region.bounds), region.triangle?)))
+            .chain(
+                scene
+                    .liquid_glass_regions
+                    .iter()
+                    .filter_map(|region| Some((frame(region.bounds), region.triangle?))),
+            )
+            .next()
+            .expect("the open Downloads panel draws its arrow")
+    })
+}
+
+fn assert_the_arrow_points_at_the_button_clear_of_the_corners(
+    browser: &Browser,
+    cx: &mut TestAppContext,
+) {
+    let button = browser.drawn(cx, "downloads-button");
+    let panel = browser.drawn(cx, "downloads-popover");
+    let ([frame_x, _, frame_w, _], corners) = arrow_triangle(browser, cx);
+    let xs = corners.map(|[u, _]| frame_x + frame_w * u);
+    let tip = xs[1];
+    let (x, w) = (xs[0], xs[2] - xs[0]);
+    let centre = f32::from(button.center().x);
+    assert!(
+        (tip - centre).abs() <= 0.5,
+        "the arrow's tip at {tip} sits over the Downloads button's centre {centre}"
+    );
+    let corner = ardia_theme::tokens::radius::card();
+    let (left, right) = (f32::from(panel.left()), f32::from(panel.right()));
+    assert!(
+        x >= left + corner - 0.5 && x + w <= right - corner + 0.5,
+        "the arrow's base {x}..{} sits on the panel's straight edge {}..{}, clear of its rounded corners",
+        x + w,
+        left + corner,
+        right - corner
+    );
+}
+
+#[gpui::test]
+fn the_footer_downloads_arrow_points_at_its_button_clear_of_the_corner(cx: &mut TestAppContext) {
+    let browser = Browser::open(cx);
+    browser.patch(
+        cx,
+        ardia_state::settings::SettingsPatch::new().set("addressBar", "sidebar"),
+    );
+    browser.redraw(cx);
+    let mut visual = browser.visual(cx);
+    visual.set_composites_visual_effects(true);
+    crate::look::note_liquid_glass_available(false);
+    let _clock = SteppedClock::start();
+    open_downloads_as_a_download_does(&browser, cx);
+    crate::sidebar::motion_clock::advance(std::time::Duration::from_millis(150));
+    browser.redraw(cx);
+    assert_the_arrow_points_at_the_button_clear_of_the_corners(&browser, cx);
+}
+
+#[gpui::test]
+fn the_header_downloads_arrow_points_at_its_button_clear_of_the_corner(cx: &mut TestAppContext) {
+    let browser = Browser::open(cx);
+    let mut visual = browser.visual(cx);
+    visual.set_composites_visual_effects(true);
+    crate::look::note_liquid_glass_available(false);
+    let _clock = SteppedClock::start();
+    open_downloads_as_a_download_does(&browser, cx);
+    crate::sidebar::motion_clock::advance(std::time::Duration::from_millis(150));
+    browser.redraw(cx);
+    assert_the_arrow_points_at_the_button_clear_of_the_corners(&browser, cx);
+}
