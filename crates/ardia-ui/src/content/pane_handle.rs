@@ -21,7 +21,7 @@ use crate::primitives::tokens::hover_fade;
 use crate::scale::px;
 use crate::window::chrome::Chrome;
 use crate::window::layout::Rect;
-use crate::window::page_overlays::{HAIRLINE, HudShape, hud_plate, hud_radius};
+use crate::window::page_overlays::{HAIRLINE, HudShape, hud_radius};
 
 pub const USES: &str = "split_pane_handle_uses";
 pub const HEIGHT: f32 = 30.0;
@@ -253,29 +253,24 @@ fn pane_handle(
         .flex()
         .justify_center()
         .child(
-            hud_plate(HudShape::Capsule, diameter, c.look.dark)
-                .id(SharedString::from(format!("pane-handle:{}", tab.id)))
-                .debug_selector(move || format!("pane-handle:{selector}"))
-                .occlude()
-                .w(px(width))
-                .h(px(height))
-                .flex_none()
-                .flex()
-                .when(stacked, |this| this.flex_col())
-                .justify_center()
-                .items_center()
-                .children(controls)
-                .map(|plate| {
-                    crate::content::web_slot::page_hole_shell(
-                        plate,
-                        hud_radius(HudShape::Capsule, diameter),
-                    )
-                })
-                .with_animation(
-                    SharedString::from(format!("pane-handle-appear:{}", tab.id)),
-                    Animation::new(hover_fade::SHOW),
-                    |plate, appear| plate.opacity(appear),
-                ),
+            c.p.control_panel(
+                SharedString::from(format!("pane-handle:{}", tab.id)),
+                hud_radius(HudShape::Capsule, diameter),
+            )
+            .debug_selector(move || format!("pane-handle:{selector}"))
+            .w(px(width))
+            .h(px(height))
+            .flex_none()
+            .flex()
+            .when(stacked, |this| this.flex_col())
+            .justify_center()
+            .items_center()
+            .children(controls)
+            .with_animation(
+                SharedString::from(format!("pane-handle-appear:{}", tab.id)),
+                Animation::new(hover_fade::SHOW),
+                |plate, appear| plate.opacity(appear),
+            ),
         );
     Some(handle.into_any_element())
 }

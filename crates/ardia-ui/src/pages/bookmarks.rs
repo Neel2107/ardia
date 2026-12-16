@@ -1562,34 +1562,23 @@ fn undo_toast(ctx: &PageCtx, count: usize) -> AnyElement {
         .flex()
         .justify_center()
         .child(
-            div()
-                .id("bookmarks-undo")
-                .debug_selector(|| "bookmarks-undo".into())
-                .max_w(px(420.))
-                .px(px(space::XL))
-                .py(px(space::ML))
-                .rounded(px(radius::card()))
-                .bg(p.toast_fill)
-                .border(px(0.5))
-                .border_color(p.popover_border)
-                .flex()
-                .items_center()
-                .gap(px(space::ML))
-                .child(
-                    div()
-                        .text_size(px(crate::primitives::tokens::type_size::body()))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(p.text)
-                        .child(format!("{} deleted", model::plural(count, "item"))),
-                )
-                .child(
+            crate::primitives::sheets::toast_card(
+                &p,
+                format!("{} deleted", model::plural(count, "item")),
+                None,
+                None,
+                None,
+                vec![
                     div()
                         .debug_selector(|| "bookmarks-undo-action".into())
                         .child(
                             PushButton::new("bookmarks-undo-action", "Undo", &p)
                                 .on_click(move |_, _, cx| undo.undo(cx)),
-                        ),
-                ),
+                        )
+                        .into_any_element(),
+                ],
+            )
+            .debug_selector(|| "bookmarks-undo".into()),
         )
         .into_any_element()
 }

@@ -24,7 +24,6 @@ pub const GLYPH: f32 = bar_button::ICON_GLYPH;
 pub const GLYPH_DROP: f32 = 1.5;
 pub const PANEL_WIDTH: f32 = 432.0;
 pub const PANEL_PRIORITY: usize = 3;
-pub const PANEL_RADIUS: f32 = ardia_theme::tokens::radius::CARD;
 pub const PANEL_GAP_ABOVE_BUTTON: f32 = space::M;
 pub const PANEL_PAD: f32 = ardia_theme::tokens::space::XL;
 pub const SWATCH: f32 = 28.0;
@@ -467,25 +466,8 @@ fn panel(
     .absolute()
     .inset_0()
     .occlude();
-    let sheet = div()
-        .id("personalize-panel")
-        .relative()
-        .rounded(px(PANEL_RADIUS));
-    let sheet = if p.glass {
-        sheet.glass_surface(crate::primitives::glass::GlassRole::Sheet.style(p.glass_panel_tint))
-    } else {
-        crate::primitives::controls::card_surface(
-            sheet,
-            crate::primitives::controls::CardTone::Theme,
-            p,
-        )
-        .child(crate::primitives::controls::theme_backdrop_layer(
-            PANEL_RADIUS,
-            0.5,
-            p,
-        ))
-    };
-    let sheet = crate::content::web_slot::page_hole_shell(sheet, PANEL_RADIUS)
+    let sheet = p
+        .popover_panel("personalize-panel", radius::card())
         .debug_selector(|| "personalize-panel".into())
         .absolute()
         .right(px(INSET))

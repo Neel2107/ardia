@@ -12,7 +12,7 @@ use gpui::{
 };
 
 use crate::msg::{Emit, Msg};
-use crate::primitives::controls::{PillButton, panel_shadows};
+use crate::primitives::controls::PillButton;
 use crate::scale::px;
 use crate::sidebar::motion_clock;
 use crate::window::chrome::Chrome;
@@ -585,18 +585,13 @@ pub fn overlay(c: &Chrome, emit: &Emit, window: &mut Window, cx: &mut App) -> Op
                         }),
                 ),
             );
-    let coach = crate::content::web_slot::page_hole_shell(div().id("tour-card"), radius::sheet())
+    let coach = p
+        .popover_panel("tour-card", radius::sheet())
         .debug_selector(|| "tour-card".into())
         .absolute()
         .left(px(cx_))
         .top(px(cy_))
         .w(px(CARD_WIDTH))
-        .occlude()
-        .rounded(px(radius::sheet()))
-        .bg(p.popover_fill)
-        .border(px(0.5))
-        .border_color(p.popover_border)
-        .shadow(panel_shadows(&p))
         .px(px(space::XL))
         .py(px(space::XL))
         .flex()

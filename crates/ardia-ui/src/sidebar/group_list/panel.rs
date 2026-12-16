@@ -454,7 +454,7 @@ impl Render for GroupPanel {
                 panel_height(self.all.len()) + 2.0 * BORDER,
             )
         };
-        crate::primitives::controls::hover_glass_panel("group-panel", p.glass, radius::card(), &p)
+        p.hover_panel("group-panel", radius::card())
             .debug_selector(|| "group-panel".into())
             .w(px(WIDTH))
             .h(px(panel_h))

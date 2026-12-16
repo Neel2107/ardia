@@ -197,7 +197,7 @@ test("shared control functions require a rendered gallery example", () => {
     ["search_box", "search_field_box("],
     ["multiline_field_box", "multiline_text_field("], ["keyboard_only", "Segmented::new("],
     ["keycap", "KeyCap::new("], ["badge", "Badge::new("],
-    ["surface", "glass_panel("], ["hover_card", "hover_card_surface("],
+    ["surface", "popover_panel("], ["hover_card", "hover_card_surface("],
     ["panel_triangle_glass", "site_controls_panel("],
   ]);
   for (const [name, parent] of via) {
@@ -2099,7 +2099,7 @@ test("the window app id rule rejects a hardcoded, missing or bundle app id", () 
 
 function occludingHoverCardBodies(source) {
   const code = maskLiterals(production(source));
-  return [...code.matchAll(/\b(?:glass_panel|popover)\s*\(|\.\s*occlude\s*\(/g)].map((m) => m[0].replace(/\s+/g, ""));
+  return [...code.matchAll(/\b(?:glass_panel|popover|(?:popover|command|control|sheet|solid)_panel)\s*\(|\.\s*occlude\s*\(/g)].map((m) => m[0].replace(/\s+/g, ""));
 }
 
 test("hover card bodies never occlude the hover_card shell that dismisses them on leave", () => {
@@ -2107,12 +2107,12 @@ test("hover card bodies never occlude the hover_card shell that dismisses them o
   assert.deepEqual(
     occludingHoverCardBodies(groupPanel),
     [],
-    "GroupPanel renders inside hover_card::card_shell, so an inner .occlude() or glass_panel() blocks card_hover and leaves the collapsed folder preview stuck on screen (#9302); use hover_glass_panel",
+    "GroupPanel renders inside hover_card::card_shell, so an inner .occlude() or glass_panel() blocks card_hover and leaves the collapsed folder preview stuck on screen (#9302); use Palette::hover_panel",
   );
   assert.match(
     production(groupPanel),
-    /\bhover_glass_panel\s*\(/,
-    "GroupPanel renders its glass/fallback shell through hover_glass_panel",
+    /\.hover_panel\s*\(/,
+    "GroupPanel renders its glass/fallback shell through Palette::hover_panel",
   );
   const bodies = [
     { path: `${ui}/media/mini_player.rs`, fn: "hover_player" },
@@ -2121,9 +2121,7 @@ test("hover card bodies never occlude the hover_card shell that dismisses them o
   for (const { path, fn } of bodies) {
     const body = fnBodies(maskLiterals(production(read(path)))).find(({ name }) => name === fn)?.body;
     assert.ok(body, `expected ${fn} in ${path}`);
-    if (fn === "hover_player") {
-      assert.match(body, /\bhover_glass_panel\s*\(/, "The mini player shares the hover panel material and fallback");
-    }
+    assert.match(body, /\.hover_panel\s*\(/, `${path}#${fn} shares the tab hover card's Palette::hover_panel material and fallback`);
     assert.deepEqual(
       occludingHoverCardBodies(body),
       [],
@@ -2136,5 +2134,6 @@ test("the hover card occlusion rule rejects glass_panel, popover and .occlude in
   assert.deepEqual(occludingHoverCardBodies('glass_panel("group-panel", p.glass, r, &p)'), ["glass_panel("]);
   assert.deepEqual(occludingHoverCardBodies('popover("p", p.glass, w, &p)'), ["popover("]);
   assert.deepEqual(occludingHoverCardBodies('div().occlude()'), [".occlude("]);
-  assert.deepEqual(occludingHoverCardBodies('hover_glass_panel("group-panel", p.glass, r, &p)'), []);
+  assert.deepEqual(occludingHoverCardBodies('p.popover_panel("p", r)'), ["popover_panel("]);
+  assert.deepEqual(occludingHoverCardBodies('p.hover_panel("group-panel", r)'), []);
 });

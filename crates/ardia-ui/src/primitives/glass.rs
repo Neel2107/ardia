@@ -7,7 +7,7 @@ use gpui::{
     Styled, Window, div, liquid_glass, prelude::*,
 };
 pub use roles::GlassRole;
-pub(crate) use roles::sheet_shell;
+pub(crate) use roles::{popover_shell, sheet_shell};
 
 use crate::look::Look;
 use crate::primitives::glass_glow::{gradient_rim, specular};

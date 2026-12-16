@@ -108,23 +108,16 @@ pub(crate) fn hover_card_surface(
     painted: Option<PanelFallback>,
     body: impl IntoElement,
 ) -> gpui::Stateful<gpui::Div> {
-    use crate::sidebar::hover_card::PANEL_RADIUS;
-    let panel = panel.relative().w(px(frame.w)).rounded(px(PANEL_RADIUS));
-    if look.glass {
-        return panel
-            .glass_surface(
-                crate::primitives::glass::GlassRole::Popover.style(look.p.glass_panel_tint),
+    let radius = ardia_theme::tokens::radius::card();
+    look.p
+        .sidebar_hover_panel(panel.w(px(frame.w)), radius, |shell| {
+            shell.shadow(panel_shadow(look)).child(
+                SidebarBackdrop::new("hover-card-backdrop", look, window, frame, radius)
+                    .painted(painted),
             )
-            .child(body);
-    }
-    panel
-        .shadow(panel_shadow(look))
-        .child(
-            SidebarBackdrop::new("hover-card-backdrop", look, window, frame, PANEL_RADIUS)
-                .painted(painted),
-        )
+        })
         .child(body)
-        .child(panel_rim(look, PANEL_RADIUS))
+        .when(!look.glass, |this| this.child(panel_rim(look, radius)))
 }
 
 pub struct FloatingCard {
