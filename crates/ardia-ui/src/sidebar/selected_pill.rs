@@ -27,12 +27,12 @@ pub const PAD_LEFT: f32 = 10.0;
 pub const PAD_RIGHT: f32 = 9.0;
 pub const ICON_GAP: f32 = ardia_theme::tokens::space::S;
 pub const ARROW: f32 = 10.0;
-pub const ENTER_SCALE_RISE: f32 = 18.0;
-pub const EXIT_DROP: f32 = 4.0;
-pub const ENTER_MS: u64 = 200;
-pub const ENTER_SCALE: f32 = 0.15;
-pub const EXIT_SCALE: f32 = 0.15;
-pub const EXIT_MS: u64 = 240;
+pub const ENTER_SCALE_RISE: f32 = 13.0;
+pub const EXIT_DROP: f32 = 2.0;
+pub const ENTER_MS: u64 = 150;
+pub const ENTER_SCALE: f32 = 0.2;
+pub const EXIT_SCALE: f32 = 0.5;
+pub const EXIT_MS: u64 = 60;
 pub const SETTLE_MS: u64 = 400;
 pub const REVEAL_MARGIN: f32 = ardia_theme::tokens::space::S;
 
@@ -192,6 +192,7 @@ struct PillState {
     woken_for: Option<Instant>,
     page_left: Option<f32>,
     painted_page_left: Option<f32>,
+    resting_top: Option<f32>,
 }
 
 pub fn note_page_left(slot_key: &str, left: f32) {
@@ -434,10 +435,20 @@ pub fn selected_row_pill(c: &Chrome) -> Option<AnyElement> {
     let view_left = f32::from(view.origin.x) + page_slide(&pill_key) * scale;
     let view_width = f32::from(view.size.width);
     let x = (view_width - width * scale) / 2.0;
-    let y = match side {
-        Side::Above => GAP * scale,
-        Side::Below => f32::from(view.size.height) - (GAP + HEIGHT) * scale,
-    } + travel * scale;
+    let live_top = f32::from(view.origin.y)
+        + match side {
+            Side::Above => GAP * scale,
+            Side::Below => f32::from(view.size.height) - (GAP + HEIGHT) * scale,
+        };
+    let resting_top = PILLS.with(|cell| {
+        let mut pills = cell.borrow_mut();
+        let state = pills.entry(pill_key.clone()).or_default();
+        if transition.entering || state.resting_top.is_none() {
+            state.resting_top = Some(live_top);
+        }
+        state.resting_top.unwrap_or(live_top)
+    });
+    let y = resting_top - f32::from(view.origin.y) + travel * scale;
     let marks = row_look::row_marks(c.state, &tab);
     let favicon = c.favicon(&tab);
     let reveal_handle = handle;

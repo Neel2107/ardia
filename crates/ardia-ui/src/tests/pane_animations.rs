@@ -133,3 +133,55 @@ fn the_selected_pill_leaving_rebuilds_no_rows(cx: &mut TestAppContext) {
         "the pill's exit redraws only itself, never the rows"
     );
 }
+
+#[gpui::test]
+fn the_selected_pill_leaves_where_it_rested_when_the_list_returns_to_the_top(
+    cx: &mut TestAppContext,
+) {
+    let _clock = SteppedClock::start();
+    let browser = Browser::open(cx);
+    let tabs: Vec<TabId> = (0..40)
+        .map(|i| browser.new_tab(cx, &format!("https://long{i}.test/page")))
+        .collect();
+    browser.activate_tab(cx, &tabs[0]);
+    browser.redraw(cx);
+    browser.settle_rows(cx);
+    let list = browser.drawn(cx, "sidebar-list");
+    let mut visual = browser.visual(cx);
+    let scroll = |visual: &mut gpui::VisualTestContext, dy: f32| {
+        visual.simulate_event(gpui::ScrollEvent {
+            position: list.center(),
+            delta: gpui::ScrollDelta::Pixels(point(px(0.), px(dy))),
+            ..Default::default()
+        });
+        visual.run_until_parked();
+    };
+    for _ in 0..4 {
+        scroll(&mut visual, -1500.);
+    }
+    let settle = Duration::from_millis(crate::sidebar::selected_pill::SETTLE_MS + 50);
+    crate::sidebar::motion_clock::advance(settle);
+    cx.executor().advance_clock(settle);
+    rebuilds_per_frame(&browser, cx, 20);
+    let rested = browser
+        .bounds(cx, "selected-row-pill")
+        .expect("the pill points up at the selected row")
+        .origin
+        .y;
+    let mut visual = browser.visual(cx);
+    for _ in 0..4 {
+        scroll(&mut visual, 1500.);
+    }
+    let mut seen = Vec::new();
+    for _ in 0..12 {
+        rebuilds_per_frame(&browser, cx, 1);
+        if let Some(pill) = browser.bounds(cx, "selected-row-pill") {
+            seen.push(pill.origin.y);
+        }
+    }
+    let drift = px(crate::sidebar::selected_pill::EXIT_DROP + 1.);
+    assert!(
+        seen.iter().all(|y| (*y - rested).abs() <= drift),
+        "the pill shrinks where it rested at {rested:?}, never jumping: {seen:?}"
+    );
+}
