@@ -1438,12 +1438,7 @@ mod tests {
             .p;
             let case = self.case;
             let shell = match case.shell {
-                ProbeShell::Popover => crate::primitives::controls::glass_panel(
-                    "bordered-panel",
-                    false,
-                    10.0,
-                    &palette,
-                ),
+                ProbeShell::Popover => palette.solid_panel("bordered-panel", 10.0),
                 ProbeShell::AsymmetricBorder => page_hole_shell(
                     div()
                         .id("bordered-panel")

@@ -7,7 +7,6 @@ use gpui::{
 
 use crate::look::ui_font;
 use crate::msg::Msg;
-use crate::primitives::controls::glass_panel;
 use crate::primitives::tokens::type_size;
 use crate::scale::px;
 use crate::site::SiteMsg;
@@ -151,21 +150,17 @@ pub fn selection_popover(
         },
         Some(click),
     );
-    let body = glass_panel(
-        "selection-bar",
-        c.look.glass,
-        ardia_theme::layout::panel::RADIUS,
-        c.p,
-    )
-    .debug_selector(|| "selection-bar".into())
-    .on_scroll(dismiss)
-    .h(px(model::SELECTION_BAR_HEIGHT))
-    .p(px(space::XS))
-    .flex()
-    .flex_row()
-    .items_center()
-    .child(chip)
-    .into_any_element();
+    let body =
+        c.p.command_panel("selection-bar", ardia_theme::layout::panel::RADIUS)
+            .debug_selector(|| "selection-bar".into())
+            .on_scroll(dismiss)
+            .h(px(model::SELECTION_BAR_HEIGHT))
+            .p(px(space::XS))
+            .flex()
+            .flex_row()
+            .items_center()
+            .child(chip)
+            .into_any_element();
     Some(
         SelectionBar {
             body,

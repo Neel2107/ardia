@@ -1,6 +1,6 @@
 use super::*;
 use crate::icon_picker::symbols::SymbolWeight;
-use crate::primitives::controls::{glass_panel, hover_glass_panel};
+use crate::primitives::controls::hover_glass_panel;
 use crate::primitives::glass::{GlassState, control_glass_on_surface};
 use crate::primitives::glass_states::{
     GLASS_CONTROL_GROUP, GlassBacking, GlassStates, stateful_glass,
@@ -182,7 +182,7 @@ impl Gallery {
                 "Panel Glass",
                 panel_fallback,
                 "panel-glass-material",
-                glass_panel("gallery-panel-glass", p.glass, radius::card(), p)
+                p.popover_panel("gallery-panel-glass", radius::card())
                     .w_full()
                     .child(card("Floating panel", "glass_panel · Regular"))
                     .into_any_element(),
@@ -242,7 +242,7 @@ impl Gallery {
                 "Theme Backdrop",
                 "Glass-off fallback · Profile sidebar gradient & vibrancy",
                 "theme-backdrop-material",
-                glass_panel("gallery-theme-backdrop", false, radius::card(), p)
+                p.solid_panel("gallery-theme-backdrop", radius::card())
                     .w_full()
                     .child(card("Profile theme", "Matches sidebar gradient"))
                     .into_any_element(),

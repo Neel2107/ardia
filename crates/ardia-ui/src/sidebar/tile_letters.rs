@@ -12,7 +12,7 @@ use gpui::{
 
 use crate::look::Palette;
 use crate::msg::{Emit, Msg};
-use crate::primitives::controls::{ButtonKind, PushButton, glass_panel, text_field_box};
+use crate::primitives::controls::{ButtonKind, PushButton, text_field_box};
 use crate::primitives::text_input::{InputEvent, InputStyle, TextInput};
 use crate::primitives::tokens::space;
 use crate::window::chrome::Chrome;
@@ -250,7 +250,7 @@ impl Render for LettersView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = self.p;
         let draft = self.input.read(cx).text().to_owned();
-        glass_panel("tile-letters", p.glass, RADIUS, &p)
+        p.popover_panel("tile-letters", RADIUS)
             .debug_selector(|| "tile-letters".into())
             .w(px(WIDTH))
             .p(px(PAD))

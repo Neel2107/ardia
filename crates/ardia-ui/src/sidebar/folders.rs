@@ -461,11 +461,9 @@ fn panel_body(
     let menu_emit = c.emit.clone();
     let menu_folder = folder.id.clone();
     let handle = crate::sidebar::scroll_edge::handle(&panel_scroll_key(&c.window.id));
-    crate::primitives::controls::glass_panel(
+    p.popover_panel(
         SharedString::from(format!("folder-panel-body:{}", folder.id)),
-        p.glass,
         radius::card(),
-        &p,
     )
     .w(px(width))
     .p(px(PANEL_PAD))

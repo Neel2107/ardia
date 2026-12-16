@@ -361,7 +361,7 @@ fn panel_shell(
     crate::content::web_slot::page_hole_shell(shell, radius)
 }
 
-pub fn glass_panel(id: impl Into<ElementId>, glass: bool, radius: f32, p: &Palette) -> PagePanel {
+fn glass_panel(id: impl Into<ElementId>, glass: bool, radius: f32, p: &Palette) -> PagePanel {
     panel_shell(id, glass, radius, p, true, PanelGlass::Underlay)
 }
 
@@ -375,6 +375,14 @@ impl Palette {
         let mut palette = *self;
         palette.glass_panel_tint = role.tint(self.glass_panel_tint);
         glass_panel(id, self.glass, radius, &palette)
+    }
+
+    pub(crate) fn popover_panel(&self, id: impl Into<ElementId>, radius: f32) -> PagePanel {
+        glass_panel(id, self.glass, radius, self)
+    }
+
+    pub(crate) fn solid_panel(&self, id: impl Into<ElementId>, radius: f32) -> PagePanel {
+        glass_panel(id, false, radius, self)
     }
 
     pub(crate) fn sheet_panel(&self, id: impl Into<ElementId>, radius: f32) -> PagePanel {

@@ -6,7 +6,7 @@ use gpui::{
 };
 
 use crate::look::Palette;
-use crate::primitives::controls::{ButtonKind, PUSH_HEIGHT, PushButton, glass_panel, shadow};
+use crate::primitives::controls::{ButtonKind, PUSH_HEIGHT, PushButton, shadow};
 use crate::primitives::icons::{Icon, icon};
 use crate::scale::px;
 
@@ -19,7 +19,7 @@ pub fn surface(
     width: f32,
     p: &Palette,
 ) -> crate::primitives::controls::PagePanel {
-    glass_panel(id, p.glass, radius::card(), p)
+    p.popover_panel(id, radius::card())
         .w(px(width))
         .flex()
         .flex_col()

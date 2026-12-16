@@ -13,7 +13,7 @@ use crate::primitives::a11y::Accessible;
 use crate::primitives::appear::{OriginX, Rise, rise};
 use crate::primitives::controls::{
     ButtonKind, Checkbox, CloseButton, IconButton, PANEL_CLOSE_BOX, PANEL_CLOSE_GLYPH, PushButton,
-    glass_panel, tooltip,
+    tooltip,
 };
 use crate::primitives::list::ListRow;
 use crate::primitives::shapes::IconTile;
@@ -315,7 +315,7 @@ pub fn prompt_popover(
     close: Option<Click>,
 ) -> crate::primitives::controls::PagePanel {
     let p = c.p;
-    glass_panel(id, p.glass, radius::card(), p)
+    p.popover_panel(id, radius::card())
         .w(px(width))
         .relative()
         .text_color(p.text)
