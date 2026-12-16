@@ -35,7 +35,7 @@ use crate::omnibox::pulse::{
 };
 use crate::omnibox::{CommandPanel, PanelKey, PanelMsg, other_open_tabs};
 use crate::popovers::context_menu::{MenuEntry, MenuItem, entries_menu, sections};
-use crate::primitives::controls::{IconButton, PillButton, shadow, tooltip};
+use crate::primitives::controls::{IconButton, PillButton, shadow};
 use crate::primitives::favicon::{favicon_of, render_favicon};
 use crate::primitives::icons::{Icon, icon};
 use crate::primitives::list::ListRow;
@@ -81,9 +81,6 @@ pub const ROW_GAP: f32 = 11.0;
 pub const ROW_ICON: f32 = 13.0;
 pub const ROW_CALC_ICON: f32 = 14.0;
 pub const ROW_ICON_BOX: f32 = 16.0;
-pub const REMOVE_BOX: f32 = icon_button::S.box_size;
-pub const REMOVE_GLYPH: f32 = icon_button::S.glyph;
-pub const REMOVE_RADIUS: f32 = ardia_theme::tokens::radius::TOOLBAR;
 pub const SCOPE_HEIGHT: f32 = 26.0;
 pub const SCOPE_HERO_HEIGHT: f32 = 28.0;
 pub const SCOPE_RADIUS: f32 = ardia_theme::tokens::radius::CONTROL;
@@ -603,26 +600,21 @@ fn suggestion_row(
         })
         .when(remove_shown, |this| {
             this.child(
-                crate::primitives::controls::IconButton::toolbar_surface(
-                    ("suggestion-remove", index),
-                    "Remove from History",
-                    REMOVE_BOX,
-                    REMOVE_RADIUS,
-                    false,
-                    c.p,
-                )
-                .debug_selector(move || format!("suggestion-remove-{index}"))
-                .when(!selected, |this| {
-                    this.opacity(0.)
-                        .group_hover(group.clone(), |style| style.opacity(1.))
-                })
-                .tooltip(tooltip("Remove from History".into(), c.p))
-                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                .on_mouse_up(MouseButton::Left, move |_, window, cx| {
-                    cx.stop_propagation();
-                    remove.send(Msg::Panel(PanelMsg::Remove(index)), window, cx);
-                })
-                .child(icon(Icon::XMark, REMOVE_GLYPH, c.p.text_secondary)),
+                div()
+                    .debug_selector(move || format!("suggestion-remove-{index}"))
+                    .flex_none()
+                    .when(!selected, |this| {
+                        this.opacity(0.)
+                            .group_hover(group.clone(), |style| style.opacity(1.))
+                    })
+                    .child(
+                        IconButton::new(("suggestion-remove", index), Icon::XMark, c.p)
+                            .size(icon_button::S)
+                            .tooltip("Remove from History", c.p)
+                            .on_click(move |_, window, cx| {
+                                remove.send(Msg::Panel(PanelMsg::Remove(index)), window, cx);
+                            }),
+                    ),
             )
         })
         .into_any_element()

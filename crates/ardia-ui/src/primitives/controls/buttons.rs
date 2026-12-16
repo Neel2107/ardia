@@ -1251,6 +1251,7 @@ pub struct PushButton {
     glyph: Option<Icon>,
     height: f32,
     activity: ButtonActivity,
+    tip: Option<SharedString>,
     p: Palette,
     on_click: Option<ClickHandler>,
 }
@@ -1321,6 +1322,7 @@ impl PushButton {
             glyph: None,
             height: PUSH_HEIGHT,
             activity: ButtonActivity::default(),
+            tip: None,
             p: *p,
             on_click: None,
         }
@@ -1338,6 +1340,11 @@ impl PushButton {
 
     pub fn height(mut self, height: f32) -> Self {
         self.height = height;
+        self
+    }
+
+    pub fn tooltip(mut self, text: impl Into<SharedString>) -> Self {
+        self.tip = Some(crate::i18n::shared(text.into()));
         self
     }
 
@@ -1451,6 +1458,7 @@ impl PushButton {
                 this.opacity(DISABLED_OPACITY)
             })
             .child(press_scaled(body, shown.scale))
+            .when_some(self.tip, |this, text| this.tooltip(tooltip(text, &self.p)))
             .when(focused, |this| {
                 this.child(focus_ring(self.p.form_accent, corner, link))
             })

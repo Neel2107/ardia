@@ -7,8 +7,8 @@ use gpui::{
 
 use crate::host_data::{CastDevice, CastDeviceKind, CastPanel};
 use crate::msg::{MenuTarget, Msg};
-use crate::popovers::panel::{PILL_HEIGHT, VALUE_HEIGHT, header, pill, surface, value_button};
-use crate::primitives::controls::{ButtonKind, MenuRow, PushButton, spinner};
+use crate::popovers::panel::{PILL_HEIGHT, VALUE_HEIGHT, header, pill, surface};
+use crate::primitives::controls::{ButtonKind, MenuRow, PopUp, PushButton, spinner};
 use crate::primitives::icons::{Icon, icon};
 use crate::primitives::list::ListRow;
 use crate::primitives::shapes::IconTile;
@@ -216,13 +216,12 @@ pub fn cast_popover(c: &Chrome, tab: &TabId, data: Option<&CastPanel>) -> Option
         )));
         div()
             .debug_selector(|| "cast-sources".into())
-            .child(value_button(
-                "cast-sources",
-                "Sources",
-                Icon::ChevronDown,
-                p,
-                move |_, window, cx| emit.send(menu.clone(), window, cx),
-            ))
+            .child(
+                PopUp::new("cast-sources", "Sources", p)
+                    .native(true)
+                    .label("Sources")
+                    .on_click(move |_, window, cx| emit.send(menu.clone(), window, cx)),
+            )
             .into_any_element()
     });
     let body = if data.permission_rejected {
