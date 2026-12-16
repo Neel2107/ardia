@@ -445,7 +445,7 @@ impl Palette {
     ) -> gpui::Stateful<gpui::Div> {
         let shell = shell.relative().rounded(px(radius));
         if self.glass {
-            glass_backing(shell, radius, self, PanelGlass::Underlay)
+            glass_backing(shell, radius, self, PanelGlass::Surface)
         } else {
             sidebar_backdrop(shell)
         }

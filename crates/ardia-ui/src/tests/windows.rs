@@ -1195,14 +1195,15 @@ fn settings_slash_hint_tracks_interface_style_and_focus(cx: &mut TestAppContext)
             from_sync: false,
         });
         assert_eq!(s.bounds("settings-search-hint"), Some(hint));
-        assert_eq!(has_glass(&mut s), style == "glass");
+        assert!(
+            !has_glass(&mut s),
+            "the Settings search field is content, so it stays solid in the {style} style"
+        );
         if style == "glass" {
             s.keys("/");
             assert!(!s.has("settings-search-hint"));
-            assert!(has_glass(&mut s));
             s.keys("escape");
             assert_eq!(s.bounds("settings-search-hint"), Some(hint));
-            assert!(has_glass(&mut s));
         }
     }
 }
