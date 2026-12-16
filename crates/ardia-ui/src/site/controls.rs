@@ -8,7 +8,7 @@ use ardia_theme::tokens::{radius, space};
 use gpui::{AnyElement, Hsla, IntoElement, ParentElement, Styled, div, prelude::*};
 
 use crate::msg::{MenuTarget, Msg};
-use crate::primitives::controls::{ButtonKind, IconButton, PillButton, PushButton};
+use crate::primitives::controls::{ButtonKind, IconButton, PushButton};
 use crate::primitives::favicon::render_favicon;
 use crate::primitives::icons::Icon;
 use crate::primitives::tokens::type_size;
@@ -470,7 +470,7 @@ pub fn zoom_panel(c: &Chrome, ui: &SiteUi, tab: &Tab, place: PanelPlace) -> AnyE
             div()
                 .debug_selector(|| "site-zoom-panel-reset".into())
                 .child(
-                    PillButton::new("site-zoom-panel-reset", "Reset", p).on_click(c.emit.click(
+                    PushButton::new("site-zoom-panel-reset", "Reset", p).on_click(c.emit.click(
                         Msg::Zoom {
                             tab: tab.id.clone(),
                             step: 0,
@@ -519,7 +519,7 @@ pub fn hidden_elements_panel(
             .icon("eye.slash")
             .tooltip(tip)
             .accessory(
-                PillButton::new(
+                PushButton::new(
                     gpui::ElementId::Name(format!("hidden-show:{}", element.filter).into()),
                     "Show",
                     p,

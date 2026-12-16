@@ -571,30 +571,22 @@ impl IconPickerView {
                     let offset = self.headers.get(i).copied().unwrap_or(0.0);
                     let name = section.symbol.unwrap_or("circle.fill");
                     let active = i == at;
-                    crate::primitives::controls::IconButton::toolbar_surface(
+                    let title = section.title.unwrap_or_default();
+                    crate::primitives::controls::IconButton::new(
                         SharedString::from(format!("icon-jump:{i}")),
-                        section.title.unwrap_or_default(),
-                        tokens::JUMP_BOX,
-                        radius::badge(),
-                        active,
+                        crate::primitives::icons::Icon::HalfCircle,
                         &p,
                     )
-                    .tooltip(tooltip(
-                        SharedString::from(section.title.unwrap_or_default()),
-                        &p,
-                    ))
+                    .symbol(self.host.clone(), name)
+                    .size(icon_button::M)
+                    .label(title)
+                    .tooltip(title, &p)
+                    .toggled(active.then_some(p.toolbar_pressed))
+                    .when(active, |button| button.color(p.text))
                     .on_click(cx.listener(move |view, _, _, cx| {
                         view.scroll.set_offset(point(px(0.), px(-offset)));
                         cx.notify();
                     }))
-                    .child(symbol(
-                        self.host.as_ref(),
-                        name,
-                        icon_button::M.glyph,
-                        tokens::JUMP_BOX,
-                        SymbolWeight::Regular,
-                        if active { p.text } else { p.icon },
-                    ))
                 }))
                 .into_any_element(),
         )

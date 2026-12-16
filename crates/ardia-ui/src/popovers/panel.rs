@@ -1,18 +1,17 @@
 use ardia_theme::layout::panel;
-use ardia_theme::tokens::{TypeSize, radius, space};
+use ardia_theme::tokens::{TypeSize, radius};
 use gpui::{
     AnyElement, App, ClickEvent, ElementId, FontWeight, Hsla, IntoElement, ParentElement,
-    SharedString, Styled, Window, div, prelude::*,
+    SharedString, Styled, Window, div,
 };
 
 use crate::look::Palette;
-use crate::primitives::controls::{ButtonKind, PUSH_HEIGHT, PushButton, shadow};
+use crate::primitives::controls::{ButtonKind, PUSH_HEIGHT, PopUp, PushButton, shadow};
 use crate::primitives::icons::{Icon, icon};
 use crate::scale::px;
 
 pub const PILL_HEIGHT: f32 = PUSH_HEIGHT;
-pub const VALUE_HEIGHT: f32 = 22.0;
-pub const VALUE_PAD: f32 = space::S;
+pub const VALUE_HEIGHT: f32 = crate::primitives::controls::pop_up_metrics::HEIGHT;
 
 pub fn surface(
     id: impl Into<ElementId>,
@@ -89,31 +88,15 @@ pub fn primary_pill(
 pub fn value_button(
     id: impl Into<ElementId>,
     title: impl Into<SharedString>,
-    chevron: Icon,
+    _chevron: Icon,
     p: &Palette,
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> AnyElement {
-    let hover = p.toolbar_hover;
-    let title: SharedString = title.into();
-    PushButton::surface(id, title.clone(), on_click)
-        .flex_none()
-        .mr(px(-VALUE_PAD))
-        .h(px(VALUE_HEIGHT))
-        .pl(px(space::M))
-        .pr(px(VALUE_PAD))
-        .rounded(px(radius::badge()))
-        .flex()
-        .items_center()
-        .gap(px(space::XS))
-        .hover(move |style| style.bg(hover))
-        .cursor_pointer()
-        .child(
-            div()
-                .text_size(px(TypeSize::Small.points()))
-                .text_color(p.text_secondary)
-                .child(title),
-        )
-        .child(icon(chevron, 9., p.text_secondary))
+    let title = crate::i18n::shared(title.into());
+    PopUp::raw(id, title.clone(), p)
+        .native(true)
+        .label(title)
+        .on_click(on_click)
         .into_any_element()
 }
 

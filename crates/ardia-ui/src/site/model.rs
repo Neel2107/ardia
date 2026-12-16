@@ -1261,7 +1261,7 @@ pub fn quoted_selection(text: &str) -> String {
     }
 }
 
-pub const SELECTION_BAR_HEIGHT: f32 = 26.0 + 2.0 * 4.0;
+pub const SELECTION_BAR_HEIGHT: f32 = crate::primitives::controls::PUSH_HEIGHT + 2.0 * 4.0;
 pub const SELECTION_GAP: f32 = ardia_theme::tokens::space::S;
 pub const SELECTION_SHOW_DELAY_MS: u64 = 150;
 

@@ -585,7 +585,6 @@ fn field_actions_container(
     right_inset: f32,
     actions: Vec<AnyElement>,
 ) -> AnyElement {
-    let p = *c.p;
     let probe =
         crate::window::hover_hold::sidebar_field_actions_probe(c.window.id.as_str().to_owned());
     let hover = {
@@ -609,7 +608,6 @@ fn field_actions_container(
             .children(actions)
             .into_any_element()
     } else if !always && field_hovered {
-        let trigger_radius = row_look::concentric(row_look::chrome_radius(), FIELD_CONTROL_INSET);
         base.relative()
             .flex_none()
             .h_full()
@@ -617,23 +615,14 @@ fn field_actions_container(
             .flex()
             .items_center()
             .child(
-                crate::primitives::controls::PushButton::surface(
+                field_control_button(
+                    c,
                     "field-actions-hint",
-                    "Address Bar Actions",
-                    c.emit.click(Msg::UrlButtonsHover(true)),
-                )
-                .debug_selector(|| "field-actions-hint".into())
-                .size(px(FIELD_CONTROL_BOX))
-                .rounded(px(trigger_radius))
-                .flex()
-                .items_center()
-                .justify_center()
-                .cursor_pointer()
-                .child(crate::primitives::icons::icon(
                     Icon::Ellipsis,
-                    13.0,
-                    p.text_secondary.opacity(0.65),
-                )),
+                    false,
+                    "Address Bar Actions".into(),
+                )
+                .on_click(c.emit.click(Msg::UrlButtonsHover(true))),
             )
             .into_any_element()
     } else {
