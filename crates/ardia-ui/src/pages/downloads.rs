@@ -862,30 +862,39 @@ fn download_card(ctx: &Ctx, download: &Download) -> AnyElement {
         .children(buttons)
         .child(
             div()
-                .debug_selector({
-                    let id = id.clone();
-                    move || format!("download-more-{id}")
-                })
+                .flex_none()
+                .flex()
+                .items_center()
+                .gap(px(ardia_theme::tokens::space::XS))
                 .child(
-                    IconButton::new(
-                        SharedString::from(format!("download-more:{id}")),
-                        Icon::Ellipsis,
-                        &p,
-                    )
-                    .size(icon_button::L)
-                    .glyph(crate::primitives::controls::ROW_GLYPH)
-                    .tooltip("More actions", &p)
-                    .on_click(move |event: &ClickEvent, window, cx| {
-                        let at = event
-                            .mouse_position()
-                            .unwrap_or_else(|| window.mouse_position());
-                        let id = menu_id.clone();
-                        open_download_menu(&menu, &menu_download, at, cx);
-                        let _ = id;
-                    }),
-                ),
+                    div()
+                        .debug_selector({
+                            let id = id.clone();
+                            move || format!("download-more-{id}")
+                        })
+                        .child(
+                            IconButton::new(
+                                SharedString::from(format!("download-more:{id}")),
+                                Icon::Ellipsis,
+                                &p,
+                            )
+                            .size(icon_button::L)
+                            .glyph(crate::primitives::controls::ROW_GLYPH)
+                            .tooltip("More actions", &p)
+                            .on_click(
+                                move |event: &ClickEvent, window, cx| {
+                                    let at = event
+                                        .mouse_position()
+                                        .unwrap_or_else(|| window.mouse_position());
+                                    let id = menu_id.clone();
+                                    open_download_menu(&menu, &menu_download, at, cx);
+                                    let _ = id;
+                                },
+                            ),
+                        ),
+                )
+                .children(remove),
         )
-        .children(remove)
         .into_any_element()
 }
 
