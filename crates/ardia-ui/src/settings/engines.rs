@@ -310,7 +310,7 @@ pub fn engine_mode_control(view: &SettingsWindowView) -> AnyElement {
         .iter()
         .fold(
             Segmented::new("choice:engineMode", selected, &p)
-                .label("Browser engine")
+                .label("Engine")
                 .disabled(switching),
             |control, (_, label)| control.option(*label, None),
         )

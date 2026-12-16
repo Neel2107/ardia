@@ -715,6 +715,7 @@ impl OnboardingWindowView {
             })
             .collect();
         Segmented::new("onboarding-setup-mode", selected, &self.look.p)
+            .horizontal_keys()
             .size(SegmentedSize::Large)
             .fill(true)
             .selector("onboarding-setup-mode")

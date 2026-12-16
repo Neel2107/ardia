@@ -280,7 +280,7 @@ fn appearance_row(
         let profile = target.profile.clone();
         let app_dark = target.app_dark;
         Segmented::new("theme-mode", index, p)
-            .label("Theme appearance")
+            .label("Appearance")
             .option("Light", Some(Icon::Sun))
             .option("Dark", Some(Icon::Moon))
             .option("Match Ardia", Some(Icon::HalfCircle))

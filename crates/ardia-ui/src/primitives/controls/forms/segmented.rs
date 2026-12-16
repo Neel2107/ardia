@@ -60,6 +60,13 @@ pub enum SegmentFace {
     Image(std::sync::Arc<gpui::Image>),
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum KeyAxis {
+    #[default]
+    Both,
+    Horizontal,
+}
+
 #[derive(IntoElement)]
 pub struct Segmented {
     id: ElementId,
@@ -68,6 +75,7 @@ pub struct Segmented {
     fill: bool,
     wrap: bool,
     size: SegmentedSize,
+    keys: KeyAxis,
     label: Option<SharedString>,
     selector: Option<SharedString>,
     disabled: bool,
@@ -84,6 +92,7 @@ impl Segmented {
             fill: false,
             wrap: false,
             size: SegmentedSize::Regular,
+            keys: KeyAxis::Both,
             label: None,
             selector: None,
             disabled: false,
@@ -119,6 +128,11 @@ impl Segmented {
 
     pub fn size(mut self, size: SegmentedSize) -> Self {
         self.size = size;
+        self
+    }
+
+    pub fn horizontal_keys(mut self) -> Self {
+        self.keys = KeyAxis::Horizontal;
         self
     }
 
@@ -190,7 +204,17 @@ impl Slide {
         true
     }
 
-    pub fn frame(&mut self, selected: usize, still: bool, now: Instant) -> Option<(Span, bool)> {
+    pub fn frame(
+        &mut self,
+        selected: usize,
+        count: usize,
+        still: bool,
+        now: Instant,
+    ) -> Option<(Span, bool)> {
+        if count == 0 || self.spans.len() != count {
+            self.clear();
+            return None;
+        }
         let target = *self.spans.get(selected)?;
         let to = [target.x, target.y, target.w, target.h];
         let moved = self.shown.is_some_and(|shown| shown != selected);
@@ -264,12 +288,7 @@ impl RenderOnce for Segmented {
         let slide =
             window.use_keyed_state(press_key(&self.id, "slide"), cx, |_, _| Slide::default());
         let still = cx.reduce_motion();
-        let shown = if count == 0 {
-            slide.update(cx, |slide, _| slide.clear());
-            None
-        } else {
-            slide.update(cx, |slide, _| slide.frame(selected, still, now))
-        };
+        let shown = slide.update(cx, |slide, _| slide.frame(selected, count, still, now));
         if shown.is_some_and(|(_, running)| running) {
             window.request_animation_frame();
         }
@@ -302,6 +321,7 @@ impl RenderOnce for Segmented {
             })
             .collect();
         let measure = slide.clone();
+        let keys = self.keys;
         let segments = self
             .options
             .into_iter()
@@ -317,6 +337,11 @@ impl RenderOnce for Segmented {
                         let select = handler.clone();
                         keyboard_only(button, &focus)
                             .on_key_down(move |event, window, cx| {
+                                if keys == KeyAxis::Horizontal
+                                    && matches!(event.keystroke.key.as_str(), "up" | "down")
+                                {
+                                    return;
+                                }
                                 if let Some(next) =
                                     keyboard_selection(&event.keystroke, selected, count)
                                     && let Some(select) = &select

@@ -264,7 +264,7 @@ impl ReportSheetView {
                 kinds
                     .iter()
                     .fold(
-                        Segmented::new("report-kind", selected, p).label("Report kind"),
+                        Segmented::new("report-kind", selected, p).label("Report a Problem"),
                         |s, k| s.option(k.title(), None),
                     )
                     .on_select(move |i, _, _| {
