@@ -98,34 +98,6 @@ pub fn text_link(
         .hover(move |s| s.text_color(hover))
 }
 
-pub fn radio_segment(
-    id: &'static str,
-    label: &'static str,
-    selected: bool,
-    active: Hsla,
-    inactive: Hsla,
-) -> gpui::Stateful<gpui::Div> {
-    div()
-        .id(id)
-        .a11y(crate::primitives::a11y::Role::RadioButton, label)
-        .a11y_toggled(selected)
-        .flex_1()
-        .h(px(BUTTON_HEIGHT))
-        .flex()
-        .items_center()
-        .justify_center()
-        .cursor_pointer()
-        .text_size(px(crate::primitives::tokens::type_size::body()))
-        .font_weight(if selected {
-            FontWeight::SEMIBOLD
-        } else {
-            FontWeight::MEDIUM
-        })
-        .text_color(if selected { active } else { inactive })
-        .hover(move |s| s.text_color(active))
-        .child(label)
-}
-
 fn button_face() -> gpui::Div {
     div()
         .h(px(BUTTON_HEIGHT))

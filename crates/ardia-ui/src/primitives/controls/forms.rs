@@ -539,7 +539,7 @@ impl RenderOnce for Slider {
 
 mod segmented;
 mod select;
-pub use segmented::{Segmented, segmented_metrics};
+pub use segmented::{SegmentFace, Segmented, SegmentedSize, segmented_metrics};
 pub use select::Select;
 
 pub const CHECK_BOX: f32 = 14.;
@@ -1174,7 +1174,10 @@ mod form_tests {
 
     #[test]
     fn segment_and_check_geometry_match_the_control_tokens() {
-        assert_eq!(segmented_metrics::segment_radius(), capsule(PUSH_HEIGHT));
+        assert_eq!(
+            segmented_metrics::segment_radius(),
+            ardia_theme::tokens::concentric(radius::control(), space::XXS)
+        );
         assert_eq!(check_glyph(true, true), Some(Mark::Check));
         assert_eq!(check_glyph(false, true), Some(Mark::Dash));
         assert_eq!(mark_points(Mark::Dash, 18.)[1], (7., 0.));

@@ -480,61 +480,55 @@ fn role_tile(
     .into_any_element()
 }
 
-#[derive(Clone, Copy)]
-pub enum SegmentSize {
-    Regular,
-    Compact,
-}
-
-impl SegmentSize {
-    fn geometry(self) -> (f32, f32) {
-        match self {
-            Self::Regular => (radius::card(), space::XS),
-            Self::Compact => (radius::control(), space::XXS),
-        }
-    }
-
-    pub fn track(self, ink: &Ink) -> gpui::Div {
-        let (outer, inset) = self.geometry();
-        panel(ink)
-            .rounded(px(outer))
-            .bg(ink.title.opacity(0.05))
-            .p(px(inset - PANEL_BORDER))
-    }
-
-    pub fn indicator(self, ink: &Ink, selected: bool) -> gpui::Div {
-        let (outer, inset) = self.geometry();
-        div()
-            .rounded(px(concentric(outer, inset)))
-            .border(px(PANEL_BORDER))
-            .border_color(gpui::transparent_black())
-            .when(selected, |el| {
-                el.bg(if ink.dark {
-                    ink.icon_container
-                } else {
-                    ink.card
-                })
-                .border_color(ink.tile_border)
-                .shadow(vec![shadow(ink.tile_shadow, 1., 4.)])
-            })
-    }
-}
+pub type Pick = std::rc::Rc<dyn Fn(&mut gpui::Window, &mut gpui::App)>;
 
 pub struct Segment {
     pub title: String,
     pub selected: bool,
-    pub on_click: Click,
+    pub on_click: Pick,
     pub image: Option<std::sync::Arc<gpui::Image>>,
 }
 
-pub fn option_row(id: &str, title: &str, mut segments: Vec<Segment>, ink: &Ink) -> AnyElement {
-    for segment in &mut segments {
-        segment.title = crate::settings::rows::shown_keys(&segment.title).into();
-    }
+pub fn option_row(
+    id: &str,
+    title: &str,
+    segments: Vec<Segment>,
+    ink: &Ink,
+    p: &crate::look::Palette,
+) -> AnyElement {
+    use crate::primitives::controls::Segmented;
     let ink = *ink;
     let card = id.to_owned();
     let heading = format!("{id}:title");
     let stacked = segments.iter().any(|segment| segment.image.is_some());
+    let selected = segments
+        .iter()
+        .position(|segment| segment.selected)
+        .unwrap_or(0);
+    let picks: Vec<Pick> = segments
+        .iter()
+        .map(|segment| segment.on_click.clone())
+        .collect();
+    let control = segments
+        .into_iter()
+        .fold(
+            Segmented::new(SharedString::from(format!("{id}:choices")), selected, p)
+                .selector(id.to_owned())
+                .label(title.to_owned())
+                .wrap(stacked),
+            |control, segment| match segment.image {
+                Some(image) => control.image_option(segment.title, image),
+                None => control.option(
+                    crate::settings::rows::shown_keys(&segment.title).to_string(),
+                    None,
+                ),
+            },
+        )
+        .on_select(move |index, window, cx| {
+            if let Some(pick) = picks.get(index) {
+                pick(window, cx);
+            }
+        });
     option_panel(&ink)
         .debug_selector(move || card)
         .map(|this| {
@@ -555,50 +549,7 @@ pub fn option_row(id: &str, title: &str, mut segments: Vec<Segment>, ink: &Ink) 
                 .text_color(ink.title)
                 .child(SharedString::from(title.to_owned())),
         )
-        .child(
-            SegmentSize::Compact
-                .track(&ink)
-                .flex()
-                .flex_row()
-                .when(stacked, |this| this.flex_wrap().max_w_full())
-                .gap(px(space::XXS))
-                .id(SharedString::from(format!("{id}:choices")))
-                .a11y(Role::RadioGroup, title.to_owned())
-                .children(segments.into_iter().enumerate().map(|(index, segment)| {
-                    let selected = segment.selected;
-                    let name = format!("{id}:{index}");
-                    let selector = name.clone();
-                    let image = segment.image.clone();
-                    SegmentSize::Compact
-                        .indicator(&ink, selected)
-                        .id(SharedString::from(name))
-                        .a11y(Role::RadioButton, segment.title.clone())
-                        .a11y_toggled(selected)
-                        .debug_selector(move || selector)
-                        .h(px(if image.is_some() { 30. } else { 22. }))
-                        .min_w(px(if image.is_some() { 30. } else { 34. }))
-                        .px(px(if image.is_some() {
-                            space::XXS
-                        } else {
-                            space::M
-                        }))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .cursor_pointer()
-                        .when(!selected, |this| {
-                            this.hover(move |s| s.bg(ink.actions.outlined_hover))
-                        })
-                        .on_click(segment.on_click)
-                        .text_size(px(crate::primitives::tokens::type_size::caption()))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(if selected { ink.title } else { ink.subtitle })
-                        .map(|this| match image {
-                            Some(image) => this.child(gpui::img(image).size(px(26.))),
-                            None => this.child(SharedString::from(segment.title)),
-                        })
-                })),
-        )
+        .child(control)
         .into_any_element()
 }
 
