@@ -21,6 +21,19 @@ const DOCK_APPS: [&str; 6] = [
     TERMINAL,
 ];
 
+fn own_bundle() -> Option<&'static str> {
+    static BUNDLE: OnceLock<Option<String>> = OnceLock::new();
+    BUNDLE
+        .get_or_init(|| {
+            let exe = std::env::current_exe().ok()?;
+            let bundle = exe
+                .ancestors()
+                .find(|dir| dir.extension().is_some_and(|ext| ext == "app"))?;
+            Some(bundle.to_str()?.to_owned())
+        })
+        .as_deref()
+}
+
 const WIDTH: f32 = 760.0;
 const HEIGHT: f32 = WIDTH / MOCK_ASPECT;
 const DOCK_MOVE: Duration = Duration::from_millis(560);
@@ -467,9 +480,16 @@ impl OnboardingWindowView {
     }
 
     pub(super) fn warm_desktop_icons(&self) {
-        for path in std::iter::once(FINDER).chain(DOCK_APPS) {
+        for path in std::iter::once(FINDER).chain(DOCK_APPS).chain(own_bundle()) {
             self.host.file_icon(path, 64.0);
         }
+    }
+
+    fn ardia_dock_icon(&self, size: f32) -> AnyElement {
+        let image = own_bundle()
+            .and_then(|path| self.host.file_icon(path, 64.0))
+            .unwrap_or_else(source::app_icon);
+        img(image).size(px(size)).into_any_element()
     }
 
     fn desktop_icon(&self, path: &'static str, size: f32) -> AnyElement {
@@ -578,7 +598,7 @@ impl OnboardingWindowView {
                                 cx.new(|_| crate::primitives::controls::EmptyDrag)
                             })
                         })
-                        .child(img(source::app_icon()).size(px(icon.side)))
+                        .child(self.ardia_dock_icon(icon.side))
                         .when(frame.open > 0.0, |el| {
                             el.child(
                                 at(icon.side * 0.5 - 2., icon.side - 1., 4., 4.)
