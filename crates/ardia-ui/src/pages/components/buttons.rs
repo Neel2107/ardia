@@ -105,7 +105,6 @@ fn pill_examples(state: ButtonState, p: &Palette, cx: &Context<Gallery>) -> Div 
             "Compact chip",
             PillButton::new("Later", "Later", p)
                 .chip()
-                .keyboard()
                 .disabled(state == ButtonState::Disabled)
                 .loading(state == ButtonState::Loading)
                 .on_click(Gallery::activate(cx, "Later")),
@@ -116,7 +115,6 @@ fn pill_examples(state: ButtonState, p: &Palette, cx: &Context<Gallery>) -> Div 
             PillButton::new("Done", "Done", p)
                 .chip()
                 .primary(true)
-                .keyboard()
                 .disabled(state == ButtonState::Disabled)
                 .loading(state == ButtonState::Loading)
                 .on_click(Gallery::activate(cx, "Done")),
