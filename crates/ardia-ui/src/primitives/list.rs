@@ -109,6 +109,7 @@ pub struct ListRow {
     label: Option<SharedString>,
     tone: SelectedTone,
     expanded: Option<bool>,
+    corner: f32,
     p: Palette,
     on_click: Option<ClickHandler>,
     on_press_in: Option<PressHandler>,
@@ -155,6 +156,7 @@ impl ListRow {
             label: None,
             tone: SelectedTone::Row,
             expanded: None,
+            corner: radius::control(),
             p: *p,
             on_click: None,
             on_press_in: None,
@@ -209,6 +211,12 @@ impl ListRow {
 
     pub fn height(mut self, height: f32) -> Self {
         self.root = self.root.h(px(height));
+        self
+    }
+
+    pub fn corner(mut self, corner: f32) -> Self {
+        self.corner = corner;
+        self.root = self.root.rounded(px(corner));
         self
     }
 
@@ -289,6 +297,7 @@ impl RenderOnce for ListRow {
             window.request_animation_frame();
         }
         let p = self.p;
+        let corner = self.corner;
         let hover_state = state.clone();
         let press_state = state.clone();
         let release_state = state;
@@ -337,7 +346,7 @@ impl RenderOnce for ListRow {
                 this.on_click(move |event, window, cx| handler(event, window, cx))
             })
             .when(opacity > 0.0, |this| {
-                this.child(hover_fill_layer(p.row_hover, radius::control(), opacity))
+                this.child(hover_fill_layer(p.row_hover, corner, opacity))
             })
             .children(self.children)
             .when_some(self.with_state, |this, build| this.child(build(row_state)))

@@ -662,11 +662,15 @@ fn section_title(c: &Chrome, title: &str) -> AnyElement {
 }
 
 fn list_row(c: &Chrome, id: String, height: f32, clickable: bool) -> gpui::Stateful<gpui::Div> {
-    let p = *c.p;
-    TabControl::frame(SharedString::from(id), height, row_look::chrome_radius())
-        .flex_none()
-        .pl(px(sidebar::ROW_CONTENT_LEFT))
-        .when(clickable, |this| this.hover(move |s| s.bg(p.row_hover)))
+    crate::sidebar::tab_row::paint_row(
+        TabControl::frame(SharedString::from(id), height, row_look::chrome_radius())
+            .flex_none()
+            .pl(px(sidebar::ROW_CONTENT_LEFT)),
+        row_look::row_fill(c, false, false),
+        Vec::new(),
+        clickable,
+        None,
+    )
 }
 
 fn note_row(x: &Ctx, note: &Note) -> AnyElement {

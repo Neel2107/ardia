@@ -1168,7 +1168,7 @@ fn tile_fill(
     glass: bool,
     ink: TileInk,
 ) -> gpui::Stateful<gpui::Div> {
-    let radius = ardia_theme::layout::sidebar::PINNED_TILE_RADIUS;
+    let radius = ardia_theme::tokens::radius::pinned();
     let tile = tile.relative().rounded(px(radius)).continuous_corners();
     if glass {
         return tile.group(GLASS_CONTROL_GROUP).child(stateful_glass(
@@ -1178,13 +1178,7 @@ fn tile_fill(
             GlassBacking::Native,
         ));
     }
-    tile.bg(ink.rest)
-        .when_some(ink.stroke, |tile, stroke| {
-            tile.border(px(ardia_theme::layout::sidebar::PINNED_RESTING_HAIRLINE))
-                .border_color(stroke)
-        })
-        .hover(move |style| style.bg(ink.hover))
-        .active(move |style| style.bg(ink.pressed))
+    crate::sidebar::pinned_grid::tile_ink_fill(tile, ink, false, true)
 }
 
 fn action_label_color(p: &crate::look::Palette, glass: bool) -> gpui::Hsla {

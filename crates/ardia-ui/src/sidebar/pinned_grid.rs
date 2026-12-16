@@ -564,7 +564,7 @@ pub(crate) fn selected_backdrop(
         crate::host::PinnedBackdrop {
             width,
             height: sidebar::pinned_tile_height(),
-            radius: sidebar::PINNED_TILE_RADIUS,
+            radius: ardia_theme::tokens::radius::pinned(),
             stroke: selection.ring.map_or(0.0, |(_, stroke)| stroke),
             dark: look.dark,
             glass: look.glass,
@@ -596,7 +596,7 @@ fn tile_frame(
         .flex_none()
         .w(px(width))
         .h(px(sidebar::pinned_tile_height()))
-        .map(|this| seat_rounded(this, seat, sidebar::PINNED_TILE_RADIUS))
+        .map(|this| seat_rounded(this, seat, ardia_theme::tokens::radius::pinned()))
         .continuous_corners()
 }
 
@@ -615,7 +615,7 @@ pub(crate) fn tile_face(
     let joined = seat.is_some();
     let frame_lit = seat.is_some_and(|seat| seat.open);
     let tile_lit = state.hover.unwrap_or_default();
-    let radius = sidebar::PINNED_TILE_RADIUS;
+    let radius = ardia_theme::tokens::radius::pinned();
     let glass = look.glass;
     let ink = style.ink(p);
     let (hover, pressed) = (ink.hover, ink.pressed);
@@ -636,7 +636,7 @@ pub(crate) fn tile_face(
         .when(material, |this| {
             this.group(GLASS_CONTROL_GROUP).child(grouped_tile_glass(
                 look,
-                sidebar::PINNED_TILE_RADIUS,
+                ardia_theme::tokens::radius::pinned(),
                 if active && style.mode != SelectedTopApp::Outline {
                     GlassState::Active
                 } else if tile_lit || selected {
@@ -1004,7 +1004,7 @@ fn tile(
             this.child(crate::sidebar::tab_row::agent_mark(
                 c,
                 &tab.id,
-                sidebar::PINNED_TILE_RADIUS,
+                ardia_theme::tokens::radius::pinned(),
             ))
         })
         .into_any_element()
@@ -1154,13 +1154,12 @@ pub(crate) fn folder_face(
     let tokens = style.tokens;
     let glass = style.glass(look);
     let ink = style.ink(&look.p);
-    let (hover, pressed, rest) = (ink.hover, ink.pressed, ink.rest);
     let lit = open || hovered == Some(true);
     tile_frame(id, width, None)
         .when(glass, |this| {
             this.group(GLASS_CONTROL_GROUP).child(grouped_tile_glass(
                 look,
-                sidebar::PINNED_TILE_RADIUS,
+                ardia_theme::tokens::radius::pinned(),
                 if lit {
                     GlassState::Lit
                 } else {
@@ -1170,18 +1169,27 @@ pub(crate) fn folder_face(
             ))
         })
         .when(!glass, |this| {
-            this.bg(if lit { hover } else { rest })
-                .when_some(ink.stroke, |this, stroke| {
-                    this.border(px(sidebar::PINNED_RESTING_HAIRLINE))
-                        .border_color(stroke)
-                })
+            tile_ink_fill(this, ink, lit, hovered.is_none() && !open)
         })
         .when(open, |this| {
             this.border(px(1.)).border_color(tokens.drag_border)
         })
-        .when(!glass, |this| this.active(move |style| style.bg(pressed)))
-        .when(!glass && hovered.is_none() && !open, |this| {
-            this.hover(move |style| style.bg(hover))
+}
+
+pub(crate) fn tile_ink_fill(
+    tile: gpui::Stateful<gpui::Div>,
+    ink: TileInk,
+    lit: bool,
+    hoverable: bool,
+) -> gpui::Stateful<gpui::Div> {
+    tile.bg(if lit { ink.hover } else { ink.rest })
+        .when_some(ink.stroke, |this, stroke| {
+            this.border(px(sidebar::PINNED_RESTING_HAIRLINE))
+                .border_color(stroke)
+        })
+        .active(move |style| style.bg(ink.pressed))
+        .when(hoverable, |this| {
+            this.hover(move |style| style.bg(ink.hover))
         })
 }
 
@@ -1361,7 +1369,9 @@ fn folder_drop_ring(c: &Chrome, head: &TabId, shown: f32) -> AnyElement {
         .top(px(-FOLDER_RING_OUTSET))
         .right(px(-FOLDER_RING_OUTSET))
         .bottom(px(-FOLDER_RING_OUTSET))
-        .rounded(px(sidebar::PINNED_TILE_RADIUS + FOLDER_RING_OUTSET))
+        .rounded(px(
+            ardia_theme::tokens::radius::pinned() + FOLDER_RING_OUTSET
+        ))
         .continuous_corners()
         .border(px(FOLDER_RING_WIDTH))
         .border_color(tokens.drop_mark)

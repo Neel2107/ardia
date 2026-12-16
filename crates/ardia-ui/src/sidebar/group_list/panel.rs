@@ -525,27 +525,28 @@ impl Render for GroupPanel {
                         let id = row.id.clone();
                         let debug_id = row.id.clone();
                         let favicon = self.favicon(&row.id).cloned();
-                        crate::primitives::list::ListRow::surface(
-                            SharedString::from(format!("group-panel-row:{}", row.id)),
-                            row.title.clone(),
-                            panel::row_radius(),
-                            cx.listener(move |panel, _, window, cx| {
-                                panel.choose(id.clone(), window, cx);
-                            }),
-                        )
-                        .debug_selector(move || format!("group-panel-row:{debug_id}"))
-                        .min_h(px(ROW))
-                        .mx(px(panel::ROW_INSET))
-                        .px(px(panel::ROW_PADDING))
-                        .gap(px(panel::ICON_GAP))
-                        .when(selected, |this| this.bg(p.row_selected))
-                        .hover(move |style| style.bg(p.menu_hover))
-                        .on_hover(cx.listener(move |panel, hovered: &bool, _, cx| {
+                        let hover = cx.listener(move |panel, hovered: &bool, _, cx| {
                             if *hovered && panel.selected != i {
                                 panel.selected = i;
                                 cx.notify();
                             }
+                        });
+                        crate::primitives::list::ListRow::new(
+                            SharedString::from(format!("group-panel-row:{}", row.id)),
+                            &p,
+                        )
+                        .label(row.title.clone())
+                        .selected(selected)
+                        .on_click(cx.listener(move |panel, _, window, cx| {
+                            panel.choose(id.clone(), window, cx);
                         }))
+                        .on_hover(move |hovered, window, cx| hover(&hovered, window, cx))
+                        .debug_selector(move || format!("group-panel-row:{debug_id}"))
+                        .corner(panel::row_radius())
+                        .min_h(px(ROW))
+                        .mx(px(panel::ROW_INSET))
+                        .px(px(panel::ROW_PADDING))
+                        .gap(px(panel::ICON_GAP))
                         .child(
                             div()
                                 .flex_none()

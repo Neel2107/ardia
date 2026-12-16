@@ -2618,10 +2618,7 @@ fn pinned_dock(c: &Chrome, ids: &[TabId]) -> AnyElement {
                     this.children(strip_glass_ring(c, tab, outline))
                 })
                 .when(!glass && active, |this| this.bg(p.pinned_selected_fill))
-                .when(!glass && !active, |this| {
-                    this.hover(move |s| s.bg(p.tab_hover))
-                        .active(move |s| s.bg(p.tab_pressed))
-                })
+                .when(!glass && !active, |this| TabControl::interactive(this, &p))
                 .child(
                     div()
                         .relative()
@@ -2939,10 +2936,7 @@ fn dock_folder_cell(
                 GlassBacking::Native,
             ))
         })
-        .when(!glass, |this| {
-            this.hover(move |s| s.bg(p.tab_hover))
-                .active(move |s| s.bg(p.tab_pressed))
-        })
+        .when(!glass, |this| TabControl::interactive(this, &p))
         .tooltip(tooltip(format!("{label}\nShow Folder").into(), c.p))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .on_click(move |event, window, cx| {
