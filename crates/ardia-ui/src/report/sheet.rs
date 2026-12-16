@@ -27,10 +27,11 @@ use super::{
     DraftField, FOOTER_NOTE, ReportKind, attached_summary, draft_problems, events_label,
     field_problem, format_bytes, short_address, title_counter, tokens, watch_end_date,
 };
+use crate::primitives::shapes::Divider;
 use crate::primitives::tokens::space;
 
 pub const WIDTH: f32 = 560.0;
-pub const SENT_WIDTH: f32 = 480.0;
+pub const SENT_WIDTH: f32 = ardia_theme::tokens::sheet_width::L;
 pub const PAD: f32 = ardia_theme::tokens::space::XXL;
 pub const APPEAR_MS: u64 = 150;
 pub const MAX_HEIGHT_SHARE: f32 = 0.9;
@@ -354,7 +355,7 @@ impl ReportSheetView {
                     .label(format!("Attached: {summary}. Preview"))
                     .expanded(view.attached_open)
                     .height(34.)
-                    .padding(12., 0.)
+                    .padding(space::L, 0.)
                     .on_click(emit(ReportCommand::SetAttachedOpen(!view.attached_open)))
                     .child(symbol(
                         self.host.as_ref(),
@@ -400,7 +401,7 @@ impl ReportSheetView {
                     )),
             )
             .when(view.attached_open, |d| {
-                d.child(div().h(px(1.)).bg(p.divider)).child(
+                d.child(Divider::horizontal(p).thick()).child(
                     div()
                         .px(px(space::L))
                         .py(px(space::M))

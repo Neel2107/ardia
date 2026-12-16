@@ -96,27 +96,29 @@ pub(super) fn shortcut_key_fields(
     let id: &str = &entry.id;
     let recording = view.recording.as_deref() == Some(id);
     let hovered = view.hovered_shortcut.as_deref() == Some(id);
+    let record = PushButton::surface(
+        SharedString::from(format!("{prefix}:{id}")),
+        format!(
+            "{}, {}",
+            crate::i18n::tr(&entry.title),
+            if recording {
+                crate::i18n::t("Type Shortcut").to_owned()
+            } else if entry.shown.is_empty() {
+                crate::i18n::t("No shortcut").to_owned()
+            } else {
+                crate::i18n::tf("Shortcut {keys}", &[("keys", &entry.shown)])
+            }
+        ),
+        view.emit.click(Msg::Recording(Some(entry.id.clone()))),
+    );
     let mut fields = vec![
-        div()
-            .id(SharedString::from(format!("{prefix}:{id}")))
-            .a11y_button(format!(
-                "{}, {}",
-                crate::i18n::tr(&entry.title),
-                if recording {
-                    crate::i18n::t("Type Shortcut").to_owned()
-                } else if entry.shown.is_empty() {
-                    crate::i18n::t("No shortcut").to_owned()
-                } else {
-                    crate::i18n::tf("Shortcut {keys}", &[("keys", &entry.shown)])
-                }
-            ))
+        record
             .debug_selector(move || format!("{prefix}:{id}"))
             .min_w(px(110.))
             .flex()
             .flex_col()
             .items_stretch()
             .cursor_pointer()
-            .on_click(view.emit.click(Msg::Recording(Some(entry.id.clone()))))
             .on_hover({
                 let emit = view.emit.clone();
                 let id = entry.id.clone();
