@@ -1739,6 +1739,7 @@ fn pages(
         let offset = slot.map_or(0.0, |slot| (slot as f32 - position) * width);
         let slot_key = format!("{}:{profile}", c.window.id);
         let handle = scroll_edge::handle(&slot_key);
+        crate::sidebar::selected_pill::note_page_left(&slot_key, offset);
         let folding =
             crate::sidebar::group_list::fold_deficit(c.state, c.window.id.as_str(), &profile)
                 .map(f32::to_bits);

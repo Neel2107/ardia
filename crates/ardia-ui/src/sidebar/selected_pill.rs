@@ -190,6 +190,26 @@ struct PillState {
     selected: Option<TabId>,
     quiet_until: Option<Instant>,
     woken_for: Option<Instant>,
+    page_left: Option<f32>,
+    painted_page_left: Option<f32>,
+}
+
+pub fn note_page_left(slot_key: &str, left: f32) {
+    PILLS.with(|cell| {
+        let mut pills = cell.borrow_mut();
+        let state = pills.entry(slot_key.to_owned()).or_default();
+        state.painted_page_left = state.page_left.or(Some(left));
+        state.page_left = Some(left);
+    });
+}
+
+fn page_slide(slot_key: &str) -> f32 {
+    PILLS.with(|cell| {
+        cell.borrow()
+            .get(slot_key)
+            .and_then(|state| Some(state.page_left? - state.painted_page_left?))
+            .unwrap_or(0.0)
+    })
 }
 
 crate::window::forget::window_state! {
@@ -411,10 +431,12 @@ pub fn selected_row_pill(c: &Chrome) -> Option<AnyElement> {
     let scale_now = pose.scale;
     let running = transition.running(now, still);
     let width = PAD_LEFT + ICON + ICON_GAP + ARROW + PAD_RIGHT;
-    let x = f32::from(view.center().x) - width * scale / 2.0;
+    let view_left = f32::from(view.origin.x) + page_slide(&pill_key) * scale;
+    let view_width = f32::from(view.size.width);
+    let x = (view_width - width * scale) / 2.0;
     let y = match side {
-        Side::Above => f32::from(view.origin.y) + GAP * scale,
-        Side::Below => f32::from(view.bottom()) - (GAP + HEIGHT) * scale,
+        Side::Above => GAP * scale,
+        Side::Below => f32::from(view.size.height) - (GAP + HEIGHT) * scale,
     } + travel * scale;
     let marks = row_look::row_marks(c.state, &tab);
     let favicon = c.favicon(&tab);
@@ -440,8 +462,28 @@ pub fn selected_row_pill(c: &Chrome) -> Option<AnyElement> {
         deferred(
             anchored()
                 .position_mode(AnchoredPositionMode::Window)
-                .position(point(gpui::px(x), gpui::px(y)))
-                .child(face),
+                .position(point(gpui::px(0.), gpui::px(0.)))
+                .child(
+                    div()
+                        .w(gpui::px(c.layout.width * scale))
+                        .h(gpui::px(c.layout.height * scale))
+                        .child(
+                            div()
+                                .absolute()
+                                .left(gpui::px(view_left))
+                                .top(view.origin.y)
+                                .w(view.size.width)
+                                .h(view.size.height)
+                                .overflow_hidden()
+                                .child(
+                                    div()
+                                        .absolute()
+                                        .left(gpui::px(x))
+                                        .top(gpui::px(y))
+                                        .child(face),
+                                ),
+                        ),
+                ),
         )
         .with_priority(1)
         .into_any_element(),
