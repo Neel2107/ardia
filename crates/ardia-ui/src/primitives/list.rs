@@ -297,7 +297,6 @@ impl RenderOnce for ListRow {
             window.request_animation_frame();
         }
         let p = self.p;
-        let corner = self.corner;
         let hover_state = state.clone();
         let press_state = state.clone();
         let release_state = state;
@@ -346,7 +345,7 @@ impl RenderOnce for ListRow {
                 this.on_click(move |event, window, cx| handler(event, window, cx))
             })
             .when(opacity > 0.0, |this| {
-                this.child(hover_fill_layer(p.row_hover, corner, opacity))
+                this.child(hover_fill_layer(p.row_hover, self.corner, opacity))
             })
             .children(self.children)
             .when_some(self.with_state, |this, build| this.child(build(row_state)))
