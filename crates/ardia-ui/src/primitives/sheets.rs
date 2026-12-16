@@ -410,15 +410,15 @@ pub fn dialog_title(
 
 pub fn sheet_label(p: &Palette) -> gpui::Div {
     div()
-        .mt(px(12.))
-        .mb(px(4.))
+        .mt(px(spacing(space::L)))
+        .mb(px(spacing(space::XS)))
         .text_size(px(type_size::caption()))
         .text_color(p.text_secondary)
 }
 
 pub fn sheet_note(color: Hsla) -> gpui::Div {
     div()
-        .mt(px(10.))
+        .mt(px(spacing(space::ML)))
         .text_size(px(type_size::caption()))
         .text_color(color)
 }
