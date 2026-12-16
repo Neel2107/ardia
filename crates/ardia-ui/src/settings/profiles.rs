@@ -26,8 +26,8 @@ use crate::primitives::controls::{
 };
 use crate::primitives::icons::Icon;
 use crate::primitives::theme_bridge::hsla;
-use crate::primitives::tokens::space;
 use crate::primitives::tokens::{Curve, SpringPair, Tween, duration};
+use crate::primitives::tokens::{capsule, space};
 use crate::profiles::layer::{PeopleMsg, ProfilePlace};
 use crate::profiles::{PROFILE_SYMBOLS, profile_badge, tokens as profile_tokens};
 use crate::scale::px;
@@ -878,7 +878,7 @@ pub fn profile_bar(view: &SettingsWindowView) -> AnyElement {
         emit: view.emit.clone(),
     };
     let create = IconButton::new("profile-create", Icon::Plus, &p)
-        .square(PILL_HEIGHT, PILL_HEIGHT / 2.)
+        .square(PILL_HEIGHT, capsule(PILL_HEIGHT))
         .tooltip("Create Profile", &p)
         .on_click({
             let create = view.emit.click(Msg::People(PeopleMsg::CreateProfile));
@@ -1160,7 +1160,7 @@ impl RenderOnce for ProfileTray {
                         .debug_selector(|| "profile-pill-ring".into())
                         .absolute()
                         .inset_0()
-                        .child(focus_ring(p.form_accent, PILL_HEIGHT / 2., true)),
+                        .child(focus_ring(p.form_accent, capsule(PILL_HEIGHT), true)),
                 )
             });
             if is_lifted {
@@ -1174,7 +1174,7 @@ impl RenderOnce for ProfileTray {
             .debug_selector(|| "profile-tray".into())
             .flex_1()
             .min_w_0()
-            .rounded(px((PILL_HEIGHT + TRAY_PAD * 2.) / 2.))
+            .rounded(px(capsule(PILL_HEIGHT + TRAY_PAD * 2.)))
             .bg(p.group_fill)
             .border(px(crate::primitives::tokens::THICK_HAIRLINE))
             .border_color(p.group_border)
@@ -1248,7 +1248,7 @@ impl RenderOnce for ProfileTray {
                                             .left(px(x))
                                             .w(px(width))
                                             .h(px(PILL_HEIGHT))
-                                            .rounded(px(PILL_HEIGHT / 2.))
+                                            .rounded(px(capsule(PILL_HEIGHT)))
                                             .bg(p.form_accent),
                                     )
                                 })

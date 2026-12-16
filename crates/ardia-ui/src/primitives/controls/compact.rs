@@ -197,20 +197,23 @@ impl super::PushButton {
         p: &Palette,
     ) -> Stateful<Div> {
         let hover = p.row_hover;
-        Self::choice(id, label, selected)
+        Self::choice_ring(Self::choice(id, label, selected), selected, p)
             .rounded(px(radius::card()))
-            .border(px(if selected { 2.0 } else { 1.0 }))
-            .border_color(if selected {
-                p.form_accent
-            } else {
-                p.group_stroke
-            })
             .bg(if selected {
                 p.form_accent.opacity(CARD_SELECTED_TINT)
             } else {
                 p.group_box
             })
             .when(!selected, |this| this.hover(move |style| style.bg(hover)))
+    }
+
+    pub(crate) fn choice_ring<E: Styled>(face: E, selected: bool, p: &Palette) -> E {
+        face.border(px(if selected { 2.0 } else { 1.0 }))
+            .border_color(if selected {
+                p.form_accent
+            } else {
+                p.group_stroke
+            })
     }
 
     pub(crate) fn link(

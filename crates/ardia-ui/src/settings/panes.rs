@@ -44,7 +44,7 @@ pub const COLUMN_PAD_X: f32 = space::XXXL;
 pub const PANE_BOTTOM: f32 = 40.;
 pub const PICTURE_LARGE: f32 = 104.0;
 pub const PICTURE_MEDIUM: f32 = 84.0;
-pub const PICTURE_PRESS_SCALE: f32 = 0.985;
+pub const PICTURE_PRESS_SCALE: f32 = crate::primitives::tokens::press_scale::CONTROL;
 pub const PILL_HEIGHT: f32 = crate::primitives::controls::PUSH_HEIGHT;
 
 pub fn bool_value(settings: &Settings, key: &str) -> bool {
@@ -1220,8 +1220,20 @@ struct Card {
     msg: Msg,
 }
 
+fn picture_frame(group: SharedString, selected: bool, p: &Palette) -> gpui::Stateful<gpui::Div> {
+    let hover_fill = p.row_hover;
+    PushButton::choice_ring(div().id("picture"), selected, p)
+        .rounded(px(radius::card()))
+        .overflow_hidden()
+        .when(!selected, |this| {
+            this.group_hover(group.clone(), move |style| style.bg(hover_fill))
+        })
+        .when(!crate::sidebar::motion_clock::still(), |this| {
+            this.group_active(group, |style| style.scale(PICTURE_PRESS_SCALE))
+        })
+}
+
 fn picture_card(view: &SettingsWindowView, card: Card) -> AnyElement {
-    let hover_fill = view.look.p.row_hover;
     let Card {
         glass,
         id,
@@ -1253,8 +1265,7 @@ fn picture_card(view: &SettingsWindowView, card: Card) -> AnyElement {
         .gap(px(space::M))
         .on_click(view.emit.click(msg))
         .child(
-            div()
-                .id("picture")
+            picture_frame(group_name, selected, &p)
                 .debug_selector(move || format!("{picture_selector}:picture"))
                 .w_full()
                 .h(px(height))
@@ -1263,21 +1274,7 @@ fn picture_card(view: &SettingsWindowView, card: Card) -> AnyElement {
                         crate::primitives::glass::GlassRole::Control.style(p.glass_panel_tint),
                     )
                 })
-                .rounded(px(radius::card()))
-                .overflow_hidden()
                 .flex()
-                .border(px(if selected { 2. } else { 1. }))
-                .border_color(if selected {
-                    p.form_accent
-                } else {
-                    p.group_stroke
-                })
-                .when(!selected, |this| {
-                    this.group_hover(group_name.clone(), move |style| style.bg(hover_fill))
-                })
-                .when(!crate::sidebar::motion_clock::still(), |this| {
-                    this.group_active(group_name, |style| style.scale(PICTURE_PRESS_SCALE))
-                })
                 .child(picture),
         )
         .child(
@@ -2536,7 +2533,6 @@ pub const APP_ICON_COLUMN: f32 = 72.0;
 fn app_icon_picker(view: &SettingsWindowView, row: &'static Row) -> AnyElement {
     let p = view.look.p;
     let current = view.host.current_app_icon();
-    let hover_fill = p.row_hover;
     let grid = div()
         .flex()
         .flex_wrap()
@@ -2550,11 +2546,13 @@ fn app_icon_picker(view: &SettingsWindowView, row: &'static Row) -> AnyElement {
                 choice.name.clone()
             });
             let id = choice.id.clone();
+            let group_name = SharedString::from(format!("app-icon:{id}"));
             crate::primitives::controls::PushButton::choice(
-                SharedString::from(format!("app-icon:{id}")),
+                group_name.clone(),
                 label.clone(),
                 selected,
             )
+            .group(group_name.clone())
             .debug_selector({
                 let id = id.clone();
                 move || format!("app-icon:{id}")
@@ -2569,21 +2567,11 @@ fn app_icon_picker(view: &SettingsWindowView, row: &'static Row) -> AnyElement {
                 "settings:appIcon:{id}"
             )))))
             .child(
-                div()
+                picture_frame(group_name, selected, &p)
                     .size(px(APP_ICON_CARD))
-                    .rounded(px(radius::sheet()))
                     .flex()
                     .items_center()
                     .justify_center()
-                    .border(px(if selected { 2. } else { 1. }))
-                    .border_color(if selected {
-                        p.form_accent
-                    } else {
-                        p.group_stroke
-                    })
-                    .when(!selected, |this| {
-                        this.hover(move |style| style.bg(hover_fill))
-                    })
                     .children(
                         choice
                             .preview

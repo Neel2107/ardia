@@ -1162,15 +1162,14 @@ fn select_row(
 ) -> gpui::AnyElement {
     let p = view.look.p;
     let selector = key.clone();
+    let (min_height, pad_x, pad_y) = crate::primitives::list::row_padding(false);
     crate::primitives::controls::Checkbox::row(SharedString::from(key.clone()), title.clone(), on)
         .debug_selector(move || selector)
-        .min_h(px(46.))
-        .px(px(14.))
-        .py(px(space::M))
+        .min_h(px(min_height))
+        .px(px(pad_x))
+        .py(px(pad_y))
         .items_center()
-        .gap(px(space::ML))
-        .border_b(px(0.5))
-        .border_color(p.divider)
+        .gap(px(space::L))
         .on_click(view.emit.click(toggle))
         .child({
             let boxed = format!("{key}-box");
@@ -1285,18 +1284,7 @@ fn profiles_body(view: &ImportWindowView) -> gpui::AnyElement {
                     .text_color(p.text_secondary)
                     .child(spaces_note(&browser.name, zen)),
             )
-            .child(
-                div()
-                    .rounded(px(ardia_theme::tokens::concentric(
-                        ardia_theme::tokens::radius::card(),
-                        ardia_theme::tokens::space::XXS,
-                    )))
-                    .bg(p.group_box)
-                    .border(px(0.5))
-                    .border_color(p.group_stroke)
-                    .overflow_hidden()
-                    .children(rows),
-            )
+            .child(crate::primitives::list::group(&p, rows))
             .into_any_element();
     }
     div()
@@ -1313,31 +1301,23 @@ fn profiles_body(view: &ImportWindowView) -> gpui::AnyElement {
                 .text_color(p.text_secondary)
                 .child(PROFILES_NOTE),
         )
-        .child(
-            div()
-                .rounded(px(ardia_theme::tokens::concentric(
-                    ardia_theme::tokens::radius::card(),
-                    ardia_theme::tokens::space::XXS,
-                )))
-                .bg(p.group_box)
-                .border(px(0.5))
-                .border_color(p.group_stroke)
-                .overflow_hidden()
-                .children(browser.profiles.iter().map(|profile| {
-                    select_row(
-                        view,
-                        format!("import-profile:{}", profile.id),
-                        view.source_profiles.contains(&profile.id),
-                        monogram(&profile.name, &p),
-                        profile.name.clone(),
-                        profile
-                            .email
-                            .clone()
-                            .or_else(|| profile.is_default.then(|| "Default profile".to_owned())),
-                        command(format!("import:profile:{}", profile.id)),
-                    )
-                })),
-        )
+        .child(crate::primitives::list::group(
+            &p,
+            browser.profiles.iter().map(|profile| {
+                select_row(
+                    view,
+                    format!("import-profile:{}", profile.id),
+                    view.source_profiles.contains(&profile.id),
+                    monogram(&profile.name, &p),
+                    profile.name.clone(),
+                    profile
+                        .email
+                        .clone()
+                        .or_else(|| profile.is_default.then(|| "Default profile".to_owned())),
+                    command(format!("import:profile:{}", profile.id)),
+                )
+            }),
+        ))
         .into_any_element()
 }
 

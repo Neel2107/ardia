@@ -4,10 +4,10 @@ use std::collections::HashSet;
 use ardia_state::omnibox::url::host_of;
 use ardia_state::{BrowserState, WindowId};
 use ardia_theme::ProfileColor;
-use ardia_theme::tokens::{radius, space};
+use ardia_theme::tokens::space;
 use gpui::{
-    AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div,
-    img, prelude::*,
+    AnyElement, Context, IntoElement, ParentElement, SharedString, Styled, Window, div, img,
+    prelude::*,
 };
 use serde_json::{Map, Value, json};
 
@@ -1076,6 +1076,7 @@ impl OnboardingWindowView {
 
     fn outro_section(&mut self, _cx: &mut Context<Self>) -> AnyElement {
         let ink = self.ink();
+        let p = self.look.p;
         let rows = div()
             .flex()
             .flex_col()
@@ -1086,7 +1087,7 @@ impl OnboardingWindowView {
                     .flex_row()
                     .items_center()
                     .gap(px(space::L))
-                    .child(key_cap(&keys, &ink))
+                    .child(crate::primitives::controls::KeyCap::new(keys, &p))
                     .child(
                         div()
                             .text_size(px(crate::primitives::tokens::type_size::body()))
@@ -1518,23 +1519,4 @@ pub fn site_logo(url: &str, side: f32, dark: bool, ink: &Ink) -> AnyElement {
             .child(icon(Icon::Globe, side * 0.6, ink.subtitle))
             .into_any_element(),
     }
-}
-
-pub fn key_cap(keys: &str, ink: &Ink) -> AnyElement {
-    div()
-        .h(px(22.))
-        .min_w(px(22.))
-        .px(px(space::S))
-        .rounded(px(radius::badge() + 1.))
-        .bg(ink.actions.button)
-        .border(px(1.))
-        .border_color(ink.row_border)
-        .flex()
-        .items_center()
-        .justify_center()
-        .text_size(px(crate::primitives::tokens::type_size::small()))
-        .font_weight(FontWeight::MEDIUM)
-        .text_color(ink.title)
-        .child(SharedString::from(keys.to_owned()))
-        .into_any_element()
 }
