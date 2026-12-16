@@ -515,6 +515,7 @@ pub fn option_row(
             Segmented::new(SharedString::from(format!("{id}:choices")), selected, p)
                 .selector(id.to_owned())
                 .label(title.to_owned())
+                .horizontal_keys()
                 .wrap(stacked),
             |control, segment| match segment.image {
                 Some(image) => control.image_option(segment.title, image),
