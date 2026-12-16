@@ -285,12 +285,12 @@ fn card_glyph(c: &Chrome, card: &Card, size: f32, frame: f32) -> AnyElement {
     }
 }
 
-fn preview_tokens(c: &Chrome) -> (Hsla, Hsla, Hsla) {
+fn preview_tokens(c: &Chrome) -> (Hsla, Hsla) {
     let shade = |a: f32| crate::primitives::theme_bridge::neutral_ink(c.p.dark).opacity(a);
     if c.p.dark {
-        (shade(0.15), shade(0.05), shade(0.14))
+        (shade(0.15), shade(0.05))
     } else {
-        (shade(0.12), shade(0.03), shade(0.08))
+        (shade(0.12), shade(0.03))
     }
 }
 
@@ -307,8 +307,7 @@ fn source_card(
     let ring = if selected { SELECTED_RING } else { 0.0 };
     let preview_width = width - 2.0 * space::M;
     let preview_height = preview_width * ASPECT;
-    let (border, fill, picked_fill) = preview_tokens(c);
-    let hover = c.p.row_hover;
+    let (border, fill) = preview_tokens(c);
     let select_tab = tab.clone();
     let share_tab = tab.clone();
     let request_select = request.to_owned();
@@ -316,85 +315,87 @@ fn source_card(
     let share_id = card.id.clone();
     let share_host = Arc::clone(c.host);
     let kind = card.kind;
-    let button = PushButton::surface(
+    crate::primitives::list::ListRow::new(
         SharedString::from(format!("share-card:{}", card.id)),
-        card.title.clone(),
-        move |event, window, _| {
-            let target = share_card_chain(&request_select, &share_id);
-            if crate::click_chain::click(&target, event, window) >= 2 {
-                share(
-                    &share_host,
-                    &share_tab,
-                    &request_select,
-                    Some((share_id.clone(), kind)),
-                );
-            } else {
-                with_picker(&select_tab, &request_select, |state| {
-                    let segment = state.segment;
-                    state.picked.insert(segment, id.clone());
-                });
-            }
-            window.refresh();
-        },
-    );
-    button
-        .aria_selected(selected)
-        .debug_selector({
-            let id = card.id.clone();
-            move || format!("share-card:{id}")
-        })
-        .w(px(width))
-        .p(px(space::M - ring))
-        .rounded(px(radius::control()))
-        .border(px(ring))
-        .border_color(c.p.form_accent)
-        .when(selected, |this| this.bg(picked_fill))
-        .when(!selected, |this| this.hover(move |s| s.bg(hover)))
-        .child(
-            div()
-                .w(px(preview_width))
-                .h(px(preview_height))
-                .rounded(px(radius::badge()))
-                .border(px(0.5))
-                .border_color(border)
-                .bg(fill)
-                .overflow_hidden()
-                .flex()
-                .items_center()
-                .justify_center()
-                .map(|this| match thumb {
-                    Some(image) => this.child(
-                        img(image)
-                            .w(px(preview_width))
-                            .h(px(preview_height))
-                            .rounded(px(radius::badge()))
-                            .object_fit(ObjectFit::Cover),
-                    ),
-                    None => this.child(card_glyph(c, &card, 32.0, 28.0)),
-                }),
-        )
-        .child(
-            div()
-                .mt(px(space::S))
-                .flex()
-                .items_center()
-                .gap(px(space::S))
-                .child(card_glyph(c, &card, 16.0, 16.0))
-                .child(
-                    div()
-                        .min_w_0()
-                        .truncate()
-                        .text_size(px(TypeSize::Small.points()))
-                        .child(SharedString::from(card.title)),
-                )
-                .children(card.badge.map(|text| {
-                    badge(text, c.p)
-                        .tone(BadgeTone::Accent)
-                        .small()
-                        .into_any_element()
-                })),
-        )
-        .into_any_element()
+        c.p,
+    )
+    .label(card.title.clone())
+    .selected(selected)
+    .on_press_in(|_, _, cx| cx.stop_propagation())
+    .on_click(move |event, window, cx| {
+        cx.stop_propagation();
+        let target = share_card_chain(&request_select, &share_id);
+        if crate::click_chain::click(&target, event, window) >= 2 {
+            share(
+                &share_host,
+                &share_tab,
+                &request_select,
+                Some((share_id.clone(), kind)),
+            );
+        } else {
+            with_picker(&select_tab, &request_select, |state| {
+                let segment = state.segment;
+                state.picked.insert(segment, id.clone());
+            });
+        }
+        window.refresh();
+    })
+    .debug_selector({
+        let id = card.id.clone();
+        move || format!("share-card:{id}")
+    })
+    .w(px(width))
+    .p(px(space::M - ring))
+    .flex_col()
+    .items_stretch()
+    .gap_0()
+    .border(px(ring))
+    .border_color(c.p.form_accent)
+    .child(
+        div()
+            .w(px(preview_width))
+            .h(px(preview_height))
+            .rounded(px(radius::badge()))
+            .border(px(0.5))
+            .border_color(border)
+            .bg(fill)
+            .overflow_hidden()
+            .flex()
+            .items_center()
+            .justify_center()
+            .map(|this| match thumb {
+                Some(image) => this.child(
+                    img(image)
+                        .w(px(preview_width))
+                        .h(px(preview_height))
+                        .rounded(px(radius::badge()))
+                        .object_fit(ObjectFit::Cover),
+                ),
+                None => this.child(card_glyph(c, &card, 32.0, 28.0)),
+            }),
+    )
+    .child(
+        div()
+            .mt(px(space::S))
+            .flex()
+            .items_center()
+            .gap(px(space::S))
+            .child(card_glyph(c, &card, 16.0, 16.0))
+            .child(
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .text_size(px(TypeSize::Small.points()))
+                    .child(SharedString::from(card.title)),
+            )
+            .children(card.badge.map(|text| {
+                badge(text, c.p)
+                    .tone(BadgeTone::Accent)
+                    .small()
+                    .into_any_element()
+            })),
+    )
+    .into_any_element()
 }
 
 pub(crate) fn share_card_chain(request: &str, card: &str) -> String {

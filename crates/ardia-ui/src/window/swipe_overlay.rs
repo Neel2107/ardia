@@ -29,6 +29,7 @@ pub const ICON: f32 = 28.0;
 pub const ICON_CONFIRMED: f32 = 34.0;
 pub const LIST_WIDTH: f32 = 200.0;
 pub const LIST_PAD: f32 = space::M;
+pub const LIST_FAVICON: f32 = ardia_theme::layout::sidebar::ROW_FAVICON;
 pub const LIST_IDLE: Duration = Duration::from_millis(300);
 pub const SWIPE_DISMISS_DELAY: Duration = Duration::from_millis(120);
 pub const LIST_MAX: usize = 15;
@@ -84,10 +85,7 @@ pub struct SwipeEffects {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SwipeColors {
     pub chevron: Hsla,
-    pub rim: Hsla,
-    pub selection: Hsla,
     pub confirmed_wash: Hsla,
-    pub shadow: Hsla,
 }
 
 pub fn swipe_colors(dark: bool) -> SwipeColors {
@@ -95,10 +93,7 @@ pub fn swipe_colors(dark: bool) -> SwipeColors {
     let p = ardia_theme::tokens::roles(dark);
     SwipeColors {
         chevron: hsla(p.tooltip_text),
-        rim: hsla(p.tooltip_text.with_alpha(if dark { 0.15 } else { 0.125 })),
-        selection: hsla(p.tooltip_text.with_alpha(0.1)),
         confirmed_wash: hsla(ardia_theme::RgbaColor::WHITE.with_alpha(0.4)),
-        shadow: hsla(p.scrim.with_alpha(if dark { 0.25 } else { 0.2 })),
     }
 }
 
@@ -585,33 +580,28 @@ impl SwipeOverlay {
         let list = self.list.value(now);
         let fade = self.fade.value(now).clamp(0.0, 1.0);
         let scale = self.scale.value(now).max(0.0);
-        let corner = px(self.corner.value(now) * scale);
+        let corner = self.corner.value(now) * scale;
         let left = if back { self.x } else { pane.w - self.x - w };
         let (sw, sh) = (w * scale, h * scale);
         let icon_opacity = (0.5 + 0.5 * confirm) * (1.0 - list);
         let icon_side = ICON * self.icon.value(now) * scale;
         let p = *c.p;
-        let surface = div()
+        let surface = p
+            .passive_control_panel("swipe-capsule-surface", corner)
+            .debug_selector(|| "swipe-capsule-surface".into())
             .absolute()
             .left(px((w - sw) / 2.0))
             .top(px((h - sh) / 2.0))
             .w(px(sw))
             .h(px(sh))
             .opacity(fade)
-            .rounded(corner)
-            .bg(p.popover_fill)
-            .shadow(vec![crate::primitives::controls::shadow(
-                colors.shadow,
-                SHADOW_OFFSET_Y,
-                SHADOW_BLUR,
-            )])
             .overflow_hidden()
             .when(!c.look.dark && confirm > 0.0, |this| {
                 this.child(
                     div()
                         .absolute()
                         .inset_0()
-                        .rounded(corner)
+                        .rounded(px(corner))
                         .bg(colors.confirmed_wash)
                         .opacity(confirm),
                 )
@@ -628,15 +618,7 @@ impl SwipeOverlay {
             )
             .when_some(shown.list.as_ref(), |this, items| {
                 this.child(self.destination_list(c, items, shown.selected, list, scale, now))
-            })
-            .child(
-                div()
-                    .absolute()
-                    .inset_0()
-                    .rounded(corner)
-                    .border(px(1.0))
-                    .border_color(colors.rim),
-            );
+            });
         let clip = shadow_clip(left, top, w, h, pane.w, pane.h)?;
         Some(
             div()
@@ -669,7 +651,6 @@ impl SwipeOverlay {
         outer: f32,
         now: Instant,
     ) -> AnyElement {
-        let colors = swipe_colors(c.look.dark);
         let p = *c.p;
         let k = (0.9 + 0.1 * appear) * outer;
         let count = items.len();
@@ -696,11 +677,9 @@ impl SwipeOverlay {
                 .gap(px(space::ML * k))
                 .child(
                     div()
-                        .size(px(16.0 * k))
+                        .size(px(LIST_FAVICON * k))
                         .flex_none()
-                        .rounded(px(radius::badge() * k))
-                        .overflow_hidden()
-                        .child(render_favicon(&favicon, 16.0 * k, &p)),
+                        .child(render_favicon(&favicon, LIST_FAVICON * k, &p)),
                 )
                 .child(
                     div()
@@ -737,7 +716,14 @@ impl SwipeOverlay {
                         radius::sheet(),
                         space::M,
                     ) * k))
-                    .bg(colors.selection),
+                    .when_some(
+                        crate::primitives::list::list_row_fill(
+                            true,
+                            crate::primitives::list::SelectedTone::Row,
+                            &p,
+                        ),
+                        |this, fill| this.bg(fill),
+                    ),
             )
             .child(
                 div()
@@ -753,8 +739,8 @@ impl SwipeOverlay {
     }
 }
 
-pub const SHADOW_BLUR: f32 = 8.0;
-pub const SHADOW_OFFSET_Y: f32 = 2.0;
+pub const SHADOW_BLUR: f32 = ardia_theme::tokens::shadow::POPOVER.radius;
+pub const SHADOW_OFFSET_Y: f32 = ardia_theme::tokens::shadow::POPOVER.offset[1];
 pub const SHADOW_ROOM: f32 = 3.0 * SHADOW_BLUR + SHADOW_OFFSET_Y;
 
 pub fn shadow_clip(left: f32, top: f32, w: f32, h: f32, pane_w: f32, pane_h: f32) -> Option<Rect> {
@@ -1027,7 +1013,7 @@ mod tests {
     }
 
     #[test]
-    fn swipe_uses_tooltip_ink_and_keeps_the_rim_and_shadow_contrast() {
+    fn swipe_uses_tooltip_ink_on_the_shared_control_surface() {
         for dark in [true, false] {
             assert_eq!(
                 swipe_colors(dark).chevron,
@@ -1036,9 +1022,10 @@ mod tests {
                 )
             );
         }
-        let dark = swipe_colors(true);
-        assert!((dark.rim.a - 0.15).abs() < 1e-4);
-        assert!((swipe_colors(false).rim.a - 0.125).abs() < 1e-4);
-        assert!((swipe_colors(false).shadow.a - 0.2).abs() < 1e-4);
+        assert_eq!(SHADOW_BLUR, ardia_theme::tokens::shadow::POPOVER.radius);
+        assert_eq!(
+            SHADOW_OFFSET_Y,
+            ardia_theme::tokens::shadow::POPOVER.offset[1]
+        );
     }
 }
