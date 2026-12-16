@@ -749,8 +749,11 @@ fn sidebar_text_size_slider_keys_and_menu_resize_the_sidebar_live(cx: &mut TestA
 
     let ring_on_slider = |s: &mut Win<'_, SettingsWindowView>| {
         let slider = s.bounds("slider:sidebarTextSize").expect("slider");
-        s.bounds("focus-ring")
-            .is_some_and(|ring| (ring.center().y - slider.center().y).abs() < px(2.))
+        s.bounds("focus-ring").is_some_and(|ring| {
+            (ring.center().y - slider.center().y).abs() < px(2.)
+                && ring.left() <= slider.center().x
+                && slider.center().x <= ring.right()
+        })
     };
     let mut tabs = 0;
     while !ring_on_slider(&mut s) {
