@@ -28,8 +28,6 @@ use crate::window::layout::Rect;
 
 pub const EMPTY_STATE_WIDTH: f32 = 420.0;
 pub const SPLIT_ROW_HEIGHT: f32 = 36.0;
-pub const SPLIT_ROW_RADIUS: f32 = ardia_theme::tokens::radius::CONTROL;
-pub const EMPTY_STATE_RADIUS: f32 = ardia_theme::tokens::radius::CARD;
 pub const PANE_PADDING: f32 = ardia_theme::tokens::space::XL;
 pub const PANEL_PADDING_Y: f32 = 10.0;
 pub const HEADER_HEIGHT: f32 = 4.0 + 16.0 + 10.0 + SPLIT_ROW_HEIGHT;
@@ -579,7 +577,7 @@ fn row(c: &Chrome, spec: RowSpec) -> AnyElement {
     let row = crate::primitives::list::ListRow::surface(
         id.clone(),
         label.clone(),
-        SPLIT_ROW_RADIUS,
+        ardia_theme::tokens::radius::control(),
         c.emit.click(press),
     );
     row.debug_selector(move || id.to_string())
@@ -682,7 +680,7 @@ pub fn split_empty_state(
             .h(px(SPLIT_ROW_HEIGHT))
             .mx(px(space::S))
             .px(px(space::ML))
-            .rounded(px(SPLIT_ROW_RADIUS))
+            .rounded(px(ardia_theme::tokens::radius::control()))
             .bg(p.row_hover)
             .flex()
             .items_center()
@@ -769,7 +767,7 @@ pub fn split_empty_state(
                 .w_full()
                 .max_w(px(EMPTY_STATE_WIDTH))
                 .py(px(PANEL_PADDING_Y))
-                .rounded(px(EMPTY_STATE_RADIUS))
+                .rounded(px(ardia_theme::tokens::radius::card()))
                 .bg(empty_state_fill(p.dark))
                 .border(px(0.5))
                 .border_color(p.ntp_bar_border)

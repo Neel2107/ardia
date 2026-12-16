@@ -7,9 +7,10 @@ use crate::window::layout::ChromeLayout;
 pub const HEIGHT: f32 = 30.0;
 pub const ITEM: f32 = 24.0;
 pub const ITEM_MAX_WIDTH: f32 = 190.0;
-pub const ITEM_GAP: f32 = ardia_theme::tokens::space::NONE;
+pub const ITEM_GAP: f32 = ardia_theme::layout::toolbar::BUTTON_GAP;
 pub const PADDING: f32 = ardia_theme::tokens::space::M;
-pub const TITLE_GAP: f32 = ardia_theme::tokens::space::S;
+pub const CHIP_PADDING: f32 = crate::primitives::controls::TOOLBAR_CHIP_PADDING;
+pub const TITLE_GAP: f32 = crate::primitives::controls::TOOLBAR_CHIP_GAP;
 pub const FAVICON: f32 = 14.0;
 pub const ICON: f32 = 12.0;
 pub const ICON_BOX: f32 = 16.0;
@@ -38,9 +39,9 @@ pub const SLIDE_REST: f32 = 0.25;
 pub const TOGGLE_CLOSE_MS: u64 = 300;
 pub const ROW_INSET: f32 = ardia_theme::layout::panel::ROW_INSET;
 pub const ROW_PADDING: f32 = ardia_theme::layout::panel::ROW_PADDING;
-pub const ICON_SLOT: f32 = 20.0;
-pub const ICON_GAP: f32 = ardia_theme::tokens::space::ML;
-pub const PANEL_ICON: f32 = 13.0;
+pub const ICON_SLOT: f32 = ardia_theme::layout::panel::ICON_SLOT;
+pub const ICON_GAP: f32 = ardia_theme::layout::panel::ICON_GAP;
+pub const PANEL_ICON: f32 = ardia_theme::layout::panel::ICON_SIZE;
 pub const FAVICON_LEFT: f32 = ROW_INSET + ROW_PADDING;
 pub const FOOTER_ROWS: usize = 4;
 
@@ -109,7 +110,7 @@ pub fn chip_tip(title: &str, url: Option<&str>) -> String {
 
 pub fn chip_width(title_width: Option<f32>, icon: f32) -> f32 {
     match title_width {
-        Some(text) => (PADDING * 2.0 + icon + TITLE_GAP + text).min(ITEM_MAX_WIDTH),
+        Some(text) => (CHIP_PADDING * 2.0 + icon + TITLE_GAP + text).min(ITEM_MAX_WIDTH),
         None => ITEM,
     }
 }
@@ -247,7 +248,7 @@ pub fn place_menu(
     let m = MENU_MARGIN;
     let (left, mut top);
     if level == 0 {
-        left = (anchor.x - FAVICON_LEFT + PADDING)
+        left = (anchor.x - FAVICON_LEFT + CHIP_PADDING)
             .min(layer.x + layer.w - width - m)
             .max(m);
         top = anchor.y + anchor.h + MENU_OFFSET_Y;
@@ -476,7 +477,7 @@ mod tests {
             h: 24.0,
         };
         let (x, y, _) = place_menu(anchor, 0, layer, MENU_WIDTH, None);
-        assert_eq!((x, y), (100.0 - FAVICON_LEFT + PADDING, 68.0));
+        assert_eq!((x, y), (100.0 - FAVICON_LEFT + CHIP_PADDING, 68.0));
         let row = Rect {
             x: 900.0,
             y: 100.0,

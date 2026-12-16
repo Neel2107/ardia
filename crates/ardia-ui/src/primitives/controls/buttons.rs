@@ -38,6 +38,8 @@ pub const CHIP_DIM: f32 = 0.85;
 pub const PANEL_CLOSE_BOX: f32 = 22.0;
 pub const PANEL_CLOSE_GLYPH: f32 = PUSH_GLYPH;
 pub const PANEL_CLOSE_GLYPH_BOX: f32 = 14.0;
+pub const TOOLBAR_CHIP_PADDING: f32 = space::M;
+pub const TOOLBAR_CHIP_GAP: f32 = space::S;
 
 fn fill_layer(color: Hsla, corner: f32) -> Div {
     div()
@@ -245,6 +247,21 @@ impl IconButton {
             .when(open, |this| this.bg(pressed))
             .hover(move |style| style.bg(hover))
             .active(move |style| style.bg(pressed))
+    }
+
+    pub(crate) fn toolbar_chip_on(
+        base: Div,
+        id: impl Into<ElementId>,
+        height: f32,
+        titled: bool,
+        open: bool,
+        fills: (Hsla, Hsla),
+    ) -> Stateful<Div> {
+        Self::toolbar_surface_on(base, id, "", height, radius::toolbar(), open, fills)
+            .w_auto()
+            .min_w(px(height))
+            .gap(px(TOOLBAR_CHIP_GAP))
+            .when(titled, |this| this.px(px(TOOLBAR_CHIP_PADDING)))
     }
 
     pub fn new(id: impl Into<ElementId>, icon: Icon, p: &Palette) -> Self {
