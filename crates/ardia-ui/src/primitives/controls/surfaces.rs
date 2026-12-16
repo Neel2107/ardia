@@ -308,6 +308,13 @@ pub fn surface(glass: bool, radius: f32, p: &Palette) -> gpui::Div {
 
 pub type PagePanel = crate::content::web_slot::PageHoleShell<gpui::Stateful<gpui::Div>>;
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PanelHits {
+    Occlude,
+    Hover,
+    PassThrough,
+}
+
 #[derive(Clone, Copy)]
 enum PanelGlass {
     Underlay,
@@ -319,16 +326,18 @@ fn panel_shell(
     glass: bool,
     radius: f32,
     p: &Palette,
-    occlude: bool,
+    hits: PanelHits,
     backing: PanelGlass,
 ) -> PagePanel {
     let shell = div()
         .id(id)
         .relative()
-        .when(occlude, |this| this.occlude())
+        .when(hits == PanelHits::Occlude, |this| this.occlude())
         .rounded(px(radius))
-        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-        .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation());
+        .when(hits != PanelHits::PassThrough, |this| {
+            this.on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
+        });
     let shell = if glass {
         let shell = shell
             .shadow(crate::primitives::glass::glass_shadow(
@@ -362,7 +371,14 @@ fn panel_shell(
 }
 
 pub fn glass_panel(id: impl Into<ElementId>, glass: bool, radius: f32, p: &Palette) -> PagePanel {
-    panel_shell(id, glass, radius, p, true, PanelGlass::Underlay)
+    panel_shell(
+        id,
+        glass,
+        radius,
+        p,
+        PanelHits::Occlude,
+        PanelGlass::Underlay,
+    )
 }
 
 impl Palette {
@@ -381,6 +397,20 @@ impl Palette {
         self.role_panel(id, crate::primitives::glass::GlassRole::Sheet, radius)
     }
 
+    pub(crate) fn passive_command_panel(&self, id: impl Into<ElementId>, radius: f32) -> PagePanel {
+        let mut palette = *self;
+        palette.glass_panel_tint =
+            crate::primitives::glass::GlassRole::Command.tint(self.glass_panel_tint);
+        panel_shell(
+            id,
+            self.glass,
+            radius,
+            &palette,
+            PanelHits::PassThrough,
+            PanelGlass::Underlay,
+        )
+    }
+
     pub(crate) fn command_panel(&self, id: impl Into<ElementId>, radius: f32) -> PagePanel {
         self.role_panel(id, crate::primitives::glass::GlassRole::Command, radius)
     }
@@ -396,7 +426,7 @@ pub fn hover_glass_panel(
     radius: f32,
     p: &Palette,
 ) -> PagePanel {
-    panel_shell(id, glass, radius, p, false, PanelGlass::Underlay)
+    panel_shell(id, glass, radius, p, PanelHits::Hover, PanelGlass::Underlay)
 }
 
 pub fn popover(id: impl Into<ElementId>, glass: bool, width: f32, p: &Palette) -> PagePanel {
@@ -410,7 +440,14 @@ pub fn surface_popover(
     p: &Palette,
 ) -> PagePanel {
     menu_layout(
-        panel_shell(id, glass, radius::card(), p, true, PanelGlass::Surface),
+        panel_shell(
+            id,
+            glass,
+            radius::card(),
+            p,
+            PanelHits::Occlude,
+            PanelGlass::Surface,
+        ),
         width,
         p,
     )
