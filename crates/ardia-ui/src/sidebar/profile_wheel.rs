@@ -496,7 +496,7 @@ pub fn wheel(
             .text_size(px(13.0 * size / TILE))
             .font_weight(FontWeight::BOLD)
             .text_color(ink.opacity(letter))
-            .child(face.letter.clone());
+            .child(div().opacity(letter).child(face.letter.clone()));
         if !open || s.opacity < 0.35 {
             return tile.into_any_element();
         }
