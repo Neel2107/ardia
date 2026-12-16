@@ -3927,9 +3927,11 @@ pub fn arm_folder(s: &mut ActiveDrag, head: &TabId, since: Instant) -> bool {
 fn arm_folder_later(window: &str, head: TabId, since: Instant, win: &mut Window, cx: &mut App) {
     let key = window.to_owned();
     win.spawn(cx, async move |cx| {
-        cx.background_executor()
-            .timer(Duration::from_millis(FOLDER_HOLD_MS))
-            .await;
+        crate::sidebar::motion_clock::sleep_until(
+            cx.background_executor().clone(),
+            since + Duration::from_millis(FOLDER_HOLD_MS),
+        )
+        .await;
         let _ = cx.update(|window, _| {
             let armed = with_drag(&key, |s| arm_folder(s, &head, since));
             if armed {

@@ -245,3 +245,31 @@ fn leaving_through_the_page_side_still_closes_at_once(cx: &mut TestAppContext) {
         );
     }
 }
+
+#[gpui::test]
+fn the_dwell_close_waits_for_the_motion_clock_not_the_executor(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
+    for setup in SETUPS {
+        let peeked = peek_out(cx, setup);
+        peeked.leave_past_outer_edge(cx);
+        cx.executor().advance_clock(OUTER_EDGE_DWELL * 3);
+        peeked.browser.redraw(cx);
+        assert!(
+            peeked.peeking(),
+            "{}: the executor passing the dwell alone keeps the sidebar out while the motion clock holds",
+            label(setup)
+        );
+        peeked.wait(cx, OUTER_EDGE_DWELL - STEP);
+        assert!(
+            peeked.peeking(),
+            "{}: the sidebar stays out until the motion clock reaches the dwell",
+            label(setup)
+        );
+        peeked.wait(cx, STEP * 2);
+        assert!(
+            !peeked.peeking(),
+            "{}: the sidebar closes once the motion clock reaches the dwell",
+            label(setup)
+        );
+    }
+}

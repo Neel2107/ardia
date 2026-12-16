@@ -287,6 +287,7 @@ fn a_folder_opens_in_a_second_profile_and_closes_when_the_window_switches_profil
 
 #[gpui::test]
 fn a_tab_held_over_a_closed_folder_drops_in_without_opening_it(cx: &mut TestAppContext) {
+    let _clock = super::support::SteppedClock::start();
     let (browser, members, _) = resting_folder(cx, &["https://a.example/", "https://b.example/"]);
     let row_tab = browser.new_tab(cx, "https://row.example/");
     browser.settle_rows(cx);
@@ -313,9 +314,9 @@ fn a_tab_held_over_a_closed_folder_drops_in_without_opening_it(cx: &mut TestAppC
         visual.simulate_mouse_move(tile.center(), MouseButton::Left, Modifiers::none());
         visual.run_until_parked();
     }
-    visual.executor().advance_clock(Duration::from_millis(
-        crate::sidebar::drag::FOLDER_HOLD_MS + 50,
-    ));
+    let hold = Duration::from_millis(crate::sidebar::drag::FOLDER_HOLD_MS + 50);
+    crate::sidebar::motion_clock::advance(hold);
+    visual.executor().advance_clock(hold);
     visual.run_until_parked();
     let held = tile.center() + point(px(1.), px(0.));
     visual.simulate_mouse_move(held, MouseButton::Left, Modifiers::none());
