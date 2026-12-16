@@ -14,9 +14,7 @@ use crate::host::UiHost;
 use crate::icon_picker::symbols::{SymbolWeight, symbol};
 use crate::look::Palette;
 use crate::msg::{Emit, Msg};
-use crate::primitives::controls::{
-    ButtonKind, IconButton, PushButton, action_chip, hover_card_surface,
-};
+use crate::primitives::controls::{ButtonKind, IconButton, PushButton, action_chip};
 use crate::primitives::icons::Icon;
 use crate::primitives::tokens::radius;
 use crate::scale::px;
@@ -823,7 +821,7 @@ pub fn calendar_card(c: &crate::window::chrome::Chrome, tab: &Tab) -> Option<Any
     let view = c.host.calendar()?;
     let now = chrono::Utc::now().timestamp_millis();
     Some(
-        hover_card_surface(c.p)
+        c.p.hover_panel("calendar-hover-card", radius::card())
             .child(div().p(px(space::L)).child(calendar_preview(
                 c.host.as_ref(),
                 c.p,

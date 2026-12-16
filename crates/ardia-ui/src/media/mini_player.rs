@@ -17,9 +17,7 @@ use crate::icon_picker::symbols::{SymbolWeight, symbol};
 use crate::media::marquee::marquee;
 use crate::media::session::{MediaAction, Session, format_time, transport_icons};
 use crate::media::volume::{PillLook, VolumePill, pill_openness, prune_pills};
-use crate::primitives::controls::{
-    IconButton, MediaButton, Slider, hover_glass_panel, progress_bar, tooltip,
-};
+use crate::primitives::controls::{IconButton, MediaButton, Slider, progress_bar, tooltip};
 use crate::primitives::favicon::render_favicon;
 
 use crate::primitives::tokens::space;
@@ -832,7 +830,7 @@ pub fn hover_player(c: &Chrome, tab: &Tab) -> Option<AnyElement> {
         emit.send(crate::msg::Msg::SwitchToTab(id.clone()), window, cx);
     })?;
     Some(
-        hover_glass_panel("mini-player-panel", c.p.glass, radius::card(), c.p)
+        c.p.hover_panel("mini-player-panel", radius::card())
             .w(px(WIDTH))
             .h(px(HEIGHT))
             .child(body)

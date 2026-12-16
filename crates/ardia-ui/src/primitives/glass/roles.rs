@@ -13,6 +13,10 @@ pub(crate) fn sheet_shell(corner: f32, base: Hsla) -> gpui::Div {
     super::liquid_glass_shell(corner, GlassRole::Sheet.tint(base))
 }
 
+pub(crate) fn popover_shell(corner: f32, base: Hsla) -> gpui::Div {
+    super::liquid_glass_shell(corner, GlassRole::Popover.tint(base))
+}
+
 impl GlassRole {
     pub const fn opacity(self) -> f32 {
         match self {

@@ -81,14 +81,6 @@ impl SettingsWindowView {
                 .child(KeyCap::hint("/", &p))
             });
         search_field_box(&self.search, &p)
-            .when(self.look.glass, |field| {
-                field
-                    .bg(gpui::transparent_black())
-                    .border_color(gpui::transparent_black())
-                    .glass_surface(
-                        crate::primitives::glass::GlassRole::Command.style(p.glass_panel_tint),
-                    )
-            })
             .id("settings-search")
             .occlude()
             .debug_selector(|| "settings-search".into())

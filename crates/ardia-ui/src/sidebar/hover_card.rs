@@ -7,6 +7,7 @@ use ardia_state::TabId;
 use ardia_state::model::SidebarSide;
 use ardia_state::tabs::Tab;
 use ardia_theme::motion::{CubicBezier, HOVER_CARD_DELAY_MS, HOVER_CARD_FADE_MS};
+use ardia_theme::tokens::radius;
 use gpui::{
     AnchoredPositionMode, AnyElement, App, Bounds, IntoElement, MouseButton, ParentElement, Pixels,
     Point, RenderOnce, SharedString, Styled, Window, anchored, canvas, deferred, div, point,
@@ -31,7 +32,6 @@ pub const WINDOW_MARGIN: f32 = ardia_theme::tokens::space::M;
 pub const LEAVE_TOWARD_MS: u64 = ardia_theme::motion::HOVER_CARD_LEAVE_TOWARD_MS;
 pub const ACTION_HEIGHT: f32 = 44.0;
 pub const ACTION_GAP: f32 = ardia_theme::tokens::space::XS;
-pub const PANEL_RADIUS: f32 = ardia_theme::tokens::radius::CARD;
 pub const CAPTION_RISE: f32 = 1.0;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -753,7 +753,7 @@ fn card_container(
         .id(id)
         .debug_selector(move || selector.into())
         .occlude()
-        .child(crate::content::web_slot::page_hole(PANEL_RADIUS))
+        .child(crate::content::web_slot::page_hole(radius::card()))
         .on_hover(card_hover(key.to_owned(), generation))
         .when(independent, |this| {
             this.hover_listener_mode(gpui::HoverListenerMode::InputModalityIndependent)

@@ -1,6 +1,5 @@
 use super::*;
 use crate::icon_picker::symbols::SymbolWeight;
-use crate::primitives::controls::hover_glass_panel;
 use crate::primitives::glass::{GlassState, control_glass_on_surface};
 use crate::primitives::glass_states::{
     GLASS_CONTROL_GROUP, GlassBacking, GlassStates, stateful_glass,
@@ -189,11 +188,11 @@ impl Gallery {
             ),
             (
                 "Hover Panel",
-                "Tab group hover panels · hover_glass_panel",
+                "Tab hover cards and group panels · hover_panel",
                 "hover-glass-material",
-                hover_glass_panel("gallery-hover-glass", p.glass, radius::card(), p)
+                p.hover_panel("gallery-hover-glass", radius::card())
                     .w_full()
-                    .child(card("Hover card", "hover_glass_panel · Clear"))
+                    .child(card("Hover card", "hover_panel · Popover"))
                     .into_any_element(),
             ),
             (

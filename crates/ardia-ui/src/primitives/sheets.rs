@@ -474,23 +474,25 @@ pub fn toast_tint(p: &Palette, corner: f32) -> gpui::Div {
         .border_color(p.popover_border)
 }
 
-pub fn toast_shell(p: &Palette, corner: f32) -> PageHoleShell<gpui::Div> {
-    page_hole_shell(
-        if p.glass {
-            crate::primitives::glass::liquid_glass_shell(corner, p.glass_panel_tint)
-        } else {
-            div()
-                .rounded(px(corner))
-                .bg(p.theme_panel)
-                .border(px(HAIRLINE))
-                .border_color(gpui::transparent_black())
-                .shadow(shadows(&shadow::CARD, p.dark))
-                .relative()
-                .child(theme_backdrop_layer(corner, HAIRLINE, p))
-                .child(toast_tint(p, corner))
-        },
-        corner,
-    )
+impl Palette {
+    pub fn toast_panel(&self, corner: f32) -> PageHoleShell<gpui::Div> {
+        page_hole_shell(
+            if self.glass {
+                crate::primitives::glass::popover_shell(corner, self.glass_panel_tint)
+            } else {
+                div()
+                    .rounded(px(corner))
+                    .bg(self.theme_panel)
+                    .border(px(HAIRLINE))
+                    .border_color(gpui::transparent_black())
+                    .shadow(shadows(&shadow::CARD, self.dark))
+                    .relative()
+                    .child(theme_backdrop_layer(corner, HAIRLINE, self))
+                    .child(toast_tint(self, corner))
+            },
+            corner,
+        )
+    }
 }
 
 pub fn toast_glyph(glyph: impl IntoElement) -> gpui::Div {
@@ -532,7 +534,7 @@ pub fn toast_capsule(
     pressed_hover: Option<gpui::Hsla>,
 ) -> PageHoleShell<gpui::Div> {
     let corner = capsule(toast_layout::CAPSULE_HEIGHT);
-    toast_shell(p, corner)
+    p.toast_panel(corner)
         .when_some(pressed_hover, |this, fill| {
             this.child(
                 div()
@@ -579,7 +581,7 @@ pub fn toast_card_lines(
     title_lines: Option<usize>,
 ) -> PageHoleShell<gpui::Div> {
     let two_actions = actions.len() > 1;
-    toast_shell(p, radius::card())
+    p.toast_panel(radius::card())
         .max_w(px(toast_width(room, two_actions)))
         .px(px(spacing(space::XL)))
         .py(px(spacing(space::ML)))

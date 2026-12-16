@@ -151,7 +151,7 @@ pub fn selection_popover(
         Some(click),
     );
     let body =
-        c.p.command_panel("selection-bar", ardia_theme::layout::panel::RADIUS)
+        c.p.command_panel("selection-bar", ardia_theme::tokens::radius::card())
             .debug_selector(|| "selection-bar".into())
             .on_scroll(dismiss)
             .h(px(model::SELECTION_BAR_HEIGHT))

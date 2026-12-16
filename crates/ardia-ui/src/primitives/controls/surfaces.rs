@@ -93,8 +93,6 @@ pub struct TooltipView {
     text: SharedString,
     fill: Hsla,
     color: Hsla,
-    glass: bool,
-    glass_tint: Hsla,
     theme_backdrop: Option<crate::sidebar::peek_backdrop::PeekBackdrop>,
     theme_panel: Hsla,
     reveal_at: Instant,
@@ -104,11 +102,7 @@ pub struct TooltipView {
 
 impl TooltipView {
     pub fn new(text: SharedString, dark: bool) -> Self {
-        Self::with_glass(text, dark, false, gpui::transparent_black())
-    }
-
-    pub fn with_glass(text: SharedString, dark: bool, glass: bool, glass_tint: Hsla) -> Self {
-        Self::with_glass_raw(crate::i18n::shared(text), dark, glass, glass_tint)
+        Self::new_raw(crate::i18n::shared(text), dark)
     }
 
     #[cfg(any(debug_assertions, feature = "preview"))]
@@ -119,14 +113,14 @@ impl TooltipView {
     }
 
     fn with_palette(text: SharedString, p: &Palette) -> Self {
-        let mut tip = Self::with_glass_raw(text, p.surface_dark, p.glass, p.glass_panel_tint);
+        let mut tip = Self::new_raw(text, p.surface_dark);
         tip.theme_backdrop = Some(p.theme_backdrop);
         tip.theme_panel = p.theme_panel;
         tip.color = p.text;
         tip
     }
 
-    pub fn with_glass_raw(text: SharedString, dark: bool, glass: bool, glass_tint: Hsla) -> Self {
+    pub fn new_raw(text: SharedString, dark: bool) -> Self {
         let now = motion_clock::now();
         let (fill, color) = native_tooltip_colors(dark);
         let warm_stamp = if ACTIVE_TOOLTIPS.with(Cell::get) > 0 {
@@ -139,8 +133,6 @@ impl TooltipView {
             text,
             fill,
             color,
-            glass,
-            glass_tint,
             theme_backdrop: None,
             theme_panel: fill,
             reveal_at: now + wait,
@@ -195,34 +187,21 @@ impl Render for TooltipView {
                     .when(shown, |this| {
                         this.child(crate::content::web_slot::page_hole(NATIVE_TOOLTIP_RADIUS))
                     })
-                    .when_else(
-                        self.glass && shown,
-                        |this| {
-                            this.child(
-                                crate::primitives::glass::liquid_glass_shell(
-                                    NATIVE_TOOLTIP_RADIUS,
-                                    self.glass_tint,
-                                )
+                    .map(|this| match self.theme_backdrop {
+                        Some(backdrop) => this.bg(self.theme_panel).child(
+                            visual_effect(backdrop.material)
+                                .blending(VisualEffectBlending::WithinWindow)
+                                .state(VisualEffectState::Active)
+                                .emphasized(true)
+                                .appearance(backdrop.appearance)
+                                .layers(backdrop.layers)
+                                .bg(self.theme_panel)
                                 .absolute()
-                                .inset_0(),
-                            )
-                        },
-                        |this| match self.theme_backdrop {
-                            Some(backdrop) => this.bg(self.theme_panel).child(
-                                visual_effect(backdrop.material)
-                                    .blending(VisualEffectBlending::WithinWindow)
-                                    .state(VisualEffectState::Active)
-                                    .emphasized(true)
-                                    .appearance(backdrop.appearance)
-                                    .layers(backdrop.layers)
-                                    .bg(self.theme_panel)
-                                    .absolute()
-                                    .inset_0()
-                                    .rounded(px(NATIVE_TOOLTIP_RADIUS)),
-                            ),
-                            None => this.bg(self.fill),
-                        },
-                    )
+                                .inset_0()
+                                .rounded(px(NATIVE_TOOLTIP_RADIUS)),
+                        ),
+                        None => this.bg(self.fill),
+                    })
                     .text_size(px(NATIVE_TOOLTIP_TEXT))
                     .text_color(self.color)
                     .child(
@@ -330,35 +309,52 @@ fn panel_shell(
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation());
     let shell = if glass {
-        let shell = shell
-            .shadow(crate::primitives::glass::glass_shadow(
-                crate::primitives::glass::GlassShadowSize::Panel,
-            ))
-            .shadow_outside_only();
-        match backing {
-            PanelGlass::Surface => shell.glass_surface(gpui::GlassSurfaceStyle {
-                tint: Some(p.glass_panel_tint),
-                ..Default::default()
-            }),
-            PanelGlass::Underlay => shell.child(
-                liquid_glass()
-                    .id(crate::primitives::glass::PANEL_GLASS_ID)
-                    .absolute()
-                    .inset_0()
-                    .rounded(px(radius))
-                    .style(LiquidGlassStyle::Regular)
-                    .tint(gpui::Rgba::from(p.glass_panel_tint)),
-            ),
-        }
+        glass_backing(shell, radius, p, backing)
     } else {
-        shell
-            .bg(p.theme_panel)
-            .border(px(POPOVER_BORDER))
-            .border_color(p.popover_border)
-            .shadow(panel_shadows(p))
-            .children(popover_material(radius, p))
+        solid_backing(shell, radius, p)
     };
     crate::content::web_slot::page_hole_shell(shell, radius)
+}
+
+fn glass_backing(
+    shell: gpui::Stateful<gpui::Div>,
+    radius: f32,
+    p: &Palette,
+    backing: PanelGlass,
+) -> gpui::Stateful<gpui::Div> {
+    let shell = shell
+        .shadow(crate::primitives::glass::glass_shadow(
+            crate::primitives::glass::GlassShadowSize::Panel,
+        ))
+        .shadow_outside_only();
+    match backing {
+        PanelGlass::Surface => shell.glass_surface(gpui::GlassSurfaceStyle {
+            tint: Some(p.glass_panel_tint),
+            ..Default::default()
+        }),
+        PanelGlass::Underlay => shell.child(
+            liquid_glass()
+                .id(crate::primitives::glass::PANEL_GLASS_ID)
+                .absolute()
+                .inset_0()
+                .rounded(px(radius))
+                .style(LiquidGlassStyle::Regular)
+                .tint(gpui::Rgba::from(p.glass_panel_tint)),
+        ),
+    }
+}
+
+fn solid_backing(
+    shell: gpui::Stateful<gpui::Div>,
+    radius: f32,
+    p: &Palette,
+) -> gpui::Stateful<gpui::Div> {
+    shell
+        .bg(p.theme_panel)
+        .border(px(POPOVER_BORDER))
+        .border_color(p.popover_border)
+        .shadow(panel_shadows(p))
+        .children(popover_material(radius, p))
 }
 
 fn glass_panel(id: impl Into<ElementId>, glass: bool, radius: f32, p: &Palette) -> PagePanel {
@@ -396,15 +392,24 @@ impl Palette {
     pub(crate) fn control_panel(&self, id: impl Into<ElementId>, radius: f32) -> PagePanel {
         self.role_panel(id, crate::primitives::glass::GlassRole::Control, radius)
     }
-}
 
-pub fn hover_glass_panel(
-    id: impl Into<ElementId>,
-    glass: bool,
-    radius: f32,
-    p: &Palette,
-) -> PagePanel {
-    panel_shell(id, glass, radius, p, false, PanelGlass::Underlay)
+    pub(crate) fn hover_panel(&self, id: impl Into<ElementId>, radius: f32) -> PagePanel {
+        panel_shell(id, self.glass, radius, self, false, PanelGlass::Underlay)
+    }
+
+    pub(crate) fn sidebar_hover_panel(
+        &self,
+        shell: gpui::Stateful<gpui::Div>,
+        radius: f32,
+        sidebar_backdrop: impl FnOnce(gpui::Stateful<gpui::Div>) -> gpui::Stateful<gpui::Div>,
+    ) -> gpui::Stateful<gpui::Div> {
+        let shell = shell.relative().rounded(px(radius));
+        if self.glass {
+            glass_backing(shell, radius, self, PanelGlass::Underlay)
+        } else {
+            sidebar_backdrop(shell)
+        }
+    }
 }
 
 pub fn popover(id: impl Into<ElementId>, glass: bool, width: f32, p: &Palette) -> PagePanel {
@@ -589,8 +594,6 @@ mod tests {
                 text: "One".into(),
                 fill: gpui::black(),
                 color: gpui::white(),
-                glass: false,
-                glass_tint: gpui::transparent_black(),
                 theme_backdrop: None,
                 theme_panel: gpui::black(),
                 reveal_at: Instant::now() + Duration::from_secs(1),
@@ -604,8 +607,6 @@ mod tests {
                 text: "Two".into(),
                 fill: gpui::black(),
                 color: gpui::white(),
-                glass: false,
-                glass_tint: gpui::transparent_black(),
                 theme_backdrop: None,
                 theme_panel: gpui::black(),
                 reveal_at: Instant::now(),
