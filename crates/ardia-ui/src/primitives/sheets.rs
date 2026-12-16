@@ -484,7 +484,7 @@ pub fn toast_shell(p: &Palette, corner: f32) -> PageHoleShell<gpui::Div> {
                 .bg(p.theme_panel)
                 .border(px(HAIRLINE))
                 .border_color(gpui::transparent_black())
-                .shadow(shadows(&shadow::CARD, p.dark))
+                .shadow(shadows(&shadow::POPOVER, p.dark))
                 .relative()
                 .child(theme_backdrop_layer(corner, HAIRLINE, p))
                 .child(toast_tint(p, corner))

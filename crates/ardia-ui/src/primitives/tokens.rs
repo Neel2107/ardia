@@ -13,7 +13,7 @@ pub use ardia_theme::tokens::{
 pub mod typography;
 
 pub mod border {
-    pub const DIVIDER: f32 = super::hairline::PANEL;
+    pub const DIVIDER: f32 = super::HAIRLINE;
     pub const FIELD: f32 = super::THICK_HAIRLINE;
     pub const FOCUS: f32 = 3.;
 }
@@ -95,7 +95,7 @@ pub mod line_height {
 }
 
 pub const HAIRLINE: f32 = hairline::PANEL;
-pub const THICK_HAIRLINE: f32 = hairline::PANEL * 2.0;
+pub const THICK_HAIRLINE: f32 = HAIRLINE * 2.0;
 
 pub mod duration {
     use std::time::Duration;
@@ -321,8 +321,6 @@ mod tests {
         assert_eq!(concentric(4.0, 1.0), 3.0);
         assert_eq!(concentric(1.0, 4.0), 0.0);
         assert_eq!(capsule(18.0), 9.0);
-        assert!((shadow::CARD.opacity(true) - shadow::POPOVER.opacity(true)).abs() < 1e-6);
-        assert!((shadow::CARD.opacity(false) - shadow::POPOVER.opacity(false)).abs() < 1e-6);
         assert_eq!(box_shadow(&shadow::DIALOG, false).blur_radius, px(24.));
         assert_eq!(duration::BASE, Duration::from_millis(150));
     }

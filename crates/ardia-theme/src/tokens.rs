@@ -900,25 +900,6 @@ impl TypeSize {
 
 pub const DISPLAY_LINE_HEIGHT: f32 = 32.0;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum FontWeight {
-    Regular,
-    Medium,
-    Semibold,
-    Bold,
-}
-
-impl FontWeight {
-    pub const fn value(self) -> u16 {
-        match self {
-            FontWeight::Regular => 400,
-            FontWeight::Medium => 500,
-            FontWeight::Semibold => 600,
-            FontWeight::Bold => 700,
-        }
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ShadowLevel {
     pub opacity_dark: f32,
@@ -956,13 +937,11 @@ pub mod shadow {
         offset: [0.0, 8.0],
     };
     pub const DIALOG: ShadowLevel = panel_share(1.0, 24.0, [0.0, 10.0]);
-    pub const CARD: ShadowLevel = POPOVER;
     pub const SHEET: ShadowLevel = DIALOG;
 }
 
 pub mod hairline {
     pub const PANEL: f32 = 0.5;
-    pub const RING: f32 = 0.5;
 }
 
 pub mod swatch {
@@ -1039,11 +1018,6 @@ pub mod toast_layout {
     pub const STACK_GAP: f32 = super::space::S;
     pub const MAX_WIDTH: f32 = 420.0;
     pub const TWO_ACTION_MAX_WIDTH: f32 = 600.0;
-}
-
-pub mod tooltip {
-    pub const PAD_X: f32 = 6.5;
-    pub const RADIUS: f32 = super::radius::BADGE;
 }
 
 pub const fn concentric(outer: f32, inset: f32) -> f32 {
@@ -1148,7 +1122,6 @@ mod tests {
 
     #[test]
     fn shadows_follow_the_panel_share() {
-        assert!((shadow::CARD.opacity(true) - shadow::POPOVER.opacity(true)).abs() < 1e-6);
         assert!((shadow::DIALOG.opacity(false) - 0.18).abs() < 1e-6);
         assert_eq!(concentric(12.0, 6.0), 6.0);
         assert_eq!(concentric(4.0, 6.0), 0.0);
