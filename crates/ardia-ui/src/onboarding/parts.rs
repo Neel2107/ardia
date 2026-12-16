@@ -53,6 +53,7 @@ pub struct Ink {
     pub glass_active: Hsla,
     pub card: Hsla,
     pub tile_shadow: Hsla,
+    pub selected_shadow: Hsla,
     pub pane_shadow: Hsla,
     pub steps: Hsla,
     pub flow_glyph: Hsla,
@@ -99,7 +100,7 @@ impl Ink {
             tile_lit: wash(if dark { 0.1 } else { 0.035 }),
             tile_border: wash(if dark { 0.07 } else { 0.06 }),
             tile_border_selected: p.text.opacity(if look.high_contrast { 1. } else { 0.34 }),
-            progress_track: p.progress_track,
+            progress_track: wash(if dark { 0.12 } else { 0.08 }),
             separator: hsla(roles.divider),
             ring_fill: hsla(roles.ring_radio_fill),
             ring_border: hsla(roles.ring_radio_border),
@@ -113,6 +114,7 @@ impl Ink {
                 highlight(1.)
             },
             tile_shadow: shade(if dark { 0.3 } else { 0.06 }),
+            selected_shadow: shade(if dark { 0.4 } else { 0.1 }),
             pane_shadow: shade(if dark { 0.35 } else { 0.08 }),
             steps: p.text_tertiary,
             flow_glyph: p.icon,
@@ -202,6 +204,14 @@ pub fn check_ring(on: bool, small: bool, ink: &Ink) -> AnyElement {
                 .border_color(ink.ring_border)
         })
         .into_any_element()
+}
+
+fn card_shadows(selected: bool, ink: &Ink) -> Vec<gpui::BoxShadow> {
+    if selected {
+        vec![shadow(ink.selected_shadow, 5., 14.)]
+    } else {
+        vec![shadow(ink.tile_shadow, 3., 10.)]
+    }
 }
 
 pub fn panel(ink: &Ink) -> gpui::Div {
@@ -432,7 +442,7 @@ fn role_tile(
         .cursor_pointer()
         .on_click(on_click);
     let tile = card_face(tile, CardState::choice(selected), &ink)
-        .when_some(ring, |this, r| this.bg(r.fill));
+        .when_some(ring.filter(|_| !ink.glass), |this, r| this.bg(r.fill));
     tile.when_some(ring.and_then(|r| r.ring), |this, (color, width)| {
         this.child(panel_overlay().border(px(width)).border_color(color))
     })
@@ -486,12 +496,10 @@ impl SegmentSize {
 
     pub fn track(self, ink: &Ink) -> gpui::Div {
         let (outer, inset) = self.geometry();
-        let track = panel(ink).rounded(px(outer)).p(px(inset - PANEL_BORDER));
-        if ink.glass {
-            track.glass_surface(crate::primitives::glass::GlassRole::Control.style(ink.stage))
-        } else {
-            track.bg(ink.title.opacity(0.05))
-        }
+        panel(ink)
+            .rounded(px(outer))
+            .bg(ink.title.opacity(0.05))
+            .p(px(inset - PANEL_BORDER))
     }
 
     pub fn indicator(self, ink: &Ink, selected: bool) -> gpui::Div {
@@ -537,6 +545,7 @@ pub fn option_row(id: &str, title: &str, mut segments: Vec<Segment>, ink: &Ink) 
             }
         })
         .bg(ink.tile)
+        .shadow(card_shadows(false, &ink))
         .child(
             div()
                 .debug_selector(move || heading)
@@ -594,7 +603,10 @@ pub fn option_row(id: &str, title: &str, mut segments: Vec<Segment>, ink: &Ink) 
 }
 
 pub fn round_badge(ink: &Ink) -> gpui::Div {
-    panel(ink).rounded_full().bg(ink.card.blend(ink.tile))
+    panel(ink)
+        .rounded_full()
+        .bg(ink.card.blend(ink.tile))
+        .shadow(card_shadows(false, ink))
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -640,6 +652,8 @@ pub fn card_face(
             })
             .child(overlay);
     }
+    let raised = lit || state == CardState::Editor;
     el.bg(if lit { ink.tile_lit } else { ink.tile })
+        .shadow(card_shadows(raised, &ink))
         .when(interactive, |el| el.hover(move |s| s.bg(ink.tile_lit)))
 }

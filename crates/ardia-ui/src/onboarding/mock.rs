@@ -2322,7 +2322,11 @@ fn cmdl_field(k: Kit, t: &Tracker, opts: &SceneOpts) -> AnyElement {
             k,
             trip.rect,
             trip.scale,
-            if field { radius::card() } else { radius::SHEET },
+            if field {
+                radius::card()
+            } else {
+                crate::omnibox::view::HERO_RADIUS
+            },
             vec![
                 input_row(k, if field { 40.0 } else { 52.0 }, vec![selected_url(k)]),
                 divider(k),
@@ -2369,7 +2373,7 @@ fn cmdl_centred(k: Kit, t: &Tracker, opts: &SceneOpts, fresh: bool) -> AnyElemen
         .child(panel(
             pk,
             rect,
-            radius::SHEET,
+            crate::omnibox::view::HERO_RADIUS,
             vec![
                 input_row(pk, 52.0, field),
                 divider(pk),
