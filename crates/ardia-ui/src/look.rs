@@ -105,8 +105,6 @@ pub fn liquid_glass_available() -> bool {
 pub fn glass_shown(settings: &Settings, available: bool) -> bool {
     available && settings.liquid_glass_enabled()
 }
-pub const POPOVER_SHADOW_DARK: f32 = 0.45;
-pub const POPOVER_SHADOW_LIGHT: f32 = 0.16;
 pub const CARD_SHADOW_SHARE: f32 = 0.8;
 pub const TOOLTIP_SHADOW_DARK: f32 = 0.15;
 pub const TOOLTIP_SHADOW_LIGHT: f32 = 0.08;
@@ -340,11 +338,9 @@ impl Palette {
             mark: c(roles.mark),
             shadow: c(RgbaColor::black(if roles.dark { 0.35 } else { 0.12 })),
             profile_name: c(profile_name),
-            popover_shadow: c(RgbaColor::black(if roles.dark {
-                POPOVER_SHADOW_DARK
-            } else {
-                POPOVER_SHADOW_LIGHT
-            })),
+            popover_shadow: c(RgbaColor::black(
+                ardia_theme::tokens::shadow::POPOVER.opacity(roles.dark),
+            )),
             glass_panel_tint: c(panel_glass_tint(theme, roles.panel, 0.0)),
             glass: false,
             theme_panel: crate::primitives::controls::theme_panel_fill(treatment),

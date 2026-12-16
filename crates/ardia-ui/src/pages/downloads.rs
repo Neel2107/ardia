@@ -19,13 +19,14 @@ use gpui::{
 
 use super::history_model::{host_label, matches_query};
 use super::links::{OpenMode, open_url};
-use super::shell::{PAGE_WIDTH, empty_state, page_frame_with, page_header};
+use super::shell::{PAGE_WIDTH, page_frame_with, page_header};
 use crate::host::{HostCommand, NativeMenuItem, UiHost};
 use crate::look::Palette;
 use crate::primitives::controls::{
     ButtonKind, IconButton, MenuRow, PushButton, popover, progress_bar, search_box, separator,
 };
 use crate::primitives::icons::{Icon, icon};
+use crate::primitives::list;
 use crate::primitives::text_input::{InputEvent, InputStyle, TextInput};
 use crate::primitives::virtual_list::{self, VirtualItem, virtual_list};
 use crate::window::chrome::Chrome;
@@ -582,15 +583,18 @@ impl RenderOnce for DownloadsPage {
         });
         let header = page_header("Downloads", Some(search_box(&p, None, search)), action, &p);
         let body = if indices.is_empty() {
-            empty_state(
+            list::empty_state(
                 Icon::ArrowDownCircle,
                 if query.is_empty() {
                     "Files you download appear here"
                 } else {
                     "No search results found"
                 },
+                None,
                 &p,
             )
+            .size_full()
+            .into_any_element()
         } else {
             let handle = virtual_list::scroll_handle(key.clone());
             let all = Rc::clone(&self.downloads.items);

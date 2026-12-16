@@ -5,7 +5,6 @@ use gpui::{
 };
 
 use crate::look::Palette;
-use crate::primitives::icons::{Icon, icon};
 use crate::primitives::text_input::{InputStyle, TextInput};
 use crate::primitives::tokens::space;
 
@@ -30,37 +29,6 @@ pub fn search_field(
         }
         input
     })
-}
-
-pub const EMPTY_ICON: f32 = 30.0;
-pub const EMPTY_ICON_BOX: f32 = 40.0;
-pub const EMPTY_LIFT: f32 = 80.0;
-
-pub fn empty_state(glyph: Icon, title: impl Into<SharedString>, p: &Palette) -> AnyElement {
-    div()
-        .size_full()
-        .flex()
-        .flex_col()
-        .items_center()
-        .justify_center()
-        .gap(px(space::M))
-        .pb(px(EMPTY_LIFT))
-        .child(
-            div()
-                .size(px(EMPTY_ICON_BOX))
-                .flex()
-                .items_center()
-                .justify_center()
-                .child(icon(glyph, EMPTY_ICON, p.text_tertiary)),
-        )
-        .child(
-            div()
-                .text_size(px(crate::primitives::tokens::type_size::title()))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(p.text_secondary)
-                .child(title.into()),
-        )
-        .into_any_element()
 }
 
 pub const PAGE_WIDTH: f32 = 880.0;

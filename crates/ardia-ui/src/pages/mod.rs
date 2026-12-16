@@ -233,7 +233,16 @@ pub fn internal_page(
 ) -> Option<AnyElement> {
     let window = c.window.id.as_str();
     let id = Some(tab.id.as_str());
-    let unavailable = || shell::empty_state(Icon::Puzzle, "This plugin page is unavailable", c.p);
+    let unavailable = || {
+        crate::primitives::list::empty_state(
+            Icon::Puzzle,
+            "This plugin page is unavailable",
+            None,
+            c.p,
+        )
+        .size_full()
+        .into_any_element()
+    };
     Some(match page {
         InternalPage::NewTab => return None,
         InternalPage::History { query } => {
