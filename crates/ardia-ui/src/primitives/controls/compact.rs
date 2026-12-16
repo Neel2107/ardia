@@ -197,14 +197,22 @@ impl super::PushButton {
         p: &Palette,
     ) -> Stateful<Div> {
         let hover = p.row_hover;
-        Self::choice_ring(Self::choice(id, label, selected), selected, p)
-            .rounded(px(radius::card()))
-            .bg(if selected {
-                p.form_accent.opacity(CARD_SELECTED_TINT)
-            } else {
-                p.group_box
-            })
+        Self::card_face(Self::choice(id, label, selected), selected, p)
             .when(!selected, |this| this.hover(move |style| style.bg(hover)))
+    }
+
+    pub(crate) fn card_face<E: Styled>(face: E, selected: bool, p: &Palette) -> E {
+        Self::choice_ring(face, selected, p)
+            .rounded(px(radius::card()))
+            .bg(Self::card_fill(selected, p))
+    }
+
+    pub(crate) fn card_fill(selected: bool, p: &Palette) -> gpui::Hsla {
+        if selected {
+            p.form_accent.opacity(CARD_SELECTED_TINT)
+        } else {
+            p.group_box
+        }
     }
 
     pub(crate) fn choice_ring<E: Styled>(face: E, selected: bool, p: &Palette) -> E {
@@ -263,7 +271,10 @@ impl super::TabControl {
         label: impl Into<gpui::SharedString>,
         selected: bool,
         height: f32,
+        hoverable: bool,
+        p: &Palette,
     ) -> Stateful<Div> {
+        let hover = p.row_hover;
         div()
             .id(id)
             .a11y_raw(crate::primitives::a11y::Role::Tab, label)
@@ -272,6 +283,9 @@ impl super::TabControl {
             .flex_none()
             .h(px(height))
             .rounded(px(ardia_theme::tokens::capsule(height)))
+            .when(hoverable && !selected, |this| {
+                this.hover(move |style| style.bg(hover))
+            })
     }
 }
 

@@ -1,4 +1,4 @@
-use ardia_theme::tokens::{TypeSize, radius, space};
+use ardia_theme::tokens::{TypeSize, space};
 use gpui::{FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
 
 use crate::host_data::{ExtensionListing, source_notes};
@@ -158,9 +158,9 @@ fn access_steps(view: &ImportWindowView) -> gpui::AnyElement {
 fn file_drop(view: &ImportWindowView) -> gpui::AnyElement {
     let p = view.look.p;
     let emit = view.emit.clone();
-    let selected = p.form_accent.opacity(0x26 as f32 / 255.0);
+    let selected = PushButton::card_fill(true, &p);
     let accent = p.form_accent;
-    div()
+    PushButton::card_face(div(), false, &p)
         .id("import-drop")
         .debug_selector(|| "import-drop".into())
         .drag_over::<gpui::ExternalPaths>(move |style, _, _, _| {
@@ -179,11 +179,7 @@ fn file_drop(view: &ImportWindowView) -> gpui::AnyElement {
             }
         })
         .h(px(DROP_HEIGHT))
-        .rounded(px(radius::card()))
-        .border(px(1.))
         .border_dashed()
-        .border_color(p.group_stroke)
-        .bg(p.group_box)
         .flex()
         .flex_col()
         .items_center()

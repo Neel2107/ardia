@@ -1511,7 +1511,7 @@ pub fn site_logo(url: &str, side: f32, dark: bool, ink: &Ink) -> AnyElement {
         Some(found) => img(found.image(dark)).size(px(side)).into_any_element(),
         None => div()
             .size(px(side))
-            .rounded(px(side / 4.))
+            .rounded(px(crate::primitives::favicon::favicon_radius(side)))
             .bg(ink.icon_container)
             .flex()
             .items_center()

@@ -32,7 +32,7 @@ use crate::primitives::pop_up_menu::{self, PopUpChoice};
 use crate::primitives::theme_bridge::traffic_light_origin;
 use crate::store_link::StoreLink;
 use crate::window::backdrop::BackdropDriver;
-use ardia_theme::tokens::{TypeSize, radius, space};
+use ardia_theme::tokens::{TypeSize, space};
 
 pub const IMPORT_SIZE: [f32; 2] = [640.0, 600.0];
 pub const BROWSER_ROW: f32 = 52.0;
@@ -863,17 +863,13 @@ pub fn missing_note(name: &str) -> String {
 
 fn missing_notice(name: &str, p: &crate::look::Palette) -> gpui::AnyElement {
     let note = missing_note(name);
-    div()
+    PushButton::card_face(div(), false, p)
         .id("import-missing-source")
         .a11y_raw(Role::Status, note.clone())
         .debug_selector(|| "import-missing-source".to_owned())
         .mb(px(space::L))
         .px(px(space::L))
         .py(px(space::M))
-        .rounded(px(radius::card()))
-        .border(px(1.))
-        .border_color(p.group_stroke)
-        .bg(p.group_box)
         .flex()
         .items_center()
         .gap(px(space::M))
@@ -1523,22 +1519,13 @@ fn category_row(stage: &ImportStage, p: &crate::look::Palette) -> gpui::AnyEleme
     let pending = stage.state == StageState::Waiting;
     let active = stage.state == StageState::Running;
     let key = stage.key.clone();
-    let selected_fill = p.form_accent.opacity(0x26 as f32 / 255.0);
-    div()
+    PushButton::card_face(div(), active, p)
         .debug_selector(move || format!("import-stage:{key}"))
         .h(px(CATEGORY_ROW))
         .px(px(space::L))
         .flex()
         .items_center()
         .gap(px(space::L))
-        .rounded(px(radius::card()))
-        .border(px(if active { 2.0 } else { 1.0 }))
-        .border_color(if active {
-            p.form_accent
-        } else {
-            p.group_stroke
-        })
-        .bg(if active { selected_fill } else { p.group_box })
         .child(
             div()
                 .size(px(20.))

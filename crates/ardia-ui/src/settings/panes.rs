@@ -3093,18 +3093,10 @@ pub fn kept_site_rows(view: &SettingsWindowView) -> Vec<AnyElement> {
         .into_iter()
         .map(|site| {
             let label = site.clone();
-            div()
-                .min_h(px(ROW_MIN_HEIGHT))
-                .px(px(ROW_PAD_X))
-                .py(px(ROW_PAD_Y))
-                .flex()
-                .items_center()
-                .gap(px(space::L))
-                .child(icon(Icon::Globe, 14., p.icon))
-                .child(
+            crate::primitives::list::Row::new(SharedString::from(format!("kept-site:{site}")), &p)
+                .icon(icon(Icon::Globe, 14., p.icon))
+                .title_element(
                     div()
-                        .flex_1()
-                        .min_w_0()
                         .truncate()
                         .text_size(px(crate::primitives::tokens::type_size::body()))
                         .child(label),
