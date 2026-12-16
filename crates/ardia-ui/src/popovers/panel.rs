@@ -130,7 +130,3 @@ pub fn icon_tile(glyph: Icon, fill: Hsla, ink: Hsla) -> AnyElement {
         .child(icon(glyph, size, ink))
         .into_any_element()
 }
-
-pub fn card_shadow(p: &Palette) -> Vec<gpui::BoxShadow> {
-    vec![shadow(p.shadow.opacity(0.8), 6., 16.)]
-}

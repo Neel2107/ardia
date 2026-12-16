@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 use crate::scale::px;
 use crate::sidebar::motion_clock;
 use ardia_theme::layout::panel;
-use ardia_theme::tokens::{concentric, radius};
+use ardia_theme::tokens::{ShadowLevel, concentric, radius, shadow};
 use gpui::{
     AnyElement, AnyView, App, BoxShadow, Context, ElementId, FontWeight, Hsla, IntoElement,
     LiquidGlassStyle, MouseButton, ParentElement, Render, SharedString, Styled, VisualEffect,
@@ -24,15 +24,18 @@ pub fn shadow(color: Hsla, y: f32, blur: f32) -> BoxShadow {
     }
 }
 
-pub const POPOVER_SHADOW_Y: f32 = 8.;
-pub const POPOVER_SHADOW_RADIUS: f32 = 18.;
+pub fn level_shadow(color: Hsla, level: &ShadowLevel) -> BoxShadow {
+    BoxShadow {
+        color,
+        offset: point(px(level.offset[0]), px(level.offset[1])),
+        blur_radius: px(level.radius),
+        spread_radius: px(0.),
+        inset: false,
+    }
+}
 
 pub fn panel_shadows(p: &Palette) -> Vec<BoxShadow> {
-    vec![shadow(
-        p.popover_shadow,
-        POPOVER_SHADOW_Y,
-        POPOVER_SHADOW_RADIUS,
-    )]
+    vec![level_shadow(p.popover_shadow, &shadow::POPOVER)]
 }
 
 pub struct EmptyDrag;
@@ -481,13 +484,6 @@ pub fn tooltip_above_plate_raw(text: impl Into<SharedString>, p: &Palette) -> gp
         )
 }
 
-pub const CARD_SHADOW_Y: f32 = POPOVER_SHADOW_Y;
-pub const CARD_SHADOW_RADIUS: f32 = POPOVER_SHADOW_RADIUS;
-
-pub fn hover_card(width: f32, p: &Palette) -> gpui::Div {
-    hover_card_surface(p).w(px(width))
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CardTone {
     Page,
@@ -505,11 +501,7 @@ pub fn card_surface<E: Styled>(element: E, tone: CardTone, p: &Palette) -> E {
         .bg(fill)
         .border(px(0.5))
         .border_color(p.panel_border)
-        .shadow(vec![shadow(
-            p.card_shadow,
-            CARD_SHADOW_Y,
-            CARD_SHADOW_RADIUS,
-        )])
+        .shadow(vec![level_shadow(p.card_shadow, &shadow::CARD)])
 }
 
 pub enum HoverCardLayout {
@@ -524,7 +516,7 @@ pub fn animated_hover_card(
     opacity: f32,
 ) -> gpui::Div {
     use ardia_theme::tokens::space;
-    let card = hover_card_surface(p)
+    let card = hover_card(p)
         .relative()
         .scale(scale)
         .opacity(opacity)
@@ -535,7 +527,7 @@ pub fn animated_hover_card(
     }
 }
 
-pub fn hover_card_surface(p: &Palette) -> gpui::Div {
+pub fn hover_card(p: &Palette) -> gpui::Div {
     card_surface(div().rounded(px(radius::card())), CardTone::Neutral, p)
 }
 

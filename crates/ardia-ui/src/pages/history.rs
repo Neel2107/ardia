@@ -22,7 +22,7 @@ use super::history_model::{
     time_label, toggled_cursor, toggled_row, without_rows,
 };
 use super::links::{OpenAllMode, OpenMode, open_links, open_mode_for, open_url};
-use super::shell::{PAGE_WIDTH, empty_state, page_frame_with, page_header};
+use super::shell::{PAGE_WIDTH, page_frame_with, page_header};
 use crate::host::{ClearBrowsingData, Confirmation, NativeMenuItem, UiHost};
 use crate::keybindings::Dismiss;
 use crate::look::Palette;
@@ -33,7 +33,7 @@ use crate::primitives::controls::{
 };
 use crate::primitives::favicon::{Favicon, favicon_of, render_favicon, resolve_favicon};
 use crate::primitives::icons::Icon;
-use crate::primitives::list::{ListRowState, Row, group};
+use crate::primitives::list::{self, ListRowState, Row, group};
 use crate::primitives::sheets::{dialog_actions, dialog_title, panel_surface};
 use crate::primitives::text_input::{InputEvent, InputStyle, TextInput};
 use crate::primitives::tokens::{SheetSize, radius, shadow, space, type_size};
@@ -655,15 +655,18 @@ impl RenderOnce for HistoryPage {
             &p,
         );
         let body = if state.layout.rows.is_empty() {
-            empty_state(
+            list::empty_state(
                 Icon::History,
                 if query.is_empty() {
                     "Your browsing history appears here"
                 } else {
                     "No search results found"
                 },
+                None,
                 &p,
             )
+            .size_full()
+            .into_any_element()
         } else {
             history_list(&ctx, state)
         };

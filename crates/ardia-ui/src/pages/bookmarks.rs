@@ -1191,7 +1191,20 @@ fn list_card(
             } else {
                 ("bookmark", "This folder is empty")
             };
-            empty_state(ctx.host.as_ref(), glyph, text, &p)
+            crate::primitives::list::empty_state_with(
+                crate::bookmarks_bar::sf(
+                    ctx.host.as_ref(),
+                    glyph,
+                    crate::primitives::tokens::empty_state::ICON,
+                    crate::primitives::tokens::empty_state::ICON_BOX,
+                    p.text_tertiary,
+                ),
+                text,
+                None,
+                &p,
+            )
+            .size_full()
+            .into_any_element()
         }
         Some(tree) => rows_view(ctx, tree, &view),
     };
@@ -1228,39 +1241,6 @@ fn list_card(
         )
         .child(crate::primitives::shapes::Divider::horizontal(&p).thick())
         .child(div().flex_1().min_h_0().child(body))
-        .into_any_element()
-}
-
-fn empty_state(host: &dyn UiHost, glyph: &str, title: &'static str, p: &Palette) -> AnyElement {
-    div()
-        .size_full()
-        .flex()
-        .flex_col()
-        .items_center()
-        .justify_center()
-        .gap(px(space::M))
-        .pb(px(80.))
-        .child(
-            div()
-                .size(px(40.))
-                .flex()
-                .items_center()
-                .justify_center()
-                .child(crate::bookmarks_bar::sf(
-                    host,
-                    glyph,
-                    30.,
-                    40.,
-                    p.text_tertiary,
-                )),
-        )
-        .child(
-            div()
-                .text_size(px(crate::primitives::tokens::type_size::title()))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(p.text_secondary)
-                .child(title),
-        )
         .into_any_element()
 }
 

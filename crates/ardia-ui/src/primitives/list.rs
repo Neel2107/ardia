@@ -615,6 +615,20 @@ pub fn empty_state(
     subtitle: Option<SharedString>,
     p: &Palette,
 ) -> gpui::Div {
+    empty_state_with(
+        icon(glyph, empty::ICON, p.text_tertiary),
+        title,
+        subtitle,
+        p,
+    )
+}
+
+pub fn empty_state_with(
+    glyph: impl IntoElement,
+    title: impl Into<SharedString>,
+    subtitle: Option<SharedString>,
+    p: &Palette,
+) -> gpui::Div {
     div()
         .flex_1()
         .flex()
@@ -629,7 +643,7 @@ pub fn empty_state(
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(icon(glyph, empty::ICON, p.text_tertiary)),
+                .child(glyph),
         )
         .child(
             div()
