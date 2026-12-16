@@ -7,7 +7,7 @@ use crate::host_data::{ExtensionInstallView, ExtensionList};
 use crate::msg::Msg;
 use crate::primitives::a11y::{Accessible, Role};
 use crate::primitives::controls::{ButtonKind, Checkbox, PushButton};
-use crate::primitives::list::ListRowState;
+use crate::primitives::list::ListRow;
 use crate::primitives::sheets::{Dialog, dialog_actions, dialog_title, panel_surface};
 use crate::primitives::tokens::shadow;
 use crate::scale::px;
@@ -166,19 +166,15 @@ pub fn pin_dialog(c: &Chrome, list: &ExtensionList) -> AnyElement {
                         pinned: !item.pinned,
                     };
                     let key = item.id.clone();
-                    let hover = p.row_hover;
-                    ListRowState::default()
-                        .in_sheet(p, index == 0, index + 1 == count)
-                        .id(SharedString::from(format!("pin-row:{}", item.id)))
+                    ListRow::new(SharedString::from(format!("pin-row:{}", item.id)), p)
+                        .in_sheet(index == 0, index + 1 == count)
                         .a11y_raw(Role::CheckBox, SharedString::from(item.name.clone()))
                         .a11y_toggled(item.pinned)
                         .debug_selector(move || format!("pin-row:{key}"))
-                        .py(px(space::M))
-                        .px(px(space::L))
+                        .padding(space::L, space::M)
                         .flex_none()
                         .gap(px(space::ML))
                         .cursor_pointer()
-                        .hover(move |row| row.bg(hover))
                         .on_click(send(c, toggle.clone()))
                         .child(
                             Checkbox::new(

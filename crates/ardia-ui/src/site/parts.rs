@@ -517,39 +517,20 @@ impl PanelRow {
         let double = self.double_click;
         let press_id = self.id.clone();
         let click = self.on_click.filter(|_| pressable);
-        let id = ElementId::Name(self.id);
+        let row = ListRow::new(ElementId::Name(self.id), &p).interactive(pressable);
         let row = match self.selected {
-            Some(selected) => {
-                let name = self.accessible_name.unwrap_or_else(|| self.title.clone());
-                let hover = match (pressable, selected) {
-                    (true, _) => p.row_hover,
-                    (false, true) => p.row_selected,
-                    (false, false) => gpui::transparent_black(),
-                };
-                ListRow::option_surface(
-                    id,
-                    crate::i18n::shared(name),
-                    selected,
-                    p.row_selected,
-                    hover,
-                )
-                .rounded(px(panel::row_radius()))
-            }
-            None => ListRow::base(id, panel::row_radius()).when(pressable, |this| {
-                this.a11y_button(self.title.clone())
-                    .hover(move |s| s.bg(p.row_hover))
-            }),
+            Some(selected) => row
+                .label(self.accessible_name.unwrap_or_else(|| self.title.clone()))
+                .selected(selected),
+            None => row.when(pressable, |this| this.a11y_button(self.title.clone())),
         };
         row.debug_selector(move || selector)
             .min_h(px(panel::ROW_HEIGHT))
             .mx(px(panel::ROW_INSET))
-            .px(px(panel::ROW_PADDING))
+            .padding(panel::ROW_PADDING, 0.)
             .gap(px(panel::ICON_GAP))
             .when(self.disabled, |this| this.opacity(UNAVAILABLE_OPACITY))
-            .when(pressable, |this| {
-                this.cursor_pointer()
-                    .active(move |s| s.bg(p.popover_row_pressed))
-            })
+            .when(pressable, |this| this.cursor_pointer())
             .when_some(self.tooltip, |this, tip| this.tooltip(tooltip(tip, &p)))
             .when_some(click, |this, click| {
                 this.on_click(move |event, window, cx| {
@@ -896,26 +877,21 @@ pub fn setting_row(
     let selector = id.to_string();
     let title: SharedString = title.into();
     let value: SharedString = value.into();
-    let id = ElementId::Name(id);
+    let row = ListRow::new(ElementId::Name(id), &p).interactive(on_click.is_some());
     let row = match on_click {
-        Some(click) => ListRow::surface(
-            id,
-            format!("{title}: {value}"),
-            panel::row_radius(),
-            move |event, window, cx| {
+        Some(click) => row
+            .a11y_button(format!("{title}: {value}"))
+            .on_click(move |event, window, cx| {
                 cx.stop_propagation();
                 click(event, window, cx)
-            },
-        )
-        .cursor_pointer()
-        .hover(move |s| s.bg(p.row_hover))
-        .active(move |s| s.bg(p.popover_row_pressed)),
-        None => ListRow::base(id, panel::row_radius()).cursor_default(),
+            })
+            .cursor_pointer(),
+        None => row.cursor_default(),
     };
     row.debug_selector(move || selector)
-        .h(px(SETTING_HEIGHT))
+        .height(SETTING_HEIGHT)
         .mx(px(panel::ROW_INSET))
-        .px(px(panel::ROW_PADDING))
+        .padding(panel::ROW_PADDING, 0.)
         .gap(px(panel::ICON_GAP))
         .child(
             div()

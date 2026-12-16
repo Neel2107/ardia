@@ -4,8 +4,9 @@ use std::time::Instant;
 use crate::scale::px;
 use crate::sidebar::motion_clock;
 use gpui::{
-    AnyElement, App, ClickEvent, ElementId, FontWeight, Hsla, IntoElement, MouseButton,
-    MouseDownEvent, ParentElement, RenderOnce, SharedString, Styled, Window, div, prelude::*,
+    AnyElement, App, ClickEvent, ElementId, FontWeight, Hsla, Interactivity, IntoElement,
+    MouseButton, MouseDownEvent, ParentElement, RenderOnce, SharedString, StyleRefinement, Styled,
+    Window, div, prelude::*,
 };
 use smallvec::SmallVec;
 
@@ -42,17 +43,6 @@ pub enum SelectedTone {
 }
 
 impl ListRowState {
-    pub(crate) fn in_sheet(self, p: &Palette, first: bool, last: bool) -> gpui::Div {
-        if !p.glass {
-            return self.grouped(p, first, last);
-        }
-        div()
-            .flex()
-            .items_center()
-            .rounded(px(radius::control()))
-            .when_some(self.interaction_fill(p), |row, fill| row.bg(fill))
-    }
-
     fn interaction_fill(self, p: &Palette) -> Option<Hsla> {
         list_row_fill(self.selected, SelectedTone::Row, p)
             .or_else(|| (self.hovered || self.pressed).then_some(p.row_hover))
@@ -113,11 +103,11 @@ type PressHandler = Rc<dyn Fn(&MouseDownEvent, &mut Window, &mut App)>;
 #[derive(IntoElement)]
 pub struct ListRow {
     id: ElementId,
+    root: gpui::Stateful<gpui::Div>,
     selected: bool,
+    interactive: bool,
     label: Option<SharedString>,
     tone: SelectedTone,
-    height: Option<f32>,
-    padding: (f32, f32),
     expanded: Option<bool>,
     p: Palette,
     on_click: Option<ClickHandler>,
@@ -147,13 +137,22 @@ impl ListRow {
     }
 
     pub fn new(id: impl Into<ElementId>, p: &Palette) -> Self {
+        let id = id.into();
         ListRow {
-            id: id.into(),
+            root: div()
+                .id(id.clone())
+                .relative()
+                .px(px(spacing(space::M)))
+                .rounded(px(radius::control()))
+                .flex()
+                .flex_row()
+                .items_center()
+                .gap(px(spacing(space::M))),
+            id,
             selected: false,
+            interactive: true,
             label: None,
             tone: SelectedTone::Row,
-            height: None,
-            padding: (spacing(space::M), 0.),
             expanded: None,
             p: *p,
             on_click: None,
@@ -174,8 +173,25 @@ impl ListRow {
         self
     }
 
+    pub fn interactive(mut self, interactive: bool) -> Self {
+        self.interactive = interactive;
+        self
+    }
+
+    pub fn in_sheet(mut self, first: bool, last: bool) -> Self {
+        if !self.p.glass {
+            self.root = self
+                .root
+                .rounded_none()
+                .bg(self.p.group_fill)
+                .when(first, |row| row.rounded_t(px(radius::card())))
+                .when(last, |row| row.rounded_b(px(radius::card())));
+        }
+        self
+    }
+
     pub fn padding(mut self, horizontal: f32, vertical: f32) -> Self {
-        self.padding = (horizontal, vertical);
+        self.root = self.root.px(px(horizontal)).py(px(vertical));
         self
     }
 
@@ -185,7 +201,7 @@ impl ListRow {
     }
 
     pub fn height(mut self, height: f32) -> Self {
-        self.height = Some(height);
+        self.root = self.root.h(px(height));
         self
     }
 
@@ -222,6 +238,20 @@ impl ParentElement for ListRow {
     }
 }
 
+impl Styled for ListRow {
+    fn style(&mut self) -> &mut StyleRefinement {
+        self.root.style()
+    }
+}
+
+impl InteractiveElement for ListRow {
+    fn interactivity(&mut self) -> &mut Interactivity {
+        self.root.interactivity()
+    }
+}
+
+impl StatefulInteractiveElement for ListRow {}
+
 pub fn list_row_fill(selected: bool, tone: SelectedTone, p: &Palette) -> Option<Hsla> {
     match (selected, tone) {
         (false, _) => None,
@@ -234,9 +264,10 @@ impl RenderOnce for ListRow {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let now = motion_clock::now();
         let selected = self.selected;
+        let interactive = self.interactive;
         let state = window.use_keyed_state(self.id.clone(), cx, |_, _| HoverMotion::new());
         let (row_state, opacity, running) = state.update(cx, |motion, _| {
-            motion.sync(motion.hovered && !selected, selected, now);
+            motion.sync(motion.hovered && interactive && !selected, selected, now);
             (
                 ListRowState {
                     hovered: motion.hovered,
@@ -256,23 +287,13 @@ impl RenderOnce for ListRow {
         let release_state = state;
         let notify = self.on_hover;
         let press_in = self.on_press_in;
-        div()
-            .id(self.id)
+        self.root
             .when_some(self.label, |this, label| match self.expanded {
                 Some(open) => this.a11y_button(label).aria_expanded(open),
                 None => this
                     .a11y(Role::ListBoxOption, label)
                     .aria_selected(selected),
             })
-            .relative()
-            .when_some(self.height, |this, height| this.h(px(height)))
-            .px(px(self.padding.0))
-            .py(px(self.padding.1))
-            .rounded(px(radius::control()))
-            .flex()
-            .flex_row()
-            .items_center()
-            .gap(px(spacing(space::M)))
             .when_some(list_row_fill(selected, self.tone, &p), |this, fill| {
                 this.bg(fill)
             })
@@ -660,23 +681,20 @@ mod tests {
     fn glass_sheet_rows_leave_the_shell_visible_at_rest() {
         let state = crate::mock::fresh_state();
         let mut p = crate::look::Look::new(&state, "missing", gpui::WindowAppearance::Dark).p;
-        let row = ListRowState::default();
         p.glass = true;
-        assert!(row.in_sheet(&p, true, true).style().background.is_none());
-        assert!(row.grouped(&p, true, true).style().background.is_some());
-        let selected = ListRowState {
-            selected: true,
-            ..row
-        };
+        let mut glass_row = ListRow::new("sheet-row", &p).in_sheet(true, true);
+        assert!(glass_row.style().background.is_none());
         assert!(
-            selected
-                .in_sheet(&p, true, true)
+            ListRowState::default()
+                .grouped(&p, true, true)
                 .style()
                 .background
                 .is_some()
         );
+        assert!(list_row_fill(true, SelectedTone::Row, &p).is_some());
         p.glass = false;
-        assert!(row.in_sheet(&p, true, true).style().background.is_some());
+        let mut solid_row = ListRow::new("sheet-row", &p).in_sheet(true, true);
+        assert!(solid_row.style().background.is_some());
     }
 
     #[test]
