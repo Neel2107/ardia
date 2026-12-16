@@ -362,7 +362,7 @@ impl IconButton {
         self.radius = if size == ardia_theme::tokens::icon_button::TOOLBAR {
             radius::toolbar()
         } else {
-            radius::badge()
+            radius::control()
         };
         self
     }
@@ -1018,7 +1018,7 @@ impl CloseButton {
             .justify_center()
             .tooltip(tooltip(self.tip, &p))
             .size(px(PANEL_CLOSE_BOX))
-            .children(hover_fill(shown, p.toolbar_hover, radius::badge()))
+            .children(hover_fill(shown, p.toolbar_hover, radius::control()))
             .child(div().relative().child(scaled_glyph(
                 Icon::XMark,
                 PANEL_CLOSE_GLYPH,
@@ -1766,7 +1766,7 @@ mod tests {
         let small = IconButton::new("b", Icon::XMark, &p).size(ardia_theme::tokens::icon_button::S);
         assert_eq!(
             (small.square, small.glyph, small.radius),
-            (22.0, 10.0, radius::badge())
+            (22.0, 10.0, radius::control())
         );
         let toolbar =
             IconButton::new("b", Icon::XMark, &p).size(ardia_theme::tokens::icon_button::TOOLBAR);
