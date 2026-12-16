@@ -1,9 +1,7 @@
 use ardia_state::{Action, TabId};
 use ardia_theme::layout::panel;
 use ardia_theme::tokens::{TypeSize, popover_width, space};
-use gpui::{
-    AnyElement, IntoElement, ParentElement, Pixels, Point, SharedString, Styled, div, prelude::*,
-};
+use gpui::{AnyElement, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
 
 use crate::host_data::{CastDevice, CastDeviceKind, CastPanel};
 use crate::msg::{MenuTarget, Msg};
@@ -191,13 +189,7 @@ fn looking(c: &Chrome) -> AnyElement {
         .into_any_element()
 }
 
-pub fn sources_anchor(c: &Chrome) -> Point<Pixels> {
-    let at = placement(c);
-    gpui::point(
-        gpui::px(crate::scale::current() * (at.x + at.w - panel::INSET)),
-        gpui::px(crate::scale::current() * (at.y + panel::INSET + panel::ICON_SLOT)),
-    )
-}
+const SOURCES_ANCHOR: &str = "cast-sources";
 
 pub fn cast_popover(c: &Chrome, tab: &TabId, data: Option<&CastPanel>) -> Option<AnyElement> {
     let data = data?;
@@ -210,18 +202,25 @@ pub fn cast_popover(c: &Chrome, tab: &TabId, data: Option<&CastPanel>) -> Option
     let available: Vec<&CastDevice> = data.shown_devices().collect();
     let sources = data.can_screen().then(|| {
         let emit = c.emit.clone();
-        let menu = Msg::Menu(Some((
-            MenuTarget::CastSource(tab.clone()),
-            sources_anchor(c),
-        )));
+        let window_id = c.window.id.clone();
+        let target = MenuTarget::CastSource(tab.clone());
         div()
             .debug_selector(|| "cast-sources".into())
+            .child(super::drawn_anchor::probe(
+                &c.window.id,
+                SOURCES_ANCHOR,
+                false,
+            ))
             .child(value_button(
                 "cast-sources",
                 "Sources",
                 Icon::ChevronDown,
                 p,
-                move |_, window, cx| emit.send(menu.clone(), window, cx),
+                move |event, window, cx| {
+                    let at = super::drawn_anchor::bounds(&window_id, SOURCES_ANCHOR)
+                        .map_or_else(|| event.position(), |button| button.bottom_left());
+                    emit.send(Msg::Menu(Some((target.clone(), at))), window, cx)
+                },
             ))
             .into_any_element()
     });
