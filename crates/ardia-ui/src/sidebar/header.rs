@@ -517,7 +517,7 @@ fn toggle_downloads_panel(
     emit.send(Msg::command("downloads"), window, cx);
 }
 
-pub fn downloads_button(c: &Chrome) -> AnyElement {
+pub fn downloads_button(c: &Chrome, spot: crate::popovers::downloads::ButtonSpot) -> AnyElement {
     let p = *c.p;
     let progress = c.state.downloads.active_progress();
     let open = c.window.chrome.downloads_open
@@ -581,6 +581,11 @@ pub fn downloads_button(c: &Chrome) -> AnyElement {
             toggle_downloads_panel(&emit, &window_id, open, true, window, cx);
         }
     })
+    .child(crate::popovers::drawn_anchor::probe(
+        &c.window.id,
+        spot.anchor(),
+        open,
+    ))
     .child(icon(
         Icon::ArrowDownCircle,
         DOWNLOADS_GLYPH,
@@ -992,7 +997,12 @@ pub fn header(c: &Chrome) -> AnyElement {
                     .child(update),
             )
         })
-        .when(downloads_here, |this| this.child(downloads_button(c)))
+        .when(downloads_here, |this| {
+            this.child(downloads_button(
+                c,
+                crate::popovers::downloads::ButtonSpot::Header,
+            ))
+        })
         .when(header_menu(c), |this| {
             this.child(
                 div()

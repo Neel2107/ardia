@@ -498,12 +498,38 @@ pub fn place(
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ButtonSpot {
+    Strip,
+    Header,
+    Footer,
+}
+
+impl ButtonSpot {
+    pub fn of(layout: &crate::window::layout::ChromeLayout, footer: bool) -> ButtonSpot {
+        if layout.strip.is_some() {
+            ButtonSpot::Strip
+        } else if footer {
+            ButtonSpot::Footer
+        } else {
+            ButtonSpot::Header
+        }
+    }
+
+    pub fn anchor(self) -> &'static str {
+        match self {
+            ButtonSpot::Strip => "downloads-button:strip",
+            ButtonSpot::Header => "downloads-button:header",
+            ButtonSpot::Footer => "downloads-button:footer",
+        }
+    }
+}
+
 pub(super) fn button_rect(c: &Chrome) -> Option<Rect> {
-    button_rect_in(
-        c.layout,
-        crate::sidebar::header::downloads_in_footer(c),
-        c.state.settings.compact_toolbar,
-    )
+    let footer = crate::sidebar::header::downloads_in_footer(c);
+    let laid_out = button_rect_in(c.layout, footer, c.state.settings.compact_toolbar)?;
+    let spot = ButtonSpot::of(c.layout, footer);
+    Some(super::drawn_anchor::rect(&c.window.id, spot.anchor()).unwrap_or(laid_out))
 }
 
 pub(crate) fn button_rect_in(

@@ -4314,7 +4314,10 @@ pub fn tab_strip(c: &Chrome, rect: Rect) -> AnyElement {
                     .child(crate::sidebar::header::profile_indicator(c, PROFILE_ROOM))
                     .children(update)
                     .when(downloads, |this| {
-                        this.child(crate::sidebar::header::downloads_button(c))
+                        this.child(crate::sidebar::header::downloads_button(
+                            c,
+                            crate::popovers::downloads::ButtonSpot::Strip,
+                        ))
                     })
                     .into_any_element(),
             ),
