@@ -46,7 +46,7 @@ pub const BLOCKED_POPUPS: &str = "Pop-ups blocked on this page";
 pub const LOCK_GAP: f32 = ardia_theme::tokens::space::XS;
 pub const EXTENSION_GLYPH: f32 = 14.0;
 pub const FIELD_MIN_WIDTH: f32 = 160.0;
-pub const DIVIDER: f32 = ardia_theme::tokens::hairline::PANEL;
+pub const DIVIDER: f32 = crate::primitives::tokens::border::DIVIDER;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum IncognitoCuePlacement {

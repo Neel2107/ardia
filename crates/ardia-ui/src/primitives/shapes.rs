@@ -1,4 +1,4 @@
-use ardia_theme::tokens::{hairline, radius};
+use ardia_theme::tokens::radius;
 use gpui::{
     AnyElement, App, Div, Hsla, IntoElement, ParentElement, RenderOnce, Styled, Window, div,
     prelude::*, relative,
@@ -8,7 +8,7 @@ use crate::look::Palette;
 use crate::primitives::icons::{Icon, icon};
 use crate::scale::px;
 
-pub const THICK_DIVIDER: f32 = hairline::PANEL * 2.0;
+pub const THICK_DIVIDER: f32 = crate::primitives::tokens::THICK_HAIRLINE;
 
 #[derive(IntoElement)]
 pub struct Divider {
@@ -61,7 +61,7 @@ impl Divider {
         if self.thick {
             THICK_DIVIDER
         } else {
-            hairline::PANEL
+            crate::primitives::tokens::border::DIVIDER
         }
     }
 }
