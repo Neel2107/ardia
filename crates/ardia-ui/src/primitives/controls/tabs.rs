@@ -89,6 +89,10 @@ impl TabControl {
         element.pl(px(left)).pr(px(right))
     }
 
+    pub(crate) fn outline<E: Styled>(element: E, width: f32, stroke: Hsla) -> E {
+        element.border(px(width)).border_color(stroke)
+    }
+
     pub(crate) fn backing<E: Styled>(element: E, fill: impl Into<Option<Hsla>>) -> E {
         match fill.into() {
             Some(fill) => element.bg(fill),
@@ -136,7 +140,7 @@ mod tests {
     }
 
     #[test]
-    fn insets_backings_and_selected_fills_paint_only_what_they_name() {
+    fn insets_backings_outlines_and_selected_fills_paint_only_what_they_name() {
         let p = palette();
         let mut inset = TabControl::content_inset(div(), 12.0, 8.0);
         let style = inset.style();
@@ -154,6 +158,12 @@ mod tests {
         );
         let mut resting = TabControl::selected_fill(div(), false, &p);
         assert_eq!(resting.style().background, None);
+        let mut outlined = TabControl::outline(div(), 0.5, p.pinned_resting_stroke);
+        let style = outlined.style();
+        assert_eq!(style.border_widths.left, Some(px(0.5).into()));
+        assert_eq!(style.border_widths.bottom, Some(px(0.5).into()));
+        assert_eq!(style.border_color, Some(p.pinned_resting_stroke));
+        assert_eq!(style.background, None);
     }
 
     #[test]
