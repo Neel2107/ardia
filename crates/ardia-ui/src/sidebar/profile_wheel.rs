@@ -6,8 +6,7 @@ use ardia_state::ProfileId;
 use ardia_theme::motion::{Spring, SpringCurve};
 use ardia_theme::tokens::{radius, space};
 use gpui::{
-    AnyElement, BoxShadow, FontWeight, Hsla, MouseButton, SharedString, deferred, div, point,
-    prelude::*,
+    AnyElement, BoxShadow, Hsla, MouseButton, SharedString, deferred, div, point, prelude::*,
 };
 
 use crate::msg::{MenuTarget, Msg};
@@ -15,7 +14,6 @@ use crate::primitives::a11y::Accessible;
 use crate::primitives::glass::{
     CONTROL_GLASS_STRENGTH, GlassState, control_glass_tint_of, surface_glass,
 };
-use crate::primitives::theme_bridge::hsla;
 use crate::scale::px;
 use crate::sidebar::motion_clock;
 use crate::window::chrome::Chrome;
@@ -37,6 +35,7 @@ const SWELL: f32 = 0.14;
 const LIFT: f32 = 3.0;
 const PROFILE_TINT: f32 = 0.45;
 const ACTIVE_DOT: f32 = 4.0;
+const LIT_LIFT: f32 = 0.12;
 const REACHABLE: f32 = 0.35;
 pub const VEIL_REACH: (f32, f32) = (220.0, 300.0);
 pub const VEIL_BLUR: f32 = 16.0;
@@ -63,7 +62,10 @@ pub struct Slot {
     pub haze: f32,
 }
 
+mod face;
 mod top;
+
+use face::faces;
 
 pub use top::{pill, top_wheel};
 
@@ -512,43 +514,6 @@ impl Magnify {
     }
 }
 
-struct Face {
-    id: ProfileId,
-    name: SharedString,
-    letter: SharedString,
-    ring: Hsla,
-    swatch: ardia_theme::color::RgbaColor,
-    emoji: bool,
-}
-
-fn faces(c: &Chrome, ids: &[ProfileId]) -> Vec<Face> {
-    ids.iter()
-        .map(|id| {
-            let profile = c.state.profile(id.as_str());
-            let name = profile.map_or_else(String::new, |p| p.name.clone());
-            let swatch = profile.map(|p| p.color.preset().spec().swatch);
-            let ring = swatch.map_or(c.p.mark, hsla);
-            let icon = profile
-                .and_then(|p| p.switcher_icon().map(str::to_owned))
-                .filter(|icon| crate::icon_picker::symbols::icon_symbol(Some(icon)).is_none());
-            let emoji = icon.is_some();
-            let letter = icon.unwrap_or_else(|| {
-                name.chars()
-                    .next()
-                    .map_or_else(String::new, |ch| ch.to_uppercase().collect())
-            });
-            Face {
-                id: id.clone(),
-                name: SharedString::from(name),
-                letter: SharedString::from(letter),
-                ring,
-                swatch: swatch.unwrap_or_else(|| c.look.theme.hue()),
-                emoji,
-            }
-        })
-        .collect()
-}
-
 pub fn wheel(
     c: &Chrome,
     ids: &[ProfileId],
@@ -662,7 +627,22 @@ pub fn wheel(
         let corner = lerp(size / 2.0, radius::control() * size / TILE, t);
         let haze = s.haze * t;
         let lit = hot == Some(i);
-        let surface = if glassy {
+        let surface = if face.painted() {
+            let fill = if lit {
+                blend(face.ring, c.p.text, LIT_LIFT)
+            } else {
+                face.ring
+            };
+            div()
+                .absolute()
+                .inset_0()
+                .rounded(px(corner))
+                .bg(fill)
+                .when_some(ink.stroke, |this, stroke| {
+                    this.border(px(crate::primitives::tokens::HAIRLINE))
+                        .border_color(stroke)
+                })
+        } else if glassy {
             let state = if lit {
                 GlassState::Lit
             } else {
@@ -706,7 +686,6 @@ pub fn wheel(
             });
         }
         let letter = ((t - 0.45) / 0.55).clamp(0.0, 1.0);
-        let glyph = if face.emoji { 17.0 } else { 13.0 } * size / TILE;
         let key = key.clone();
         let picture = div()
             .absolute()
@@ -735,11 +714,8 @@ pub fn wheel(
                     .flex()
                     .items_center()
                     .justify_center()
-                    .text_size(px(glyph))
-                    .font_weight(FontWeight::BOLD)
-                    .text_color(c.p.text)
                     .opacity(letter)
-                    .child(face.letter.clone()),
+                    .child(face.glyph(c, size, c.p.text)),
             );
         let tile = div()
             .id(SharedString::from(format!("profile-wheel:{}", face.id)))
@@ -971,6 +947,24 @@ mod tests {
             }
         }
         assert_eq!(at(4.0).opacity, 0.0);
+    }
+
+    #[test]
+    fn clashing_first_letters_get_two_letter_initials() {
+        let names = [
+            "Work",
+            "Side project",
+            "School",
+            "Dev",
+            "dev ops",
+            "",
+            "🎧 Music",
+        ]
+        .map(str::to_owned);
+        assert_eq!(
+            face::initials(&names),
+            ["W", "SP", "Sc", "De", "DO", "", "M"].map(str::to_owned)
+        );
     }
 
     fn open_wheel(now: Instant) -> Wheel {
