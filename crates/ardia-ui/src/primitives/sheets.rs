@@ -1,7 +1,6 @@
 use std::rc::Rc;
 
 use crate::scale::px;
-use crate::sidebar::motion_clock;
 use gpui::{
     AnyElement, App, ElementId, FocusHandle, FontWeight, Hsla, IntoElement, KeyDownEvent,
     ParentElement, RenderOnce, SharedString, Styled, Window, div, prelude::*,
@@ -11,9 +10,10 @@ use smallvec::SmallVec;
 use crate::content::web_slot::{PageHoleShell, page_hole_shell};
 use crate::look::Palette;
 use crate::primitives::controls::theme_backdrop_layer;
+use crate::primitives::presence::{Showing, inert};
 use crate::primitives::tokens::{
-    Curve, HAIRLINE, ShadowLevel, SheetSize, Tween, duration, line_height, radius, shadow, shadows,
-    space, spacing, type_size,
+    HAIRLINE, ShadowLevel, SheetSize, line_height, radius, shadow, shadows, space, spacing,
+    type_size,
 };
 
 pub const DIALOG_REST_SCALE: f32 = 0.96;
@@ -205,7 +205,7 @@ pub struct Dialog {
     id: ElementId,
     width: f32,
     pad: f32,
-    animated: bool,
+    showing: Showing,
     max_height: Option<gpui::Length>,
     backdrop_closes: bool,
     focus: Option<FocusHandle>,
@@ -234,7 +234,7 @@ impl Dialog {
             id: id.into(),
             width: width.width(),
             pad: spacing(space::XXL),
-            animated: false,
+            showing: Showing::SETTLED,
             max_height: None,
             backdrop_closes: true,
             focus: None,
@@ -260,8 +260,8 @@ impl Dialog {
         self
     }
 
-    pub fn animated(mut self, animated: bool) -> Self {
-        self.animated = animated;
+    pub fn showing(mut self, showing: Showing) -> Self {
+        self.showing = showing;
         self
     }
 
@@ -302,38 +302,25 @@ impl ParentElement for Dialog {
     }
 }
 
-pub fn dialog_backdrop_closes(animated: bool, backdrop_closes: bool) -> bool {
-    animated || backdrop_closes
-}
-
 impl RenderOnce for Dialog {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let now = motion_clock::now();
         let p = self.p;
-        let animated = self.animated;
-        let state = window.use_keyed_state(self.id.clone(), cx, |_, _| {
-            let mut appear = Tween::at(if animated { 0.0 } else { 1.0 });
-            if animated {
-                appear.retarget(1.0, duration::base(), Curve::Enter, now);
-            }
-            appear
+        let appear = self.showing.shown;
+        let leaving = self.showing.leaving;
+        let dismiss = self.on_dismiss.clone().filter(|_| !leaving);
+        let focus = (!leaving).then(|| {
+            sheet_focus_with_escape(
+                &self.id,
+                self.focus.as_ref(),
+                dismiss.clone().map(SheetEscape::WhenUnfocused),
+                window,
+                cx,
+            )
         });
-        let (appear, running) = state.update(cx, |tween, _| (tween.value(now), tween.running(now)));
-        if running {
-            window.request_animation_frame();
-        }
-        let dismiss = self.on_dismiss.clone();
-        let focus = sheet_focus_with_escape(
-            &self.id,
-            self.focus.as_ref(),
-            dismiss.clone().map(SheetEscape::WhenUnfocused),
-            window,
-            cx,
-        );
-        let closes = dialog_backdrop_closes(animated, self.backdrop_closes);
-        let action_dismiss = self.on_dismiss.clone();
-        let key_dismiss = self.on_dismiss;
-        let submit = self.on_submit;
+        let closes = self.backdrop_closes;
+        let action_dismiss = dismiss.clone();
+        let key_dismiss = dismiss.clone();
+        let submit = self.on_submit.filter(|_| !leaving);
         let key_focus = focus.clone();
         let surface = panel_surface(&p, radius::sheet(), shadow::DIALOG)
             .id(ElementId::NamedChild(
@@ -355,7 +342,7 @@ impl RenderOnce for Dialog {
             .when(appear < 1.0, |this| {
                 this.opacity_group().scale(dialog_scale(appear))
             })
-            .track_focus(&focus)
+            .when_some(focus.as_ref(), |this, focus| this.track_focus(focus))
             .on_mouse_down(gpui::MouseButton::Left, |_, window, _| {
                 window.prevent_default()
             })
@@ -372,7 +359,7 @@ impl RenderOnce for Dialog {
                             dismiss(window, cx);
                         }
                     }
-                    "enter" if key_focus.is_focused(window) => {
+                    "enter" if key_focus.as_ref().is_some_and(|f| f.is_focused(window)) => {
                         if let Some(submit) = &submit {
                             cx.stop_propagation();
                             submit(window, cx);
@@ -382,14 +369,19 @@ impl RenderOnce for Dialog {
                 }
             })
             .children(self.children);
-        Self::layer(self.id)
+        let layer = Self::layer(self.id)
             .child(
                 Self::backdrop("dialog-backdrop", p.scrim.opacity(appear))
                     .when_some(dismiss.filter(|_| closes), |this, dismiss| {
                         this.on_click(move |_, window, cx| dismiss(window, cx))
                     }),
             )
-            .child(surface)
+            .child(surface);
+        if leaving {
+            inert(layer)
+        } else {
+            layer.into_any_element()
+        }
     }
 }
 
@@ -596,13 +588,6 @@ mod tests {
         assert_eq!(toast_width(Some(300.), false), 276.);
         assert_eq!(toast_width(Some(1000.), true), 600.);
         assert_eq!(toast_width(Some(10.), false), 0.);
-    }
-
-    #[test]
-    fn animated_dialogs_always_close_from_the_backdrop() {
-        assert!(dialog_backdrop_closes(true, false));
-        assert!(!dialog_backdrop_closes(false, false));
-        assert!(dialog_backdrop_closes(false, true));
     }
 
     #[test]

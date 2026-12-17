@@ -3388,9 +3388,39 @@ fn sheet_row(p: &Palette, id: String, title: &str, control: AnyElement) -> AnyEl
         .into_any_element()
 }
 
+thread_local! {
+    static INSTALL_SHEET: std::cell::RefCell<crate::primitives::presence::Presence<Sheet>> =
+        std::cell::RefCell::new(Default::default());
+}
+
+fn install_sheet(view: &SettingsWindowView, cx: &gpui::App) -> Option<AnyElement> {
+    let installing = view
+        .sub
+        .sheet
+        .as_ref()
+        .filter(|sheet| matches!(sheet, Sheet::ExtensionInstall { .. }));
+    let now = crate::sidebar::motion_clock::now_in(cx);
+    let still = crate::sidebar::motion_clock::still();
+    let (present, running) = INSTALL_SHEET.with_borrow_mut(|presence| {
+        let present = presence.update(installing, now, still);
+        (present, presence.running(now))
+    });
+    let present = present.filter(|_| installing.is_some() || view.sub.sheet.is_none())?;
+    Some(
+        div()
+            .size_full()
+            .child(install_dialog(view, present)?)
+            .child(crate::primitives::presence::ticking(running))
+            .into_any_element(),
+    )
+}
+
 pub fn sheet(view: &SettingsWindowView, cx: &gpui::App) -> Option<AnyElement> {
     use crate::primitives::sheets::{Dialog, dialog_actions, dialog_title};
     use crate::primitives::tokens::SheetSize;
+    if let Some(install) = install_sheet(view, cx) {
+        return Some(install);
+    }
     let sheet = view.sub.sheet.clone()?;
     let p = view.look.p;
     let profile = profile_of(view)?;
@@ -3411,14 +3441,7 @@ pub fn sheet(view: &SettingsWindowView, cx: &gpui::App) -> Option<AnyElement> {
     let cancel = button(view, "sub-sheet-cancel", "Cancel", sub("sheetClose")).into_any_element();
     let element = match sheet {
         Sheet::ResetId { done } => crate::settings::general_subpages::reset_sheet(view, done),
-        Sheet::ExtensionInstall {
-            name,
-            icon,
-            warnings,
-            path,
-            error,
-            busy,
-        } => install_dialog(view, &name, icon, &warnings, &path, error, busy),
+        Sheet::ExtensionInstall { .. } => return None,
         Sheet::AddSite {
             name,
             error,
@@ -3885,13 +3908,20 @@ pub fn sheet(view: &SettingsWindowView, cx: &gpui::App) -> Option<AnyElement> {
 
 fn install_dialog(
     view: &SettingsWindowView,
-    name: &str,
-    icon: Option<String>,
-    warnings: &[String],
-    path: &str,
-    error: Option<String>,
-    busy: bool,
-) -> AnyElement {
+    install: crate::primitives::presence::Present<Sheet>,
+) -> Option<AnyElement> {
+    let showing = install.showing;
+    let Sheet::ExtensionInstall {
+        name,
+        icon,
+        warnings,
+        path,
+        error,
+        busy,
+    } = install.item
+    else {
+        return None;
+    };
     use crate::popovers::extension_dialogs::{
         EXTENSION_ICON, NO_PERMISSIONS, PERMISSIONS_MAX_HEIGHT,
     };
@@ -3909,7 +3939,7 @@ fn install_dialog(
     };
     let close_emit = view.emit.clone();
     let dialog = Dialog::new("extension-install-sheet", SheetSize::S, &p)
-        .animated(true)
+        .showing(showing)
         .on_dismiss(move |window, cx| {
             if !busy {
                 close_emit.send(sub("sheetClose"), window, cx)
@@ -3932,7 +3962,8 @@ fn install_dialog(
                 [primary_pill("install-ok", "OK", &p, send("sheetClose"))],
                 &p,
             ))
-            .into_any_element();
+            .into_any_element()
+            .into();
     }
     let glyph = icon
         .as_deref()
@@ -4015,4 +4046,5 @@ fn install_dialog(
         )
         .child(dialog_actions(None, None, [cancel, add], &p))
         .into_any_element()
+        .into()
 }

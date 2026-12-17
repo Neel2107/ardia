@@ -13,6 +13,7 @@ use crate::icon_picker::symbols::SymbolWeight;
 use crate::msg::Msg;
 use crate::primitives::a11y::{Accessible, Role};
 use crate::primitives::controls::{ButtonKind, PushButton, spinner};
+use crate::primitives::presence::Showing;
 use crate::primitives::tokens::typography::TextRole;
 use crate::primitives::tokens::{line_height, type_size};
 use crate::scale::px;
@@ -22,12 +23,17 @@ use crate::site::model::{
 };
 use crate::site::parts::{
     self, BLOCKED_POPUPS_WIDTH, Click, DEVICE_CHOOSER_WIDTH, ENGINE_OFFER_WIDTH,
-    EXTERNAL_APP_WIDTH, PERMISSION_WIDTH, PanelRow, PromptBody, UNAVAILABLE_OPACITY, appear,
-    check_row, panel_separator, pill, prompt_body, prompt_popover, sym, sym_weight, well,
+    EXTERNAL_APP_WIDTH, PERMISSION_WIDTH, PanelRow, PromptBody, UNAVAILABLE_OPACITY, check_row,
+    panel_separator, pill, prompt_body, prompt_popover, sym, sym_weight, well,
 };
 use crate::site::{PageAnchor, PageSurface, SiteMsg, SiteUi, page_surface_left};
 use crate::window::chrome::Chrome;
 use crate::window::layout::Rect;
+
+mod stack;
+
+pub use stack::page_prompts;
+use stack::{PROMPT_RISE, shown};
 
 pub struct PromptPlace {
     pub page: Rect,
@@ -87,14 +93,14 @@ fn answer(tab: &TabId, answer: SiteAnswer) -> Msg {
     Msg::Site(SiteMsg::Answer(tab.clone(), answer))
 }
 
-fn placed(id: &'static str, key: String, at: (f32, f32), body: AnyElement) -> AnyElement {
+fn placed(id: &'static str, at: (f32, f32), body: AnyElement) -> AnyElement {
     div()
         .id(id)
         .debug_selector(move || id.into())
         .absolute()
         .left(px(at.0))
         .top(px(at.1))
-        .child(appear(gpui::ElementId::Name(key.into()), body, false))
+        .child(body)
         .into_any_element()
 }
 
@@ -107,6 +113,7 @@ pub fn permission_prompt(
     ui: &SiteUi,
     place: &PromptPlace,
     ask: &PermissionAsk,
+    showing: Showing,
 ) -> AnyElement {
     let key = permission_key(ask);
     ui.note_visible(&key);
@@ -155,11 +162,12 @@ pub fn permission_prompt(
         place,
         at.1,
     );
-    placed(
+    shown(
         "site-permission-prompt",
         key,
         at,
         popover.into_any_element(),
+        showing,
     )
 }
 
@@ -169,6 +177,7 @@ pub fn password_prompt(
     place: &PromptPlace,
     tab: &TabId,
     ask: &PasswordAsk,
+    showing: Showing,
 ) -> AnyElement {
     let p = c.p;
     let key = format!("password:{}", ask.key());
@@ -312,7 +321,13 @@ pub fn password_prompt(
         place,
         at.1,
     );
-    placed("site-password-prompt", key, at, popover.into_any_element())
+    shown(
+        "site-password-prompt",
+        key,
+        at,
+        popover.into_any_element(),
+        showing,
+    )
 }
 
 pub fn autofill_prompt(
@@ -321,6 +336,7 @@ pub fn autofill_prompt(
     place: &PromptPlace,
     tab: &TabId,
     ask: &AutofillAsk,
+    showing: Showing,
 ) -> AnyElement {
     let p = c.p;
     let key = format!("autofill:{}", ask.id);
@@ -420,7 +436,13 @@ pub fn autofill_prompt(
         place,
         at.1,
     );
-    placed("site-autofill-prompt", key, at, popover.into_any_element())
+    shown(
+        "site-autofill-prompt",
+        key,
+        at,
+        popover.into_any_element(),
+        showing,
+    )
 }
 
 pub fn verification_prompt(
@@ -429,6 +451,7 @@ pub fn verification_prompt(
     place: &PromptPlace,
     tab: &TabId,
     ask: &VerificationAsk,
+    showing: Showing,
 ) -> AnyElement {
     let key = format!("verification:{}", ask.token);
     ui.note_visible(&key);
@@ -469,11 +492,12 @@ pub fn verification_prompt(
         place,
         at.1,
     );
-    placed(
+    shown(
         "site-verification-prompt",
         key,
         at,
         popover.into_any_element(),
+        showing,
     )
 }
 
@@ -483,6 +507,7 @@ pub fn external_app_prompt(
     place: &PromptPlace,
     tab: &TabId,
     ask: &ExternalAppAsk,
+    showing: Showing,
 ) -> AnyElement {
     let key = format!("external:{}", ask.id);
     ui.note_visible(&key);
@@ -562,11 +587,12 @@ pub fn external_app_prompt(
         place,
         at.1,
     );
-    placed(
+    shown(
         "site-external-app-prompt",
         key,
         at,
         popover.into_any_element(),
+        showing,
     )
 }
 
@@ -576,6 +602,7 @@ pub fn engine_offer_prompt(
     place: &PromptPlace,
     tab: &TabId,
     offer: &EngineOfferAsk,
+    showing: Showing,
 ) -> AnyElement {
     let key = format!("engine:{}", offer.site);
     let remember = ui.offer_remember;
@@ -663,11 +690,12 @@ pub fn engine_offer_prompt(
         place,
         at.1,
     );
-    placed(
+    shown(
         "site-engine-offer-prompt",
         key,
         at,
         popover.into_any_element(),
+        showing,
     )
 }
 
@@ -734,9 +762,12 @@ pub fn blocked_popups_prompt(
     let popover = prompt_popover(c, "blocked-popups", BLOCKED_POPUPS_WIDTH, content, None);
     Some(placed(
         "site-blocked-popups",
-        format!("popups:{}", first.id),
         place.at(PageSurface::SiteButton, BLOCKED_POPUPS_WIDTH),
-        popover.into_any_element(),
+        crate::primitives::appear::rise(
+            gpui::ElementId::Name(format!("popups:{}", first.id).into()),
+            popover,
+            PROMPT_RISE,
+        ),
     ))
 }
 
@@ -805,6 +836,7 @@ pub fn device_chooser(
     place: &PromptPlace,
     tab: &TabId,
     chooser: &DeviceAsk,
+    showing: Showing,
 ) -> AnyElement {
     let p = c.p;
     let key = format!("device:{}", chooser.id);
@@ -1043,7 +1075,13 @@ pub fn device_chooser(
             _ => {}
         },
     );
-    placed("site-device-chooser", key, at, popover.into_any_element())
+    shown(
+        "site-device-chooser",
+        key,
+        at,
+        popover.into_any_element(),
+        showing,
+    )
 }
 
 pub fn asks_to_open_an_app(tab: &Tab) -> bool {
@@ -1067,50 +1105,4 @@ pub fn prompt_waits_on_screen(host: &dyn crate::host::UiHost, tab: &Tab) -> bool
         new_tab_page && page.external_app.is_some() && host.new_tab_shown(&tab.id);
     page.on_screen(new_tab_page, new_tab_over_page)
         .waits_for_answer()
-}
-
-pub fn page_prompts(
-    c: &Chrome,
-    ui: &SiteUi,
-    place: &PromptPlace,
-    tab: &Tab,
-    page: &SitePage,
-) -> Option<AnyElement> {
-    let new_tab_over_page =
-        place.new_tab_shown && page.external_app.is_some() && c.host.new_tab_shown(&tab.id);
-    let page = &page.on_screen(place.new_tab_shown, new_tab_over_page);
-    let mut layers: Vec<AnyElement> = Vec::new();
-    if let Some(ask) = &page.permission {
-        layers.push(permission_prompt(c, ui, place, ask));
-    }
-    if let Some(ask) = &page.password {
-        layers.push(password_prompt(c, ui, place, &tab.id, ask));
-    }
-    if let Some(ask) = &page.autofill {
-        layers.push(autofill_prompt(c, ui, place, &tab.id, ask));
-    }
-    if let Some(ask) = &page.verification {
-        layers.push(verification_prompt(c, ui, place, &tab.id, ask));
-    }
-    if let Some(ask) = &page.external_app {
-        layers.push(external_app_prompt(c, ui, place, &tab.id, ask));
-    }
-    if let Some(offer) = &page.engine_offer {
-        layers.push(engine_offer_prompt(c, ui, place, &tab.id, offer));
-    }
-    if let Some(chooser) = &page.device {
-        layers.push(device_chooser(c, ui, place, &tab.id, chooser));
-    }
-    if layers.is_empty() {
-        return None;
-    }
-    Some(
-        div()
-            .id("site-prompts")
-            .debug_selector(|| "site-prompts".into())
-            .absolute()
-            .size_full()
-            .children(layers)
-            .into_any_element(),
-    )
 }

@@ -12,6 +12,7 @@ use crate::look::{Look, Palette};
 use crate::msg::Msg;
 use crate::primitives::a11y::{Accessible, Role};
 use crate::primitives::controls::{ButtonKind, Checkbox, PushButton, Segmented, text_field};
+use crate::primitives::presence::{Presence, Present};
 use crate::primitives::text_input::{
     InputEvent, InputStyle, TextInput, focus_input, multiline_text_field,
 };
@@ -108,6 +109,7 @@ pub struct ReportSheetView {
     _inputs: Vec<Subscription>,
     synced: bool,
     player: Option<(String, gpui::NativeView)>,
+    presence: Presence<Arc<ReportView>>,
 }
 
 impl ReportSheetView {
@@ -186,6 +188,7 @@ impl ReportSheetView {
             _inputs: subs,
             synced: false,
             player: None,
+            presence: Presence::default(),
         }
     }
 
@@ -706,28 +709,42 @@ impl ReportSheetView {
 
 impl Render for ReportSheetView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let Some(view) = self
+        let wanted = self
             .host
             .report()
-            .filter(|v| v.window.as_ref() == Some(&self.window_id))
-        else {
+            .filter(|v| v.window.as_ref() == Some(&self.window_id));
+        if wanted.is_none() {
             self.synced = false;
             self.sync_player(None, window, cx);
-            return div().into_any_element();
-        };
-        if view.recording.hides_sheet() {
+        }
+        if wanted.as_ref().is_some_and(|v| v.recording.hides_sheet()) {
             self.sync_player(None, window, cx);
+            self.presence = Presence::default();
             return div().into_any_element();
         }
-        let watched = view
-            .recording
-            .recorded()
-            .filter(|_| view.watching && !view.preview && view.sent.is_none())
-            .map(|r| r.path.clone());
-        self.sync_player(watched, window, cx);
+        let now = crate::sidebar::motion_clock::now_in(cx);
+        let still = crate::sidebar::motion_clock::still();
+        let Some(Present {
+            item: view,
+            showing,
+        }) = self.presence.update(wanted.as_ref(), now, still)
+        else {
+            return div().into_any_element();
+        };
+        if self.presence.running(now) {
+            window.request_animation_frame();
+        }
         let state = self.host.store().snapshot();
         let p = Look::new(&state, self.window_id.as_str(), window.appearance()).p;
-        self.sync(&view, &p, window, cx);
+        if !showing.leaving {
+            let watched = view
+                .recording
+                .recorded()
+                .filter(|_| view.watching && !view.preview && view.sent.is_none())
+                .map(|r| r.path.clone());
+            self.sync_player(watched, window, cx);
+            self.sync(&view, &p, window, cx);
+        }
         let (size, body) = match (&view.sent, view.preview) {
             (Some(sent), _) => (SheetSize::L, self.sent(sent, &p)),
             (None, true) => (SheetSize::Xl, self.preview(&view, &p)),
@@ -738,7 +755,7 @@ impl Render for ReportSheetView {
         deferred(
             crate::primitives::sheets::Dialog::sheet("report-sheet", size, &p)
                 .selector("report-sheet")
-                .animated(true)
+                .showing(showing)
                 .pad(0.)
                 .on_dismiss(move |_, _| escape.report_command(ReportCommand::Close))
                 .child(
@@ -795,5 +812,47 @@ mod tests {
         assert_eq!(send_title(&UploadState::Creating), "Sending…");
         assert_eq!(send_title(&UploadState::Idle), "Send");
         assert!(!format_day(0).is_empty());
+    }
+
+    #[gpui::test]
+    fn the_report_sheet_eases_out_and_lets_presses_through(cx: &mut gpui::TestAppContext) {
+        use crate::tests::support::{Browser, SteppedClock};
+        let _clock = SteppedClock::start();
+        let browser = Browser::open(cx);
+        let step = std::time::Duration::from_millis(8);
+        let tick = |cx: &mut gpui::TestAppContext| {
+            crate::sidebar::motion_clock::advance(step);
+            cx.executor().advance_clock(step);
+            browser.redraw(cx);
+            browser.bounds(cx, "report-sheet").is_some()
+        };
+        browser.host.set_report(Some(ReportView {
+            window: Some(browser.window.clone()),
+            ..Default::default()
+        }));
+        browser.redraw(cx);
+        for _ in 0..30 {
+            assert!(tick(cx));
+        }
+        let resting = std::time::Duration::from_secs(2);
+        crate::sidebar::motion_clock::advance(resting);
+        cx.executor().advance_clock(resting);
+        browser.host.set_report(None);
+        browser.redraw(cx);
+        assert!(
+            browser.bounds(cx, "report-sheet").is_some(),
+            "the sheet is still on screen the frame it closes"
+        );
+        let page = browser.drawn(cx, "page");
+        let before = browser.host.calls().len();
+        browser.click_at(cx, page.center());
+        assert!(
+            !browser.host.calls()[before..]
+                .iter()
+                .any(|call| matches!(call, crate::mock::HostCall::Report(_))),
+            "the leaving sheet took the press"
+        );
+        let frames = (1..=20).take_while(|_| tick(cx)).count();
+        assert!(frames <= 13, "it leaves over about 100ms: {frames}");
     }
 }
