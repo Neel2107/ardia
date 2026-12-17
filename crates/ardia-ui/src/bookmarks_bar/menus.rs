@@ -328,17 +328,13 @@ fn menu_row(
     let selector = format!("bookmark-folder-row:{title}");
     let tip = url;
     let row_id = SharedString::from(key.clone());
-    let row = MenuRow::interactive(row_id, title.clone(), open || ring, false, &p)
+    let row = MenuRow::droppable(row_id, title.clone(), open, ring, false, &p)
         .relative()
         .h(px(fit::MENU_ROW))
         .top(px(motion.offset))
         .when(motion.hidden, |this| this.opacity(0.))
-        .px(px(fit::ROW_PADDING))
         .gap(px(fit::ICON_GAP))
         .debug_selector(move || selector)
-        .when(ring, |this| {
-            this.border(px(fit::DROP_RING)).border_color(p.accent)
-        })
         .on_hover({
             let hover = hover.clone();
             let hover_id = hover_id.clone();
@@ -507,10 +503,9 @@ fn action_row(
     let p = ctx.p;
     let closer = ctx.clone();
     let selector = format!("bookmark-folder-action:{title}");
-    MenuRow::interactive(id, title.clone(), false, disabled, &p)
+    MenuRow::droppable(id, title.clone(), false, false, disabled, &p)
         .h(px(fit::MENU_ROW))
         .mx(px(fit::ROW_INSET))
-        .px(px(fit::ROW_PADDING))
         .gap(px(fit::ICON_GAP))
         .debug_selector(move || selector)
         .when(!disabled, |this| {

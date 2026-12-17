@@ -437,6 +437,23 @@ impl super::Slider {
     }
 }
 impl super::MenuRow {
+    pub(crate) fn droppable(
+        id: impl Into<gpui::ElementId>,
+        label: impl Into<gpui::SharedString>,
+        highlighted: bool,
+        drop_ring: bool,
+        disabled: bool,
+        p: &Palette,
+    ) -> Stateful<Div> {
+        let ring = p.accent;
+        Self::interactive(id, label, highlighted || drop_ring, disabled, p)
+            .px(px(ardia_theme::layout::panel::ROW_PADDING))
+            .when(drop_ring, |row| {
+                row.border(px(crate::primitives::tokens::border::DROP))
+                    .border_color(ring)
+            })
+    }
+
     pub(crate) fn interactive(
         id: impl Into<gpui::ElementId>,
         label: impl Into<gpui::SharedString>,
