@@ -414,14 +414,16 @@ fn address_field(c: &Chrome) -> AnyElement {
                         crate::primitives::glass_states::GlassBacking::Native,
                     ))
             } else {
-                this.bg(if field_hovered {
-                    p.tab_hover
-                } else {
-                    p.pinned_resting
-                })
-                .border(px(FIELD_BORDER))
-                .border_color(p.pinned_resting_stroke)
-                .hover(move |style| style.bg(p.tab_hover))
+                crate::primitives::controls::TabControl::hover_wash(
+                    this.bg(if field_hovered {
+                        p.tab_hover
+                    } else {
+                        p.pinned_resting
+                    })
+                    .border(px(FIELD_BORDER))
+                    .border_color(p.pinned_resting_stroke),
+                    p.tab_hover,
+                )
             }
         })
         .when_some(c.active.filter(|_| !empty), |this, tab| {
@@ -497,7 +499,7 @@ fn address_field(c: &Chrome) -> AnyElement {
                 if !has_accessories {
                     crate::window::hover_hold::clear_sidebar_field_actions(c.window.id.as_str());
                 }
-                this.when(!show_incognito, |this| this.pl(px(FIELD_EMPTY_LEFT)))
+                this.when(!show_incognito, |this| this.pl(px(FIELD_TEXT_ALONE)))
                     .when(!has_accessories, |this| this.pr(px(FIELD_CONTROL_INSET)))
                     .on_hover({
                         let emit = c.emit.clone();
@@ -505,11 +507,7 @@ fn address_field(c: &Chrome) -> AnyElement {
                     })
                     .child(
                         div()
-                            .when_else(
-                                show_incognito,
-                                |this| this.pl(px(FIELD_TEXT_GAP)),
-                                |this| this.ml(px(-2.0)),
-                            )
+                            .when(show_incognito, |this| this.pl(px(FIELD_TEXT_GAP)))
                             .flex_1()
                             .min_w_0()
                             .truncate()

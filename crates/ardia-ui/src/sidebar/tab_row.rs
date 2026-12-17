@@ -123,12 +123,8 @@ pub(crate) fn paint_row(
             this.child(outer_glow(px(row_look::chrome_radius()), glow))
         })
         .when(hoverable, |this| {
-            this.when_some(fill.hover.filter(|_| lit.is_none()), |this, hover| {
-                this.hover(move |style| style.bg(hover))
-            })
-            .when_some(fill.pressed, |this, pressed| {
-                this.active(move |style| style.bg(pressed))
-            })
+            this.when_some(fill.hover.filter(|_| lit.is_none()), TabControl::hover_wash)
+                .when_some(fill.pressed, TabControl::press_wash)
         })
 }
 
@@ -1708,7 +1704,7 @@ fn split_pane(
         .pl(px(leading))
         .pr(px(PANE_CLOSE_INSET))
         .when_some(shown, |this, color| this.bg(color))
-        .active(move |style| style.bg(pressed))
+        .map(|this| TabControl::press_wash(this, pressed))
         .on_hover(crate::sidebar::scroll_hold::held_hover(
             c.window.id.as_str().to_owned(),
             format!("split-half:{item}"),

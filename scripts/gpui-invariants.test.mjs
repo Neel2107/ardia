@@ -222,6 +222,7 @@ test("shared control functions require a rendered gallery example", () => {
     ["circle_button", "back_button("], ["secondary_button_face", "secondary_button("],
     ["color_swatch", "profile_swatch("], ["mark", "Checkbox::new("],
     ["search_box", "search_field_box("],
+    ["pill_surface", "pill_face("],
     ["multiline_field_box", "multiline_text_field("], ["keyboard_only", "Segmented::new("],
     ["keycap", "KeyCap::new("], ["badge", "Badge::new("],
     ["surface", "popover_panel("], ["hover_card", "hover_card_surface("],

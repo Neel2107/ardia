@@ -563,7 +563,7 @@ fn render_capsule_pill(args: &DeckRenderArgs<'_>, viewport_width: f32) -> Option
             .flex_none()
             .flex()
             .items_center()
-            .gap(px(2.5))
+            .gap(px(space::XXS))
             .children(items)
     });
 

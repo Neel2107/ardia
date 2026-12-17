@@ -66,8 +66,22 @@ impl TabControl {
     }
 
     pub(crate) fn interactive_with(row: Stateful<Div>, hover: Hsla, p: &Palette) -> Stateful<Div> {
-        let pressed = p.tab_pressed;
-        row.hover(move |s| s.bg(hover))
-            .active(move |s| s.bg(pressed))
+        Self::press_wash(Self::hover_wash(row, hover), p.tab_pressed)
+    }
+
+    pub(crate) fn hover_wash<E: InteractiveElement>(element: E, hover: Hsla) -> E {
+        element.hover(move |s| s.bg(hover))
+    }
+
+    pub(crate) fn press_wash<E: StatefulInteractiveElement>(element: E, pressed: Hsla) -> E {
+        element.active(move |s| s.bg(pressed))
+    }
+
+    pub(crate) fn group_hover_wash<E: InteractiveElement>(
+        element: E,
+        group: impl Into<SharedString>,
+        hover: Hsla,
+    ) -> E {
+        element.group_hover(group, move |s| s.bg(hover))
     }
 }

@@ -130,6 +130,26 @@ pub fn surface(glass: bool, radius: f32, p: &Palette) -> gpui::Div {
     }
 }
 
+pub fn pill_surface(
+    id: impl Into<ElementId>,
+    glass: bool,
+    height: f32,
+    leading: f32,
+    trailing: f32,
+    p: &Palette,
+) -> gpui::Stateful<gpui::Div> {
+    let (hover, pressed) = (p.row_hover, p.toolbar_pressed);
+    surface(glass, ardia_theme::tokens::capsule(height), p)
+        .id(id)
+        .h(px(height))
+        .pl(px(leading))
+        .pr(px(trailing))
+        .when(!glass, |this| {
+            this.hover(move |style| style.bg(hover))
+                .active(move |style| style.bg(pressed))
+        })
+}
+
 pub type PagePanel = crate::content::web_slot::PageHoleShell<gpui::Stateful<gpui::Div>>;
 
 #[derive(Clone, Copy, PartialEq, Eq)]

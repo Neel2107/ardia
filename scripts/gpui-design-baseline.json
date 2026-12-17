@@ -6,13 +6,6 @@
     "crates/ardia-ui/src/little_ardia/mod.rs": 1,
     "crates/ardia-ui/src/onboarding/parts.rs": 2,
     "crates/ardia-ui/src/settings/panes.rs": 1,
-    "crates/ardia-ui/src/sidebar/mod.rs": 1,
-    "crates/ardia-ui/src/sidebar/pinned_grid.rs": 3,
-    "crates/ardia-ui/src/sidebar/pinned_grid/ink.rs": 2,
-    "crates/ardia-ui/src/sidebar/selected_pill.rs": 2,
-    "crates/ardia-ui/src/sidebar/strip_modes.rs": 1,
-    "crates/ardia-ui/src/sidebar/tab_row.rs": 3,
-    "crates/ardia-ui/src/sidebar/tab_strip.rs": 1,
     "crates/ardia-ui/src/window/dock_rails.rs": 1
   },
   "raw-spacing": {
@@ -25,8 +18,6 @@
     "crates/ardia-ui/src/popovers/downloads.rs": 1,
     "crates/ardia-ui/src/report/pill.rs": 1,
     "crates/ardia-ui/src/settings/panes.rs": 2,
-    "crates/ardia-ui/src/sidebar/mod.rs": 1,
-    "crates/ardia-ui/src/sidebar/tab_switcher/deck.rs": 1,
     "crates/ardia-ui/src/window/dock_rails.rs": 1
   }
 }

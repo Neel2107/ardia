@@ -542,11 +542,9 @@ impl Render for GroupPanel {
                         }))
                         .on_hover(move |hovered, window, cx| hover(&hovered, window, cx))
                         .debug_selector(move || format!("group-panel-row:{debug_id}"))
-                        .corner(panel::row_radius())
+                        .density(crate::primitives::list::ListRowDensity::Panel)
                         .min_h(px(ROW))
                         .mx(px(panel::ROW_INSET))
-                        .px(px(panel::ROW_PADDING))
-                        .gap(px(panel::ICON_GAP))
                         .child(
                             div()
                                 .flex_none()

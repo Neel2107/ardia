@@ -10,6 +10,7 @@ use gpui::{
     div, point, prelude::*,
 };
 
+use crate::primitives::controls::pill_surface;
 use crate::primitives::favicon::render_favicon;
 use crate::primitives::glass_states::{
     GLASS_CONTROL_GROUP, GlassBacking, GlassStates, stateful_glass,
@@ -469,12 +470,9 @@ fn pill_face_with_id(
     } else {
         p.theme_panel
     };
-    let hover_fill = p.row_hover;
-    let active_fill = p.toolbar_pressed;
     let lift = row_look::favicon_lift_on(look, favicon, row_look::surfaces_under(look, &[fill]));
     let arrow_ink = if look.glass { p.text } else { p.icon };
-    crate::primitives::controls::surface(look.glass, radius, p)
-        .id(element_id)
+    pill_surface(element_id, look.glass, HEIGHT, PAD_LEFT, PAD_RIGHT, p)
         .a11y_button(match side {
             Side::Below => "Scroll down to the selected tab",
             Side::Above => "Scroll up to the selected tab",
@@ -482,10 +480,6 @@ fn pill_face_with_id(
         .debug_selector(move || selector.into())
         .relative()
         .occlude()
-        .h(px(HEIGHT))
-        .pl(px(PAD_LEFT))
-        .pr(px(PAD_RIGHT))
-        .rounded(px(radius))
         .when(look.glass, |this| {
             this.group(GLASS_CONTROL_GROUP).child(stateful_glass(
                 look,
@@ -493,10 +487,6 @@ fn pill_face_with_id(
                 GlassStates::TILE,
                 GlassBacking::Native,
             ))
-        })
-        .when(!look.glass, |this| {
-            this.hover(move |style| style.bg(hover_fill))
-                .active(move |style| style.bg(active_fill))
         })
         .flex()
         .items_center()
