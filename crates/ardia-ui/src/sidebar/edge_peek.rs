@@ -10,11 +10,11 @@ use gpui::{
 
 use crate::msg::{Emit, Msg};
 
-pub use crate::sidebar::tab_strip::PEEK_CLOSE_DELAY;
+pub use crate::sidebar::tab_strip::PEEK_CLOSE_DEBOUNCE;
 
 pub const EDGE_REACH: f32 = 24.0;
 
-pub const OUTER_EDGE_DWELL: Duration = Duration::from_millis(300);
+pub const OUTER_EDGE_DWELL_DEBOUNCE: Duration = Duration::from_millis(300);
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SidebarEdgeWatch {
@@ -109,7 +109,7 @@ pub fn close_delay(at_once: bool) -> Duration {
     if at_once {
         Duration::ZERO
     } else {
-        PEEK_CLOSE_DELAY
+        PEEK_CLOSE_DEBOUNCE
     }
 }
 
@@ -421,7 +421,7 @@ impl EdgePeek {
         self.stage = PeekStage::Dwelling;
         ardia_telemetry::counts::count("sidebar_outer_edge_dwells");
         EdgeOutcome {
-            hide_at: self.gate.hide_after(now, OUTER_EDGE_DWELL),
+            hide_at: self.gate.hide_after(now, OUTER_EDGE_DWELL_DEBOUNCE),
             ..EdgeOutcome::default()
         }
     }
@@ -655,11 +655,11 @@ mod tests {
         let mut edge = EdgePeek::default();
         assert!(edge.strip(true, true, true, now).opened);
         let left = edge.strip(false, true, true, now);
-        assert_eq!(left.hide_at, Some(now + PEEK_CLOSE_DELAY));
+        assert_eq!(left.hide_at, Some(now + PEEK_CLOSE_DEBOUNCE));
         edge.strip(true, true, true, now);
         edge.note_drawn(false);
         let left = edge.strip(false, true, true, now);
-        assert_eq!(left.hide_at, Some(now + PEEK_CLOSE_DELAY));
+        assert_eq!(left.hide_at, Some(now + PEEK_CLOSE_DEBOUNCE));
         edge.strip(true, true, true, now);
         edge.note_drawn(true);
         let left = edge.strip(false, true, true, now);
@@ -667,7 +667,7 @@ mod tests {
         assert!(edge.due(now, false));
         assert!(edge.strip(true, true, true, now).opened);
         let left = edge.strip(false, true, true, now);
-        assert_eq!(left.hide_at, Some(now + PEEK_CLOSE_DELAY));
+        assert_eq!(left.hide_at, Some(now + PEEK_CLOSE_DEBOUNCE));
         let now = Instant::now();
         let mut gate = PeekGate::default();
         assert!(gate.show(true, true));
@@ -700,7 +700,7 @@ mod tests {
         let mut gate = PeekGate::default();
         gate.show(true, true);
         gate.hide(now, false);
-        assert!(!gate.due(now + PEEK_CLOSE_DELAY, true));
+        assert!(!gate.due(now + PEEK_CLOSE_DEBOUNCE, true));
         assert!(gate.is_out());
         assert_eq!(gate.recheck(now, true, true), None);
         let at = gate.recheck(now, false, false).expect("hides again");
@@ -919,7 +919,7 @@ mod tests {
                 now,
             )
             .expect("seen");
-        assert_eq!(left.hide_at, Some(now + PEEK_CLOSE_DELAY));
+        assert_eq!(left.hide_at, Some(now + PEEK_CLOSE_DEBOUNCE));
     }
 
     #[test]
@@ -954,11 +954,14 @@ mod tests {
         let now = Instant::now();
         let mut edge = drawn_peek(now);
         let left = edge.left_past_outer_edge(now);
-        assert_eq!(left.hide_at, Some(now + OUTER_EDGE_DWELL));
+        assert_eq!(left.hide_at, Some(now + OUTER_EDGE_DWELL_DEBOUNCE));
         assert!(edge.dwelling());
-        assert!(!edge.due(now + OUTER_EDGE_DWELL - Duration::from_millis(1), false));
+        assert!(!edge.due(
+            now + OUTER_EDGE_DWELL_DEBOUNCE - Duration::from_millis(1),
+            false
+        ));
         assert!(edge.gate.is_out());
-        assert!(edge.due(now + OUTER_EDGE_DWELL, false));
+        assert!(edge.due(now + OUTER_EDGE_DWELL_DEBOUNCE, false));
         assert!(!edge.gate.is_out());
         assert!(!edge.dwelling());
         assert!(edge.arm.armed);
@@ -978,11 +981,11 @@ mod tests {
         let now = Instant::now();
         let mut edge = drawn_peek(now);
         edge.left_past_outer_edge(now);
-        let back = now + OUTER_EDGE_DWELL / 2;
+        let back = now + OUTER_EDGE_DWELL_DEBOUNCE / 2;
         assert!(!edge.strip(true, true, true, back).opened);
         assert_eq!(edge.gate.hide_at(), None);
         assert!(!edge.dwelling());
-        assert!(!edge.due(now + OUTER_EDGE_DWELL * 2, false));
+        assert!(!edge.due(now + OUTER_EDGE_DWELL_DEBOUNCE * 2, false));
         assert!(edge.gate.is_out());
     }
 

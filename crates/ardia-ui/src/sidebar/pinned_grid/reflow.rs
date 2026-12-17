@@ -5,7 +5,7 @@ use ardia_state::ProfileId;
 use ardia_theme::layout::sidebar;
 use gpui::SharedString;
 
-use crate::sidebar::drag_motion::{self, ROOM_OMEGA, SETTLE_LIMIT_MS, Slide};
+use crate::sidebar::drag_motion::{self, ROOM_OMEGA, SETTLE_TIMEOUT_MS, Slide};
 use crate::sidebar::motion_clock;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -109,7 +109,7 @@ fn wanted(window: &str, now: Instant) -> bool {
             let Some(shown) = grids.get_mut(window) else {
                 return false;
             };
-            let limit = Duration::from_millis(SETTLE_LIMIT_MS);
+            let limit = Duration::from_millis(SETTLE_TIMEOUT_MS);
             shown.landing = shown
                 .landing
                 .take()

@@ -297,7 +297,7 @@ fn leaving_the_window_through_the_top_edge_starts_closing_the_peeked_strip(
             "leaving the window through the top edge starts the strip's close delay"
         );
         peek.leave_at =
-            Some(std::time::Instant::now() - crate::sidebar::tab_strip::PEEK_CLOSE_DELAY);
+            Some(std::time::Instant::now() - crate::sidebar::tab_strip::PEEK_CLOSE_DEBOUNCE);
     });
     browser.redraw(cx);
     crate::sidebar::tab_strip::with_peek(&browser.window, |peek| {
@@ -547,7 +547,7 @@ fn a_drag_inside_the_open_strip_keeps_it_open_until_the_drag_leaves_it(cx: &mut 
             peek.leave_at.is_none(),
             "a drag that comes back before the delay ends keeps the strip open"
         );
-        peek.tick(std::time::Instant::now() + crate::sidebar::tab_strip::PEEK_CLOSE_DELAY * 2);
+        peek.tick(std::time::Instant::now() + crate::sidebar::tab_strip::PEEK_CLOSE_DEBOUNCE * 2);
         assert!(peek.out, "the strip stays open under the returned drag");
     });
     cx.in_window(browser.handle.into(), |_, window, cx| {
@@ -567,7 +567,7 @@ fn a_drag_inside_the_open_strip_keeps_it_open_until_the_drag_leaves_it(cx: &mut 
             peek.leave_at.is_some(),
             "releasing the drag outside the strip starts its close delay"
         );
-        peek.tick(std::time::Instant::now() + crate::sidebar::tab_strip::PEEK_CLOSE_DELAY * 2);
+        peek.tick(std::time::Instant::now() + crate::sidebar::tab_strip::PEEK_CLOSE_DEBOUNCE * 2);
         assert!(
             !peek.out,
             "the strip closes once the delay after the release passes"

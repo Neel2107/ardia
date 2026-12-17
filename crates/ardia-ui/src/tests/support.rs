@@ -787,7 +787,7 @@ pub fn hover(visual: &mut VisualTestContext, at: Point<Pixels>) {
 
 pub fn settle_motion(visual: &mut VisualTestContext) {
     crate::sidebar::motion_clock::advance(std::time::Duration::from_millis(
-        crate::sidebar::drag_motion::SETTLE_LIMIT_MS,
+        crate::sidebar::drag_motion::SETTLE_TIMEOUT_MS,
     ));
     visual.update(|window, _| window.refresh());
     visual.run_until_parked();

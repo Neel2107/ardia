@@ -6,7 +6,7 @@ use ardia_theme::motion::CubicBezier;
 
 use crate::sidebar::motion_clock;
 
-pub const GLIDE_MS: u64 = 165;
+pub const GLIDE_MS: u64 = ardia_theme::motion::duration::BASE.as_millis() as u64;
 pub const GLIDE_CURVE: CubicBezier = CubicBezier::EMIL_EASE_OUT;
 
 #[derive(Clone, Debug)]

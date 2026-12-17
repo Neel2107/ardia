@@ -27,7 +27,6 @@ no-raw-alpha-const crates/ardia-ui/src/onboarding/parts.rs 1 S4 moves these onto
 no-raw-alpha-const crates/ardia-ui/src/onboarding/plugins_step.rs 1 S4 moves these onto the opacity scale and wash roles added by S0
 no-raw-alpha-const crates/ardia-ui/src/popovers/toast_motion.rs 1 S8a moves these onto the opacity scale and wash roles added by S0
 no-raw-alpha-const crates/ardia-ui/src/popovers/toast.rs 1 S8a moves these onto the opacity scale and wash roles added by S0
-no-raw-alpha-const crates/ardia-ui/src/sidebar/drag.rs 1 S3b moves these onto the opacity scale and wash roles added by S0
 no-raw-alpha-const crates/ardia-ui/src/sidebar/row_look.rs 3 S3a moves these onto the opacity scale and wash roles added by S0
 no-raw-alpha-const crates/ardia-ui/src/site/parts.rs 1 S8b moves these onto the opacity scale and wash roles added by S0
 no-raw-alpha-const crates/ardia-ui/src/window/capture/overlay.rs 1 S6 moves these onto the opacity scale and wash roles added by S0
@@ -63,20 +62,7 @@ no-raw-duration crates/ardia-ui/src/popovers/side_panel.rs 1 S8a moves these ont
 no-raw-duration crates/ardia-ui/src/popovers/toast_motion.rs 11 S8a moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/settings/extras.rs 1 S5 moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/settings/mod.rs 1 S5 moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/sidebar/active_indicator.rs 1 S3b moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/sidebar/drag_motion.rs 1 S3b moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/sidebar/drag_profiles.rs 1 S3b moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/sidebar/drag.rs 8 S3b moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/sidebar/edge_peek.rs 1 S3b moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/sidebar/hover_card.rs 2 S3b moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/sidebar/list_motion.rs 4 S3b moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/sidebar/selected_pill.rs 2 S3b moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/sidebar/strip_counts.rs 1 S3b moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/sidebar/strip_drag.rs 1 S3b moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/sidebar/strip_hover.rs 2 S3b moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/sidebar/strip_motion.rs 3 S3b moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/sidebar/tab_badge_motion.rs 2 S3b moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/sidebar/tab_strip.rs 3 S3b moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/sidebar/tab_switcher.rs 1 S1 moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/window/browser_window.rs 3 S6 moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/window/browser_window/switch_redraw.rs 1 S6 moves these onto the ardia_theme::motion::duration scale added by S0
@@ -100,4 +86,3 @@ no-local-control crates/ardia-ui/src/content/toolbar/pane.rs 1 the lock-warning 
 no-local-control crates/ardia-ui/src/onboarding/parts.rs 2 option_radio and role_tile build radio and tile choices from option_panel; they move onto ChoiceCard::ink(ChoiceInk) (file under active edit elsewhere)
 no-local-control crates/ardia-ui/src/sidebar/pinned_grid.rs 1 folder_face is a drag-surface face helper the pinned grid paints itself; the rule stays clean only with this hold (file under active edit elsewhere)
 no-local-control crates/ardia-ui/src/pages/components/sidebar.rs 1 the gallery shows pinned_grid::tile_face, a drag-surface face helper; the rule stays clean only with this hold
-no-raw-typography crates/ardia-ui/src/sidebar/tab_strip.rs 4 fade_label sizes move onto c.points(type_size::..) (file under active edit elsewhere)

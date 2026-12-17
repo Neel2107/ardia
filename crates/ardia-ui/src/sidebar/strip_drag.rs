@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use ardia_state::{GroupId, TabId, WindowId};
 
 use crate::sidebar::drag::{
-    PreviewLook, SPLIT_HOLD_MS, SPLIT_REST_SLOP, SPLIT_STAGE_MS, SplitHalf,
+    PreviewLook, SPLIT_HOLD_DEBOUNCE_MS, SPLIT_REST_SLOP, SPLIT_STAGE_DEBOUNCE_MS, SplitHalf,
 };
 use crate::sidebar::drag_motion::{MORPH_OMEGA, Preview, ROOM_OMEGA, Slide, aim_preview};
 use crate::sidebar::motion_clock;
@@ -512,8 +512,8 @@ fn hold_hit(
 }
 
 fn two_stage_hold(rest: &mut HoldRest, can_split: bool, now: Instant) -> (bool, Option<Duration>) {
-    let arm = Duration::from_millis(SPLIT_HOLD_MS);
-    let split = Duration::from_millis(SPLIT_STAGE_MS);
+    let arm = Duration::from_millis(SPLIT_HOLD_DEBOUNCE_MS);
+    let split = Duration::from_millis(SPLIT_STAGE_DEBOUNCE_MS);
     let over = now.saturating_duration_since(rest.since);
     if over >= arm && !rest.armed {
         rest.armed = true;
@@ -628,7 +628,7 @@ fn update_local(
                             let ready = rest.armed
                                 || (still
                                     && now.saturating_duration_since(rest.since)
-                                        >= Duration::from_millis(SPLIT_HOLD_MS));
+                                        >= Duration::from_millis(SPLIT_HOLD_DEBOUNCE_MS));
                             if ready || still {
                                 (ready, false)
                             } else {
@@ -646,7 +646,7 @@ fn update_local(
                             split: false,
                             due: None,
                         });
-                        hold = Some(Duration::from_millis(SPLIT_HOLD_MS + 5));
+                        hold = Some(Duration::from_millis(SPLIT_HOLD_DEBOUNCE_MS + 5));
                     }
                     if ready {
                         if let Some(rest) = drag.rest.as_mut() {
@@ -882,7 +882,7 @@ pub fn incoming(window: &WindowId, focus_order: &[WindowId]) -> Option<(f32, f32
     })
 }
 
-pub const EXTERNAL_LINGER: Duration = Duration::from_millis(200);
+pub const EXTERNAL_LINGER_WINDOW: Duration = Duration::from_millis(200);
 
 pub fn external_moved(window: &WindowId, point: (f32, f32)) {
     with(|c| {
@@ -894,7 +894,7 @@ pub fn external_moved(window: &WindowId, point: (f32, f32)) {
 pub fn external(window: &WindowId) -> Option<(f32, f32)> {
     with(|c| {
         let (point, at) = c.external.get(window).copied()?;
-        if motion_clock::since(at) > EXTERNAL_LINGER {
+        if motion_clock::since(at) > EXTERNAL_LINGER_WINDOW {
             c.external.remove(window);
             return None;
         }
@@ -1192,16 +1192,23 @@ mod tests {
     fn dwelling_on_a_strip_tab_arms_split_only_when_slot_has_room() {
         let (w, now) = start_local("local-hold", tab_snapshot(&["a", "b", "c"], true));
         assert!(local_moved(&w, (240.0, 20.0), now).1.is_some());
-        let (changed, next_hold) = retarget_local(&w, ms(now, SPLIT_HOLD_MS + 10));
+        let (changed, next_hold) = retarget_local(&w, ms(now, SPLIT_HOLD_DEBOUNCE_MS + 10));
         assert!(changed && next_hold.is_some());
-        assert!(group_preview(&w, &TabId::new("b"), ms(now, SPLIT_HOLD_MS + 30)).is_some());
-        assert!(retarget_local(&w, ms(now, SPLIT_STAGE_MS + 10)).0);
-        let look = split_preview(&w, &TabId::new("b"), 100.0, ms(now, SPLIT_STAGE_MS + 30))
-            .expect("split preview");
+        assert!(
+            group_preview(&w, &TabId::new("b"), ms(now, SPLIT_HOLD_DEBOUNCE_MS + 30)).is_some()
+        );
+        assert!(retarget_local(&w, ms(now, SPLIT_STAGE_DEBOUNCE_MS + 10)).0);
+        let look = split_preview(
+            &w,
+            &TabId::new("b"),
+            100.0,
+            ms(now, SPLIT_STAGE_DEBOUNCE_MS + 30),
+        )
+        .expect("split preview");
         assert_eq!(look.half, SplitHalf::Left);
-        let _ = local_moved(&w, (268.0, 20.0), ms(now, SPLIT_STAGE_MS + 40));
+        let _ = local_moved(&w, (268.0, 20.0), ms(now, SPLIT_STAGE_DEBOUNCE_MS + 40));
         assert_eq!(
-            take_local_drop(&w, ms(now, SPLIT_STAGE_MS + 50))
+            take_local_drop(&w, ms(now, SPLIT_STAGE_DEBOUNCE_MS + 50))
                 .expect("split drop")
                 .spot,
             StripSpot::Split(TabId::new("b"), SplitHalf::Right),
@@ -1223,8 +1230,16 @@ mod tests {
         });
         let (w, now) = start_local("local-full-split", snap);
         assert!(local_moved(&w, (280.0, 20.0), now).1.is_none());
-        let _ = retarget_local(&w, ms(now, SPLIT_STAGE_MS + 20));
-        assert!(split_preview(&w, &TabId::new("b"), 160.0, ms(now, SPLIT_STAGE_MS + 40)).is_none());
+        let _ = retarget_local(&w, ms(now, SPLIT_STAGE_DEBOUNCE_MS + 20));
+        assert!(
+            split_preview(
+                &w,
+                &TabId::new("b"),
+                160.0,
+                ms(now, SPLIT_STAGE_DEBOUNCE_MS + 40)
+            )
+            .is_none()
+        );
         forget_window(&w);
     }
 }

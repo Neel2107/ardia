@@ -315,7 +315,7 @@ fn a_tab_held_over_a_closed_folder_drops_in_without_opening_it(cx: &mut TestAppC
         visual.simulate_mouse_move(tile.center(), MouseButton::Left, Modifiers::none());
         visual.run_until_parked();
     }
-    let hold = Duration::from_millis(crate::sidebar::drag::FOLDER_HOLD_MS + 50);
+    let hold = Duration::from_millis(crate::sidebar::drag::FOLDER_HOLD_DEBOUNCE_MS + 50);
     crate::sidebar::motion_clock::advance(hold);
     visual.executor().advance_clock(hold);
     visual.run_until_parked();

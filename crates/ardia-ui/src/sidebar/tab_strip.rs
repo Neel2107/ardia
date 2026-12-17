@@ -35,7 +35,8 @@ use crate::primitives::glass_states::{
 };
 use crate::primitives::icons::{Icon, icon};
 use crate::primitives::theme_bridge::hsla;
-use crate::primitives::tokens::{space, type_size};
+use crate::primitives::tokens::typography::TextRole;
+use crate::primitives::tokens::{opacity, space, type_size};
 use crate::sidebar::pinned_grid::click;
 use crate::sidebar::row_look;
 use crate::sidebar::strip_layout::*;
@@ -63,7 +64,7 @@ struct Revealed {
     keep_until: Option<std::time::Instant>,
 }
 
-const KEEP_REVEALING: std::time::Duration = std::time::Duration::from_millis(400);
+const KEEP_REVEALING_WINDOW: std::time::Duration = std::time::Duration::from_millis(400);
 
 type ScrollMemo = (ScrollHandle, Option<Revealed>);
 
@@ -255,7 +256,7 @@ pub(crate) fn chip_title(title: SharedString, ink: Hsla, width: f32) -> gpui::Di
         .flex_1()
         .min_w_0()
         .ml(px(CHIP_LABEL_GAP))
-        .child(fade_label(title, ink, 12.).fade_width(title_fade(width)))
+        .child(fade_label(title, ink, type_size::small()).fade_width(title_fade(width)))
 }
 
 pub(crate) fn chip_compact(active: bool, width: f32) -> bool {
@@ -516,7 +517,7 @@ pub(crate) fn chip_row(
         .when(hoverable, |row| TabControl::interactive(row, p))
 }
 
-pub const CLOSE_AFTER_SELECT: std::time::Duration = std::time::Duration::from_millis(500);
+pub const CLOSE_AFTER_SELECT_GUARD: std::time::Duration = std::time::Duration::from_millis(500);
 pub const TAB_CLICK_SLOP: f32 = 10.0;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1046,12 +1047,11 @@ fn strip_split_preview(
         .gap(px(space::XS))
         .child(render_favicon(&c.favicon(tab), 14.0, c.p))
         .when(!compact, |d| {
-            d.child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .child(fade_label(tab_title(tab), c.p.text_tab, 11.0)),
-            )
+            d.child(div().flex_1().min_w_0().child(fade_label(
+                tab_title(tab),
+                c.p.text_tab,
+                type_size::caption(),
+            )))
         });
     let dragged = crate::sidebar::strip_drag::local_dragged(&c.window.id)
         .and_then(|id| c.state.tab(id.as_str()).cloned());
@@ -1070,7 +1070,7 @@ fn strip_split_preview(
                     d.child(div().flex_1().min_w_0().child(fade_label(
                         tab_title(&moving),
                         c.p.text_selected,
-                        11.0,
+                        type_size::caption(),
                     )))
                 })
         });
@@ -1550,7 +1550,7 @@ fn native_tab_chip(c: &Chrome, tab: &Tab, width: f32, tuck: Option<TabId>) -> An
                             if switched_by_press_within(
                                 &window_key,
                                 &closed,
-                                CLOSE_AFTER_SELECT,
+                                CLOSE_AFTER_SELECT_GUARD,
                                 event.position(),
                             ) {
                                 ardia_telemetry::counts::count(
@@ -1697,7 +1697,7 @@ fn split_chip(c: &Chrome, tabs: &[TabId], width: f32) -> AnyElement {
                             let id = id.clone();
                             move || format!("strip-split-title:{id}")
                         })
-                        .child(fade_label(tab_title(tab), color, 12.)),
+                        .child(fade_label(tab_title(tab), color, type_size::small())),
                 );
             Some(slots::split_part(
                 c,
@@ -1759,9 +1759,9 @@ fn folder_member(c: &Chrome, id: &GroupId, tabs: &[TabId], tab_width: f32) -> An
         } else {
             p.pinned_resting
         },
-        |t| t.opacity(0.22),
+        |t| t.opacity(opacity::TINT_BLEND),
     );
-    let hover = tint.map_or(p.tab_hover, |t| t.opacity(0.3));
+    let hover = tint.map_or(p.tab_hover, |t| t.opacity(opacity::TINT_HOVER));
     let menu_emit = c.emit.clone();
     let menu_group = id.clone();
     let actions_emit = c.emit.clone();
@@ -1780,15 +1780,19 @@ fn folder_member(c: &Chrome, id: &GroupId, tabs: &[TabId], tab_width: f32) -> An
         .absolute()
         .left_0()
         .top(px(MID - FOLDER_HEIGHT / 2.0))
-        .pl(px(FOLDER_PAD_LEFT))
-        .pr(px(FOLDER_PAD_RIGHT))
-        .border(px(CHIP_HAIRLINE))
-        .border_color(if bare {
-            gpui::transparent_black()
-        } else {
-            p.pinned_resting_stroke
+        .map(|this| TabControl::content_inset(this, FOLDER_PAD_LEFT, FOLDER_PAD_RIGHT))
+        .map(|this| {
+            TabControl::outline(
+                this,
+                CHIP_HAIRLINE,
+                if bare {
+                    gpui::transparent_black()
+                } else {
+                    p.pinned_resting_stroke
+                },
+            )
         })
-        .bg(rest)
+        .map(|this| TabControl::backing(this, rest))
         .map(|this| TabControl::interactive_with(this, hover, &p))
         .tooltip(tooltip(format!("{label}\nShow Folder").into(), c.p))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -1817,20 +1821,19 @@ fn folder_member(c: &Chrome, id: &GroupId, tabs: &[TabId], tab_width: f32) -> An
         })
         .child(strip_group_icon(c, id, false, tint))
         .child(
-            div()
+            TextRole::SupportingStrong
+                .apply(div())
                 .ml(px(FOLDER_TITLE_GAP))
                 .max_w(px(FOLDER_TITLE_MAX))
                 .truncate()
-                .text_size(px(type_size::small()))
-                .font_weight(FontWeight::SEMIBOLD)
                 .text_color(ink)
                 .child(SharedString::from(label)),
         )
-        .child(
-            div()
-                .ml(px(space::XS))
-                .child(icon(Icon::ChevronDown, 8., ink.alpha(0.6))),
-        );
+        .child(div().ml(px(space::XS)).child(icon(
+            Icon::ChevronDown,
+            crate::primitives::tokens::icon_size::XXS,
+            ink.alpha(opacity::MUTED),
+        )));
     let chip = folder_chip_width(c, id);
     let held = holding.and_then(|t| c.state.tab(t.as_str()).cloned());
     div()
@@ -2268,8 +2271,9 @@ fn strip_group(c: &Chrome, g: GroupView, ctx: &StripCtx, measures: &Measures) ->
                 .left_0()
                 .top(px(ITEM_TOP))
                 .w(px(chip))
-                .pl(px(GROUP_CHIP_PAD_LEFT))
-                .pr(px(GROUP_CHIP_PAD_RIGHT))
+                .map(|this| {
+                    TabControl::content_inset(this, GROUP_CHIP_PAD_LEFT, GROUP_CHIP_PAD_RIGHT)
+                })
                 .tooltip(tooltip(
                     if expanded {
                         "Collapse Group"
@@ -2304,12 +2308,11 @@ fn strip_group(c: &Chrome, g: GroupView, ctx: &StripCtx, measures: &Measures) ->
                 })
                 .child(strip_group_icon(c, id, expanded, tint))
                 .child(
-                    div()
+                    TextRole::SupportingStrong
+                        .apply(div())
                         .ml(px(GROUP_TITLE_GAP - GROUP_NAME_INSET))
                         .w(px(name_width))
                         .px(px(GROUP_NAME_INSET))
-                        .text_size(px(type_size::small()))
-                        .font_weight(FontWeight::SEMIBOLD)
                         .text_color(if shown.is_some() { p.text } else { p.text_tab })
                         .truncate()
                         .child(name),
@@ -3416,7 +3419,9 @@ fn strip_items(c: &Chrome, frame: &StripFrame) -> AnyElement {
     } else {
         let reason = reveal_reason(revealed.as_ref(), &active, span, viewport, now);
         keep_until = match reason {
-            Some(RevealReason::Selected | RevealReason::LayoutMoved) => Some(now + KEEP_REVEALING),
+            Some(RevealReason::Selected | RevealReason::LayoutMoved) => {
+                Some(now + KEEP_REVEALING_WINDOW)
+            }
             _ => revealed
                 .as_ref()
                 .and_then(|r| r.keep_until)
@@ -4303,7 +4308,7 @@ pub const PEEK_HEIGHT: f32 = crate::window::layout::STRIP_PEEK_HEIGHT;
 pub const PEEK_HOVER_HEIGHT: f32 = 6.0;
 pub const PEEK_IN: std::time::Duration = crate::window::motion::PEEK_IN;
 pub const PEEK_OUT: std::time::Duration = crate::window::motion::PEEK_IN;
-pub const PEEK_CLOSE_DELAY: std::time::Duration = std::time::Duration::from_millis(200);
+pub const PEEK_CLOSE_DEBOUNCE: std::time::Duration = std::time::Duration::from_millis(200);
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct PeekState {
@@ -4355,7 +4360,7 @@ impl PeekState {
 
     pub fn tick(&mut self, now: std::time::Instant) {
         if let Some(at) = self.leave_at
-            && now.saturating_duration_since(at) >= PEEK_CLOSE_DELAY
+            && now.saturating_duration_since(at) >= PEEK_CLOSE_DEBOUNCE
         {
             self.from = self.value(now);
             self.out = false;
@@ -4786,11 +4791,14 @@ mod tests {
         assert_eq!(peek.value(now), 0.0);
         assert_eq!(peek.value(now + PEEK_IN), 1.0);
         peek.leave(now + PEEK_IN);
-        peek.tick(now + PEEK_IN + PEEK_CLOSE_DELAY / 2);
+        peek.tick(now + PEEK_IN + PEEK_CLOSE_DEBOUNCE / 2);
         assert!(peek.out);
-        peek.tick(now + PEEK_IN + PEEK_CLOSE_DELAY);
+        peek.tick(now + PEEK_IN + PEEK_CLOSE_DEBOUNCE);
         assert!(!peek.out);
-        assert_eq!(peek.value(now + PEEK_IN + PEEK_CLOSE_DELAY + PEEK_OUT), 0.0);
+        assert_eq!(
+            peek.value(now + PEEK_IN + PEEK_CLOSE_DEBOUNCE + PEEK_OUT),
+            0.0
+        );
     }
 
     #[test]

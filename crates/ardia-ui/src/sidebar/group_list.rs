@@ -1201,8 +1201,9 @@ fn group_block(
 }
 
 fn newly_shown(window: &str, group: &GroupId) -> bool {
-    let reach =
-        std::time::Duration::from_millis(list_motion::SLIDE_MS + list_motion::EMERGE_SLACK_MS);
+    let reach = std::time::Duration::from_millis(
+        list_motion::SLIDE_MS + list_motion::EMERGE_SLACK_GUARD_MS,
+    );
     FIRST_PAINTS.with(|paints| {
         let mut paints = paints.borrow_mut();
         if paints.len() > 512 {

@@ -5,14 +5,14 @@ use std::time::{Duration, Instant};
 use crate::scale::px;
 use ardia_state::state::TabMap;
 use ardia_state::{TabId, WindowId};
-use ardia_theme::motion::CubicBezier;
+use ardia_theme::motion::{CubicBezier, duration};
 use gpui::{AnyElement, IntoElement, Styled, canvas};
 
 use crate::sidebar::strip_layout::TabWidths;
 
-pub const SLIDE: Duration = Duration::from_millis(200);
-pub const APPEAR: Duration = Duration::from_millis(170);
-pub const TOGGLE: Duration = Duration::from_millis(180);
+pub const SLIDE: Duration = duration::MEDIUM;
+pub const APPEAR: Duration = duration::BASE;
+pub const TOGGLE: Duration = duration::MEDIUM;
 pub const EDGE_FADE_ONSET: f32 = 24.0;
 
 pub fn slide_ease(t: f32) -> f32 {
