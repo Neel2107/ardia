@@ -117,8 +117,13 @@ pub fn wheel(
     };
     let faces = faces(c, ids);
     let dark = c.p.dark;
-    let glassy = crate::sidebar::pinned_grid::tile_glass(c);
-    let ink = crate::sidebar::pinned_grid::tile_ink(c);
+    let quiet = crate::sidebar::row_look::quiet(c);
+    let glassy = c.look.glass && !quiet;
+    let ink = crate::sidebar::pinned_grid::tile_ink_of(
+        c.p,
+        &crate::sidebar::row_look::tokens_of(c),
+        quiet,
+    );
     let placed: Vec<Placed> = (0..count)
         .map(|i| {
             let s = tunneled(
