@@ -14,7 +14,7 @@ impl TextInput {
         self.options.accepts.is_some_and(|accepts| {
             let mut next = self.text.clone();
             next.replace_range(range, insert);
-            !accepts(&next)
+            !accepts(&next) && (!insert.is_empty() || accepts(&self.text))
         })
     }
 

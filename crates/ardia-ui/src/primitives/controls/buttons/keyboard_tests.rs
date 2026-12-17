@@ -122,9 +122,10 @@ fn tab_reaches_every_shared_button_and_enter_or_space_presses_it(cx: &mut TestAp
     let order = ["icon", "close", "stepper", "pill", "toggle", "icon"];
     for (step, name) in order.into_iter().enumerate() {
         tab(&mut visual);
-        assert!(
-            visual.debug_bounds("focus-ring").is_some(),
-            "the focused {name} draws the shared focus ring"
+        assert_eq!(
+            visual.update(|window, _| window.debug_bounds_count("focus-ring")),
+            1,
+            "the focused {name} draws exactly one focus ring"
         );
         press(&mut visual, if step % 2 == 0 { "enter" } else { "space" });
         assert_eq!(

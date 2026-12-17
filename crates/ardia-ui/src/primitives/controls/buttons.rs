@@ -583,9 +583,6 @@ impl IconButton {
                     }
                 }
             })
-            .when(focused, |this| {
-                this.child(focus_ring(self.ring, self.radius, false))
-            })
     }
 }
 

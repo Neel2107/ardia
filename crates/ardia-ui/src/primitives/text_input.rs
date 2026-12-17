@@ -2590,18 +2590,29 @@ impl TextInput {
         if copy && self.over_max_len(0, piece.len(), false, cx) {
             return;
         }
-        self.record_history(Self::snapshot, EditKind::Discrete);
-        let insert_at = if copy {
-            target
+        let insert_at = if !copy && target > moved.end {
+            target - piece.len()
         } else {
-            self.text.replace_range(moved.clone(), "");
-            if target > moved.end {
-                target - piece.len()
-            } else {
-                target
-            }
+            target
         };
-        self.text.insert_str(insert_at, &piece);
+        let apply = |text: &mut String| {
+            if !copy {
+                text.replace_range(moved, "");
+            }
+            text.insert_str(insert_at, &piece);
+        };
+        if let Some(accepts) = self.options.accepts {
+            let mut next = self.text.clone();
+            apply(&mut next);
+            if !accepts(&next) {
+                return;
+            }
+            self.record_history(Self::snapshot, EditKind::Discrete);
+            self.text = next;
+        } else {
+            self.record_history(Self::snapshot, EditKind::Discrete);
+            apply(&mut self.text);
+        }
         self.bump_text_revision();
         self.selection = insert_at..insert_at + piece.len();
         self.break_history_typing();
@@ -4608,6 +4619,33 @@ mod tests {
         assert!(input.read_with(cx, |i, _| i.refused_long()));
         input.update(cx, |i, cx| i.finish_text_drag(0..2, 4, false, cx));
         assert_eq!(text_of(&input, cx), "cdab");
+    }
+
+    #[gpui::test]
+    fn hex_drags_validate_the_result_and_backspace_can_repair_an_invalid_draft(
+        cx: &mut TestAppContext,
+    ) {
+        let (input, cx) = field(cx, true);
+        input.update(cx, |i, cx| {
+            i.options.accepts = Some(crate::theme_editor::hex::hex_draft);
+            i.reset_text("abcdef", cx);
+            i.selection = 0..2;
+            i.finish_text_drag(0..2, 6, true, cx);
+            assert_eq!(i.text(), "abcdef");
+            assert_eq!(i.selection, 0..2);
+            assert!(!i.can_undo());
+            i.reset_text("#abcdef", cx);
+            i.finish_text_drag(0..1, 7, false, cx);
+            assert_eq!(i.text(), "#abcdef");
+            assert!(!i.can_undo());
+            i.finish_text_drag(1..3, 7, false, cx);
+            assert_eq!(i.text(), "#cdefab");
+            i.set_text("abcdefab", false, cx);
+        });
+        cx.simulate_keystrokes("backspace");
+        assert_eq!(text_of(&input, cx), "abcdefa");
+        cx.simulate_keystrokes("backspace");
+        assert_eq!(text_of(&input, cx), "abcdef");
     }
 
     #[gpui::test]
