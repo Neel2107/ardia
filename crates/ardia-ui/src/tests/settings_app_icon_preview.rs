@@ -69,3 +69,54 @@ fn the_default_icon_preview_follows_the_tint_both_ways_without_reopening_setting
         "turning it back on shows the tinted preview again"
     );
 }
+
+fn both_styles() -> Vec<AppIconChoice> {
+    ["Default", "Midnight", "Mono"]
+        .into_iter()
+        .flat_map(|name| {
+            [false, true].map(|flat| AppIconChoice {
+                id: format!("{}{}", name.to_lowercase(), if flat { "-flat" } else { "" }),
+                name: name.into(),
+                flat,
+                preview: None,
+            })
+        })
+        .collect()
+}
+
+#[gpui::test]
+fn each_app_icon_style_gets_its_own_labelled_row(cx: &mut TestAppContext) {
+    let (host, handle) = open_settings(cx);
+    host.stage(|staged| staged.app_icons = both_styles());
+    handle
+        .update(cx, |view, _, cx| {
+            view.refresh_system();
+            view.go_to(Pane::Appearance, cx)
+        })
+        .expect("settings window");
+    cx.run_until_parked();
+    let mut visual = gpui::VisualTestContext::from_window(handle.into(), cx);
+    visual.run_until_parked();
+    let glass = visual
+        .debug_bounds("app-icon-style:glass")
+        .expect("a Liquid Glass row");
+    let painted = visual
+        .debug_bounds("app-icon-style:painted")
+        .expect("a Painted row");
+    assert!(painted.top() >= glass.bottom(), "{glass:?} {painted:?}");
+    let first_glass = visual.debug_bounds("app-icon:default").expect("glass icon");
+    let first_painted = visual
+        .debug_bounds("app-icon:default-flat")
+        .expect("painted icon");
+    assert!(glass.contains(&first_glass.center()));
+    assert!(painted.contains(&first_painted.center()));
+    assert!(
+        first_glass.top() > glass.top(),
+        "the glass row has no label above it"
+    );
+    assert!(
+        first_painted.top() > painted.top(),
+        "the painted row has no label above it"
+    );
+}
+

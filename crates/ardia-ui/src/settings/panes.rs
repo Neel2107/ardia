@@ -2516,25 +2516,16 @@ pub const APP_ICON_COLUMN: f32 = 72.0;
 fn app_icon_picker(view: &SettingsWindowView, row: &'static Row) -> AnyElement {
     let p = view.look.p;
     let current = view.host.current_app_icon();
-    let grid = div()
-        .flex()
-        .flex_wrap()
-        .gap_x(px(space::S))
-        .gap_y(px(space::ML))
-        .children(view.app_icons().iter().map(|choice| {
-            let selected = current.as_deref() == Some(choice.id.as_str());
-            let label = SharedString::from(if choice.flat {
-                format!("{}, painted", choice.name)
-            } else {
-                choice.name.clone()
-            });
-            let id = choice.id.clone();
-            let group_name = SharedString::from(format!("app-icon:{id}"));
-            crate::primitives::controls::PushButton::choice(
-                group_name.clone(),
-                label.clone(),
-                selected,
-            )
+    let card = |choice: &crate::host::AppIconChoice| {
+        let selected = current.as_deref() == Some(choice.id.as_str());
+        let label = SharedString::from(if choice.flat {
+            format!("{}, painted", choice.name)
+        } else {
+            choice.name.clone()
+        });
+        let id = choice.id.clone();
+        let group_name = SharedString::from(format!("app-icon:{id}"));
+        crate::primitives::controls::PushButton::choice(group_name.clone(), label.clone(), selected)
             .group(group_name.clone())
             .debug_selector({
                 let id = id.clone();
@@ -2578,7 +2569,34 @@ fn app_icon_picker(view: &SettingsWindowView, row: &'static Row) -> AnyElement {
                             .child(choice.name.clone()),
                     ),
             )
-        }));
+    };
+    let choices = view.app_icons();
+    let both = choices.iter().any(|c| c.flat) && choices.iter().any(|c| !c.flat);
+    let grid = div().flex().flex_col().gap(px(space::ML)).children(
+        [
+            (false, "glass", "Liquid Glass"),
+            (true, "painted", "Painted"),
+        ]
+        .into_iter()
+        .filter(|(flat, ..)| choices.iter().any(|c| c.flat == *flat))
+        .map(|(flat, key, title)| {
+            div()
+                .debug_selector(move || format!("app-icon-style:{key}"))
+                .children(both.then(|| {
+                    crate::primitives::controls::section_label(title, &p)
+                        .inset(0.)
+                        .spacing(0., space::S)
+                }))
+                .child(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .gap_x(px(space::S))
+                        .gap_y(px(space::ML))
+                        .children(choices.iter().filter(|c| c.flat == flat).map(&card)),
+                )
+        }),
+    );
     let picker = div()
         .flex()
         .flex_col()
