@@ -197,6 +197,7 @@ impl Element for ScrollEdges {
 pub struct RadialBlur {
     child: AnyElement,
     below: Pixels,
+    at: Option<Pixels>,
     reach: gpui::Size<Pixels>,
     radius: Pixels,
 }
@@ -210,8 +211,16 @@ pub fn radial_blur(
     RadialBlur {
         child: child.into_any_element(),
         below: px(below),
+        at: None,
         reach: size(px(reach.0), px(reach.1)),
         radius: px(radius),
+    }
+}
+
+impl RadialBlur {
+    pub fn centered_at(mut self, y: Option<f32>) -> Self {
+        self.at = y.map(px);
+        self
     }
 }
 
@@ -251,7 +260,10 @@ impl Element for RadialBlur {
         window: &mut Window,
         cx: &mut App,
     ) {
-        let center = point(bounds.center().x, bounds.bottom() + self.below);
+        let center = point(
+            bounds.center().x,
+            self.at.unwrap_or(bounds.bottom() + self.below),
+        );
         let pass = self.radius * BLUR_PASS_SHARE;
         let reach = self.reach;
         let child = &mut self.child;

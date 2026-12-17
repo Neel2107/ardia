@@ -670,6 +670,10 @@ fn dots(c: &Chrome, side_room: f32, position: f32) -> AnyElement {
         .debug_selector(|| "profile-switcher".into())
         .w_full()
         .h(px(sidebar::FOOTER_HEIGHT))
+        .child(crate::sidebar::profile_wheel::dots_probe(
+            &key,
+            switcher_band_top() + sidebar::SWITCHER_BAND_HEIGHT / 2.0,
+        ))
         .flex()
         .flex_col()
         .items_center()

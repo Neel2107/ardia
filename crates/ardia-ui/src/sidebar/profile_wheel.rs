@@ -45,7 +45,7 @@ const TUNNEL_GAP: f32 = 4.0;
 const TUNNEL_DEPTH: f32 = 0.7;
 const BLUR_LEAD: f32 = 0.75;
 const STAGGER: f32 = 0.016;
-const OPEN_AFTER: Duration = Duration::from_millis(50);
+const OPEN_AFTER: Duration = Duration::from_millis(90);
 const CLOSE_AFTER: Duration = Duration::from_millis(160);
 const SNAP_AFTER: Duration = Duration::from_millis(120);
 const REVEAL: Spring = Spring::new(0.42, 1.0);
@@ -235,6 +235,7 @@ struct Wheel {
     under: Option<usize>,
     pill: Option<gpui::Bounds<gpui::Pixels>>,
     held: Option<Pose>,
+    dots_y: Option<f32>,
     count: usize,
     side: f32,
 }
@@ -257,6 +258,7 @@ impl Default for Wheel {
             under: None,
             pill: None,
             held: None,
+            dots_y: None,
             count: 0,
             side: SIDE_SLOTS,
         }
@@ -443,6 +445,24 @@ pub fn hold(key: &str, pose: Option<Pose>) {
             w.aim(now);
         }
     });
+}
+
+pub fn dots_probe(key: &str, dots_y: f32) -> AnyElement {
+    let key = key.to_owned();
+    gpui::canvas(
+        move |bounds, _, _| {
+            let y = crate::scale::points(bounds.origin.y) + dots_y;
+            with_wheel(&key, |w| w.dots_y = Some(y));
+        },
+        |_, (), _, _| {},
+    )
+    .absolute()
+    .inset_0()
+    .into_any_element()
+}
+
+pub fn veil_center(key: &str) -> Option<f32> {
+    with_wheel(key, |w| w.dots_y)
 }
 
 pub fn shown(key: &str, now: Instant) -> bool {
@@ -768,6 +788,7 @@ pub fn wheel(
             );
         let tile = div()
             .id(SharedString::from(format!("profile-wheel:{}", face.id)))
+            .debug_selector(move || format!("profile-wheel-tile-{i}"))
             .a11y_button(face.name.clone())
             .absolute()
             .left(px(at.0 - x0 - base / 2.0))
@@ -850,6 +871,7 @@ pub fn wheel(
                     .opacity(label)
                     .child(fence::fenced(
                         plate
+                            .debug_selector(|| "profile-wheel-label".into())
                             .whitespace_nowrap()
                             .text_ellipsis()
                             .max_w(px(width - 2.0 * EDGE_GAP)),
@@ -859,6 +881,7 @@ pub fn wheel(
                     )),
                 Opens::Corner => {
                     let tag = div()
+                        .debug_selector(|| "profile-wheel-label".into())
                         .absolute()
                         .left(px(at.0 - x0 - 100.0))
                         .w(px(200.0))

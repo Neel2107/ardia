@@ -1324,6 +1324,7 @@ fn page(c: &Chrome, profile: &ProfileId, page_height: f32, top_apps_anchored: bo
         profile_wheel::VEIL_REACH,
         veil * profile_wheel::VEIL_BLUR,
     )
+    .centered_at(profile_wheel::veil_center(c.window.id.as_str()))
     .into_any_element()
 }
 

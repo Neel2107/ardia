@@ -28,6 +28,7 @@ pub fn pill(c: &Chrome, child: AnyElement) -> AnyElement {
     let fan = corner_wheel(c);
     div()
         .id("profile-pill-wheel")
+        .debug_selector(|| "profile-pill-wheel".into())
         .relative()
         .on_hover(move |over, window, _| {
             over_dots(&key, *over);
