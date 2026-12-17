@@ -1852,7 +1852,7 @@ fn little_bar(
         .when_some(tab, |this, tab| {
             let label = crate::content::toolbar::page_host_label(&tab.url);
             this.children(nav_buttons(c, tab, button_top)).child(
-                PushButton::target("little-ardia-address", label)
+                PushButton::field_target("little-ardia-address", label, &p)
                     .debug_selector(|| "little-ardia-address".into())
                     .group("little-ardia-address")
                     .absolute()
@@ -1860,9 +1860,7 @@ fn little_bar(
                     .right(px(field_right))
                     .top(px((height - SMALL_FIELD_HEIGHT) / 2.0))
                     .h(px(SMALL_FIELD_HEIGHT))
-                    .rounded(px(ardia_theme::tokens::radius::field()))
                     .when(bar.panel_open, |this| this.opacity(0.0))
-                    .hover(move |style| style.bg(p.toolbar_hover))
                     .map(|field| {
                         let open = c.emit.click(Msg::OPEN_COMMAND_BAR);
                         c.ui.address_press.drags_window(field, open)

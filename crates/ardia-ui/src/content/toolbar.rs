@@ -106,7 +106,7 @@ pub fn inline_incognito_pill(c: &Chrome, ink: ToolbarInk) -> AnyElement {
         .debug_selector(|| "url-incognito".into())
         .flex_none()
         .h(px(20.))
-        .px(px(7.))
+        .px(px(space::M))
         .mr(px(space::XS))
         .rounded_full()
         .bg(c.p.toolbar_hover)
@@ -1965,7 +1965,7 @@ fn stock_pane_bar(
                 .rounded(px(row.field_radius))
                 .flex()
                 .items_center()
-                .gap(px(5.))
+                .gap(px(space::XS))
                 .text_size(px(crate::primitives::tokens::type_size::small()))
                 .text_color(bar.ink.secondary)
                 .tooltip(crate::primitives::controls::tooltip(

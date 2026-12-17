@@ -9,7 +9,7 @@ use ardia_theme::tokens::{TypeSize, icon_button, radius};
 use gpui::{
     AnyElement, App, Bounds, FontWeight, Hsla, InteractiveElement, IntoElement, MouseButton,
     MouseMoveEvent, MouseUpEvent, ObjectFit, ParentElement, Pixels, StatefulInteractiveElement,
-    Styled, StyledImage, Window, canvas, div, img, prelude::*, relative, rgba,
+    Styled, StyledImage, Window, canvas, div, img, prelude::*, relative,
 };
 
 use crate::host::{HostCommand, UiHost};
@@ -39,7 +39,8 @@ const ART_FADE_MS: f32 = 150.0;
 const MIN_SECOND_TICK_MS: u64 = 100;
 const MAX_SECOND_TICK_MS: u64 = 1000;
 const SECOND_BOUNDARY_MARGIN_MS: u64 = 15;
-pub const ART_HOVER_SCRIM: u32 = 0x0000_0080;
+pub const ART_HOVER_SCRIM: ardia_theme::RgbaColor =
+    ardia_theme::tokens::media::BACKDROP.with_alpha(0.5);
 const SEEK_TOP: f32 = 49.0;
 const SEEK_GAP: f32 = ardia_theme::tokens::space::XS;
 const SMALL_BUTTON: f32 = icon_button::XS.box_size;
@@ -895,7 +896,7 @@ fn album_art(
                         .top_0()
                         .size(px(ART))
                         .rounded(px(radius::control()))
-                        .bg(rgba(ART_HOVER_SCRIM))
+                        .bg(crate::primitives::theme_bridge::hsla(ART_HOVER_SCRIM))
                         .flex()
                         .items_center()
                         .justify_center()

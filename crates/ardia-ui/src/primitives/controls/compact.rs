@@ -1,7 +1,7 @@
 use crate::look::Palette;
 use crate::primitives::a11y::Accessible;
 use crate::scale::px;
-use ardia_theme::tokens::{DISABLED_OPACITY, TypeSize, icon_button, radius};
+use ardia_theme::tokens::{DISABLED_OPACITY, TypeSize, icon_button, radius, space};
 use gpui::{App, ClickEvent, Div, Stateful, Window, div, prelude::*};
 
 const CARD_SELECTED_TINT: f32 = 0x26 as f32 / 255.0;
@@ -126,6 +126,76 @@ impl crate::primitives::list::ListRow {
         Self::option_surface(id, label.clone(), selected, fill, hover).child(label)
     }
 
+    pub fn compact_option(
+        id: impl Into<gpui::ElementId>,
+        label: impl Into<gpui::SharedString>,
+        selected: bool,
+        fill: gpui::Hsla,
+        hover: gpui::Hsla,
+        ink: gpui::Hsla,
+    ) -> Stateful<Div> {
+        Self::option(id, label, selected, fill, hover)
+            .px(px(space::M))
+            .text_color(ink)
+    }
+
+    pub fn compact_tab(
+        id: impl Into<gpui::ElementId>,
+        label: impl Into<gpui::SharedString>,
+        selected: bool,
+        p: &Palette,
+    ) -> Stateful<Div> {
+        let ink = if selected { p.text } else { p.text_secondary };
+        Self::compact_option(id, label, selected, p.row_selected, p.row_hover, ink)
+            .py(px(space::XS))
+            .rounded(px(ardia_theme::tokens::concentric(
+                radius::control(),
+                space::XXS,
+            )))
+            .text_size(px(TypeSize::Small.points()))
+            .font_weight(if selected {
+                gpui::FontWeight::SEMIBOLD
+            } else {
+                gpui::FontWeight::NORMAL
+            })
+            .cursor_pointer()
+    }
+
+    pub fn command_option(
+        id: impl Into<gpui::ElementId>,
+        label: impl Into<gpui::SharedString>,
+        selected: bool,
+        p: &Palette,
+    ) -> Stateful<Div> {
+        let hover = if selected {
+            p.command_selected
+        } else {
+            p.command_hover
+        };
+        Self::option_surface(id, label, selected, p.command_selected, hover)
+            .rounded(px(radius::control()))
+            .px(px(space::L))
+            .gap(px(space::ML))
+            .cursor_pointer()
+    }
+
+    pub fn highlight_surface(
+        id: impl Into<gpui::ElementId>,
+        label: impl Into<gpui::SharedString>,
+        highlighted: bool,
+        follows_pointer: bool,
+        p: &Palette,
+        click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Stateful<Div> {
+        let (hover, pressed) = (p.row_hover, p.row_selected);
+        Self::surface(id, label, radius::control(), click)
+            .px(px(space::ML))
+            .gap(px(space::M))
+            .when(highlighted, |row| row.bg(hover))
+            .when(follows_pointer, |row| row.hover(move |s| s.bg(hover)))
+            .active(move |s| s.bg(pressed))
+    }
+
     pub(crate) fn option_surface(
         id: impl Into<gpui::ElementId>,
         label: impl Into<gpui::SharedString>,
@@ -238,6 +308,29 @@ impl super::PushButton {
             .child(label)
     }
 
+    pub(crate) fn subtle_link(
+        id: impl Into<gpui::ElementId>,
+        label: impl Into<gpui::SharedString>,
+        p: &Palette,
+        press: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Stateful<Div> {
+        Self::link(id, label, press)
+            .text_size(px(TypeSize::Small.points()))
+            .line_height(px(TypeSize::Small.line_height()))
+            .text_color(p.text_tertiary)
+    }
+
+    pub(crate) fn field_target(
+        id: impl Into<gpui::ElementId>,
+        label: impl Into<gpui::SharedString>,
+        p: &Palette,
+    ) -> Stateful<Div> {
+        let hover = p.toolbar_hover;
+        Self::target(id, label)
+            .rounded(px(radius::field()))
+            .hover(move |style| style.bg(hover))
+    }
+
     pub(crate) fn press_target(
         id: impl Into<gpui::ElementId>,
         label: impl Into<gpui::SharedString>,
@@ -339,6 +432,14 @@ impl super::Slider {
             .relative()
             .cursor_pointer()
     }
+    pub(crate) fn revealed_track(
+        id: gpui::SharedString,
+        label: &'static str,
+        value: String,
+        reveal: f32,
+    ) -> Stateful<Div> {
+        Self::custom_track(id, label, value).opacity(reveal)
+    }
     pub(crate) fn dial(
         id: gpui::SharedString,
         label: &'static str,
@@ -356,6 +457,23 @@ impl super::Slider {
     }
 }
 impl super::MenuRow {
+    pub(crate) fn droppable(
+        id: impl Into<gpui::ElementId>,
+        label: impl Into<gpui::SharedString>,
+        highlighted: bool,
+        drop_ring: bool,
+        disabled: bool,
+        p: &Palette,
+    ) -> Stateful<Div> {
+        let ring = p.accent;
+        Self::interactive(id, label, highlighted || drop_ring, disabled, p)
+            .px(px(ardia_theme::layout::panel::ROW_PADDING))
+            .when(drop_ring, |row| {
+                row.border(px(crate::primitives::tokens::border::DROP))
+                    .border_color(ring)
+            })
+    }
+
     pub(crate) fn interactive(
         id: impl Into<gpui::ElementId>,
         label: impl Into<gpui::SharedString>,

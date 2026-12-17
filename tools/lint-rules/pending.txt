@@ -86,15 +86,9 @@ no-pointer-address-map-key crates/ardia-webkit/src/page.rs the plain-Escape set 
 no-pointer-address-map-key crates/ardia-webkit/src/notification_workers.rs worker delegates move off raw data store addresses to an id the store owns (#8631)
 no-restyle-primitive crates/ardia-ui/src/ntp/personalize.rs color swatches dim on press and layout cards pad PushButton::card; both wait for swatch and card variants
 no-restyle-primitive crates/ardia-ui/src/settings/panes.rs the update link sets its own caption size and the picture cards style choice_ring; both move with the settings batch
-no-restyle-primitive crates/ardia-ui/src/window/dock_rails.rs panel picker rows pad and round ListRow::option and wait for a compact option variant
-no-restyle-primitive crates/ardia-ui/src/shell_widgets.rs shell select rows pad and recolor ListRow::option and wait for a compact option variant
-no-restyle-primitive crates/ardia-ui/src/little_search.rs result rows pad and round ListRow::option_surface and wait for a command option variant
 no-restyle-primitive crates/ardia-ui/src/theme_editor.rs the theme slider pads Slider::custom_track to keep its thumb inside the measured track
-no-restyle-primitive crates/ardia-ui/src/media/volume.rs the volume slider fades Slider::custom_track with the pill reveal and waits for a revealed slider variant
 no-restyle-primitive crates/ardia-ui/src/import/mod.rs import cards and checkbox rows pad card_face, card and Checkbox::row and wait for card and row padding variants
-no-restyle-primitive crates/ardia-ui/src/bookmarks_bar/menus.rs folder menu rows pad, fade and ring MenuRow::interactive and wait for a bookmark row variant
 no-restyle-primitive crates/ardia-ui/src/import/steps.rs the import link sets its own text style on PushButton::link and waits for a link size variant
-no-restyle-primitive crates/ardia-ui/src/pages/downloads.rs the Downloads row link styles PushButton::link; the Downloads rows batch owns it
 no-raw-text-size crates/ardia-ui/src/ntp/extras.rs the New Tab share badge scales a raw 9 pt label with the tile; moves to type_size::badge() times the tile scale
 no-raw-text-size crates/ardia-ui/src/onboarding/mod.rs the intro wordmark and tagline scale raw 64 and 17 pt with the window; moves to display type tokens
 no-raw-rounded-literal crates/ardia-ui/src/onboarding/mock.rs the onboarding illustration's New Tab bar scales a raw 20 pt corner with the mock; moves to a radius role scaled with the mock

@@ -52,7 +52,7 @@ impl Render for RecordingPillView {
             .child(
                 div()
                     .h(px(HEIGHT))
-                    .pl(px(14.))
+                    .pl(px((HEIGHT - DOT) / 2.))
                     .pr(px(space::XS))
                     .flex()
                     .items_center()

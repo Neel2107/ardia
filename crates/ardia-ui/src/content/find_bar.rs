@@ -466,7 +466,7 @@ fn find_row(
             } else {
                 space::M
             }))
-            .py(px(5.))
+            .py(px(space::XS))
             .child(field.mx(px(margin)).h(px(BUTTON_BOX)))
             .child(actions)
     } else {

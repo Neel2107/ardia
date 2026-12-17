@@ -16,6 +16,7 @@ pub mod border {
     pub const DIVIDER: f32 = super::HAIRLINE;
     pub const FIELD: f32 = super::THICK_HAIRLINE;
     pub const FOCUS: f32 = 3.;
+    pub const DROP: f32 = 1.5;
 }
 
 pub mod type_size {

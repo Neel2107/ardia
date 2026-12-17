@@ -497,7 +497,7 @@ impl RenderOnce for VolumePill {
                         .fill_selector(format!("{selector}-volume-fill")),
                     ),
             );
-        let slider = Slider::custom_track(id, "Volume", format!("{percent}%"))
+        let slider = Slider::revealed_track(id, "Volume", format!("{percent}%"), slider_alpha)
             .debug_selector(move || format!("{selector}-volume"))
             .aria_numeric_value(percent)
             .aria_min_numeric_value(0.0)
@@ -510,7 +510,6 @@ impl RenderOnce for VolumePill {
             .flex()
             .flex_row()
             .items_center()
-            .opacity(slider_alpha)
             .track_focus(&focus)
             .on_key_down(move |event: &gpui::KeyDownEvent, window, cx| {
                 if event.keystroke.modifiers.modified() {
