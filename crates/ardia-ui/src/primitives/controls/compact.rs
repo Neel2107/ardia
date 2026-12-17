@@ -420,6 +420,14 @@ impl super::Slider {
             .relative()
             .cursor_pointer()
     }
+    pub(crate) fn revealed_track(
+        id: gpui::SharedString,
+        label: &'static str,
+        value: String,
+        reveal: f32,
+    ) -> Stateful<Div> {
+        Self::custom_track(id, label, value).opacity(reveal)
+    }
     pub(crate) fn dial(
         id: gpui::SharedString,
         label: &'static str,
