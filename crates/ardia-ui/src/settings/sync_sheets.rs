@@ -16,7 +16,7 @@ use crate::host_data::{SyncStatus, ago, folder_label_on};
 use crate::look::Palette;
 use crate::msg::Msg;
 use crate::platform_copy::{PLATFORM, Platform};
-use crate::primitives::controls::{ButtonKind, Checkbox, PushButton};
+use crate::primitives::controls::{ButtonKind, Checkbox, Notice, NoticeTone, PushButton};
 use crate::primitives::icons::{Icon, icon, symbol_icon};
 use crate::primitives::sheets::{Dialog, dialog_actions};
 use crate::primitives::text_input::{InputEvent, TextInput, multiline_text_field};
@@ -1054,24 +1054,10 @@ fn recovery_kit_sheet(
             &p,
         ))
         .child(
-            div()
-                .debug_selector(|| "sync-kit-warning".into())
-                .mt(px(space::XL))
-                .p(px(space::ML))
-                .rounded(px(radius::card()))
-                .bg(p.warning.opacity(if p.dark { 0.12 } else { 0.1 }))
-                .flex()
-                .gap(px(space::M))
-                .child(div().flex_none().size(px(16.)).flex().items_center().justify_center().child(icon(Icon::from_symbol("exclamationmark.triangle.fill").unwrap_or(Icon::ExclamationCircleFill), 12., p.warning)))
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .text_size(px(type_size::small()))
-                        .line_height(px(line_height::body()))
-                        .text_color(p.text)
-                        .child(StyledText::new(warning).with_highlights([(start..start + "another".len(), underline)])),
-                ),
+            div().mt(px(space::XL)).child(
+                Notice::new("sync-kit-warning", NoticeTone::Warning, warning, &p)
+                    .body(StyledText::new(warning).with_highlights([(start..start + "another".len(), underline)])),
+            ),
         )
         .when_some(feedback, |this, (selector, text, color)| {
             this.child(

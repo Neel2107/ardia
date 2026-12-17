@@ -187,6 +187,7 @@ pub struct IconTile {
     fill: Hsla,
     glyph: Hsla,
     content: Option<AnyElement>,
+    round: bool,
 }
 
 impl IconTile {
@@ -197,6 +198,7 @@ impl IconTile {
             fill: p.prompt_fill,
             glyph: p.icon,
             content: None,
+            round: false,
         }
     }
 
@@ -222,6 +224,11 @@ impl IconTile {
         self.glyph = glyph;
         self
     }
+
+    pub fn round(mut self) -> Self {
+        self.round = true;
+        self
+    }
 }
 
 impl RenderOnce for IconTile {
@@ -230,7 +237,11 @@ impl RenderOnce for IconTile {
         div()
             .flex_none()
             .size(px(side))
-            .rounded(px(radius::control()))
+            .rounded(px(if self.round {
+                radius::capsule(side)
+            } else {
+                radius::control()
+            }))
             .bg(self.fill)
             .flex()
             .items_center()

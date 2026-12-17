@@ -185,6 +185,7 @@ pub struct IconButton {
     custom_color: bool,
     hover: Hsla,
     pressed: Hsla,
+    rest: Option<Hsla>,
     toggled: Option<Hsla>,
     activity: ButtonActivity,
     disabled_color: Option<Hsla>,
@@ -275,6 +276,7 @@ impl IconButton {
             custom_color: false,
             hover: p.toolbar_hover,
             pressed: p.toolbar_pressed,
+            rest: None,
             toggled: None,
             activity: ButtonActivity::default(),
             disabled_color: None,
@@ -385,6 +387,14 @@ impl IconButton {
     pub fn fills(mut self, hover: Hsla, pressed: Hsla) -> Self {
         self.hover = hover;
         self.pressed = pressed;
+        self
+    }
+
+    pub fn washed(mut self, p: &Palette) -> Self {
+        let wash = push_look(p, ButtonKind::Plain);
+        self.rest = wash.rest;
+        self.hover = wash.hover.unwrap_or(p.prompt_fill_hover);
+        self.pressed = wash.pressed.unwrap_or(p.prompt_fill_pressed);
         self
     }
 
@@ -499,7 +509,10 @@ impl IconButton {
             .map(|this| press_scaled(this, shown.scale))
             .map(|this| match &self.bar {
                 Some(bar) => bar_surface(this, bar, self.radius, shown, enabled),
-                None => this.children(hover_fill(shown, fill, self.radius)),
+                None => match self.rest {
+                    Some(rest) => this.children(hover_swap(shown, rest, fill, self.radius)),
+                    None => this.children(hover_fill(shown, fill, self.radius)),
+                },
             })
             .when(self.bar.as_ref().is_some_and(|bar| bar.glass), |this| {
                 this.group(GLASS_CONTROL_GROUP)
@@ -1094,12 +1107,19 @@ impl Badge {
     }
 }
 
+mod action_tile;
+#[cfg(test)]
+mod action_tile_tests;
 mod badge_face;
 mod bar;
 #[cfg(test)]
 mod keyboard_tests;
 mod slots;
 
+pub use action_tile::{
+    ACTION_TILE_CAPTION_RISE, ActionTile, ActionTileLabel, ActionTileLook, ActionTileSize,
+    ActionTileState, TileGlyph, action_tile_look,
+};
 pub use bar::bar_pill_width;
 use bar::{bar_edge, bar_glyph, bar_surface};
 

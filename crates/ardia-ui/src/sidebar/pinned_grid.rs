@@ -102,10 +102,6 @@ pub struct TileInk {
     pub stroke: Option<Hsla>,
 }
 
-pub fn tile_ink(c: &Chrome) -> TileInk {
-    tile_ink_of(c.p, &row_look::tokens_of(c), row_look::quiet(c))
-}
-
 pub fn tile_ink_of(
     p: &crate::look::Palette,
     tokens: &row_look::SidebarTokens,
@@ -126,10 +122,6 @@ pub fn tile_ink_of(
             stroke: Some(p.pinned_resting_stroke),
         }
     }
-}
-
-pub fn tile_glass(c: &Chrome) -> bool {
-    c.look.glass && !row_look::quiet(c)
 }
 
 pub(crate) fn icon_theme(c: &Chrome, tab: &Tab) -> IconTheme {

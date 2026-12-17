@@ -6,6 +6,9 @@ mod forms;
 mod menu;
 mod native_tooltip;
 mod navigation;
+mod notice;
+#[cfg(test)]
+mod notice_tests;
 mod popup_width;
 mod surfaces;
 mod tabs;
@@ -20,6 +23,7 @@ pub use forms::*;
 pub use menu::*;
 pub use native_tooltip::*;
 pub(crate) use navigation::NavigationCapsule;
+pub use notice::*;
 pub use surfaces::*;
 
 pub type ClickHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
