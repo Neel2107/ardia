@@ -1231,7 +1231,12 @@ impl Theme {
         } else {
             vec![palette.first().copied().unwrap_or(accent)]
         };
-        let mut roles = preset.roles;
+        let mut roles = ColorRoles {
+            go_button: base.go_button,
+            go_button_hover: base.go_button_hover,
+            go_button_pressed: base.go_button_pressed,
+            ..preset.roles
+        };
         look_go_button(&mut roles, &look_inks(accent, &power_up_palette));
         let tab_selected = if base.dark {
             tokens::ARC_SELECTED_FILL_DARK
@@ -1770,18 +1775,24 @@ mod tests {
     fn a_custom_theme_tints_the_go_button_with_its_most_vivid_colour() {
         let theme = blue_black_theme();
         let blue = hue_of(RgbaColor::new(0.1, 0.25, 0.85, 1.0));
-        for dark in [true, false] {
-            let custom = Theme::custom(&theme, ProfileColor::Plum, dark, LookSource::App, true);
+        for (dark, profile) in [true, false]
+            .into_iter()
+            .flat_map(|dark| [ProfileColor::Plum, ProfileColor::Green].map(|color| (dark, color)))
+        {
+            let custom = Theme::custom(&theme, profile, dark, LookSource::App, true);
             let stock = tokens::roles(custom.dark());
             for (shown, stock) in [
                 (custom.roles.go_button, stock.go_button),
                 (custom.roles.go_button_hover, stock.go_button_hover),
                 (custom.roles.go_button_pressed, stock.go_button_pressed),
             ] {
-                assert_ne!(shown, stock, "dark {dark}: no longer the stock colour");
+                assert_ne!(
+                    shown, stock,
+                    "dark {dark} {profile:?}: no longer the stock colour"
+                );
                 assert!(
                     hue_gap(hue_of(shown), blue) < 0.01,
-                    "dark {dark}: {} takes the theme's blue hue",
+                    "dark {dark} {profile:?}: {} takes the theme's blue hue, not the profile preset's",
                     shown.to_hex()
                 );
                 let (_, stock_s, stock_l) =
@@ -1833,12 +1844,11 @@ mod tests {
                 assert_ne!(go, stock, "{color:?} dark={dark} tints the Go button");
                 let accent = color.spec().power_up_color();
                 if ink_chroma(accent) >= NEUTRAL_LOOK_CHROMA {
-                    let gap = (hue(go) - hue(accent)).abs();
                     assert!(
-                        gap.min(360.0 - gap) < 2.0,
+                        hue_gap(hue_of(go), hue_of(accent)) < 2.0 / 360.0,
                         "{color:?} dark={dark} Go hue {} follows its accent {}",
-                        hue(go),
-                        hue(accent)
+                        hue_of(go),
+                        hue_of(accent)
                     );
                 }
             }
