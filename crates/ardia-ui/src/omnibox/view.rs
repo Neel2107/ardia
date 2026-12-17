@@ -51,11 +51,11 @@ pub const ICON_SLOT: f32 = 18.0;
 pub const LEADING_ICON: f32 = 18.0;
 pub const PANEL_ROW: f32 = 55.0;
 pub const HERO_ROW: f32 = 60.0;
-pub const PANEL_ICON_LEFT: f32 = 21.0;
-pub const HERO_ICON_LEFT: f32 = 18.0;
+pub const ROW_ICON_CENTER: f32 = LIST_X + ROW_PAD_X + ROW_ICON_BOX / 2.0;
+pub const ROW_TEXT_LEFT: f32 = LIST_X + ROW_PAD_X + ROW_ICON_BOX + ROW_GAP;
+pub const PANEL_ICON_LEFT: f32 = ROW_ICON_CENTER - ICON_SLOT / 2.0;
 pub const FIELD_RIGHT: f32 = 18.0;
-pub const PANEL_GAP: f32 = 6.5;
-pub const HERO_GAP: f32 = ardia_theme::tokens::space::M;
+pub const PANEL_GAP: f32 = ROW_TEXT_LEFT - PANEL_ICON_LEFT - ICON_SLOT;
 pub const DROPDOWN_ROW: f32 = 44.0;
 pub const DROPDOWN_LEFT: f32 = 13.0;
 pub const DROPDOWN_RIGHT: f32 = 9.0;
@@ -331,6 +331,7 @@ fn leading_icon(c: &Chrome, variant: Variant, panel: Option<&CommandPanel>) -> A
     let current = panel.and_then(|p| p.chosen());
     let typed = panel.is_some_and(|p| !p.typed().is_empty() || p.scope.is_some());
     let slot = div()
+        .debug_selector(|| "command-leading-icon".into())
         .flex_none()
         .w(px(ICON_SLOT))
         .flex()
@@ -474,9 +475,10 @@ fn static_field(c: &Chrome, variant: Variant) -> AnyElement {
         .into_any_element()
 }
 
-fn row_title(c: &Chrome, s: &Suggestion) -> AnyElement {
+fn row_title(c: &Chrome, index: usize, s: &Suggestion) -> AnyElement {
     let (title, accessory) = suggestion_labels(s);
     div()
+        .debug_selector(move || format!("suggestion-title-{index}"))
         .flex_shrink(1.)
         .min_w_0()
         .overflow_hidden()
@@ -561,8 +563,13 @@ fn suggestion_row(
                 pick.send(Msg::Panel(PanelMsg::Pick(index)), window, cx)
             })
         })
-        .child(suggestion_icon(c, s, c.p.text_secondary))
-        .child(row_title(c, s))
+        .child(
+            div()
+                .flex_none()
+                .debug_selector(move || format!("suggestion-icon-{index}"))
+                .child(suggestion_icon(c, s, c.p.text_secondary)),
+        )
+        .child(row_title(c, index, s))
         .child(div().flex_1())
         .when_some(parsed_hint, |this, (label, has_tab)| {
             this.child(
@@ -741,7 +748,6 @@ fn body(
     let scope = panel.and_then(|p| p.scope.as_ref());
     let (left, right, gap) = match variant {
         Variant::Dropdown => (DROPDOWN_LEFT, DROPDOWN_RIGHT, DROPDOWN_GAP),
-        Variant::Hero => (HERO_ICON_LEFT, FIELD_RIGHT, HERO_GAP),
         _ => (PANEL_ICON_LEFT, FIELD_RIGHT, PANEL_GAP),
     };
     let field_row = div()
@@ -1048,7 +1054,8 @@ mod tests {
         assert_eq!(field_font(Variant::Panel), 13.0);
         assert_eq!(field_font(Variant::Floating), 15.0);
         assert_eq!(field_font(Variant::Hero), 17.0);
-        assert!((PANEL_ICON_LEFT + ICON_SLOT + PANEL_GAP + 2.5 - 48.0).abs() < 1e-4);
+        assert!((PANEL_ICON_LEFT + ICON_SLOT + PANEL_GAP - ROW_TEXT_LEFT).abs() < 1e-4);
+        assert_eq!((ROW_ICON_CENTER, ROW_TEXT_LEFT), (29.0, 48.0));
         assert!((HERO_INSET * 2.0 + HERO_ROW + footer_height(true) - 112.0).abs() < 1e-4);
     }
 }
