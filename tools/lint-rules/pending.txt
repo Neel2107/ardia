@@ -84,3 +84,4 @@ smol-timer crates/ardia-app/src/sync_engine/actions/platform/linux_reauth.rs bou
 silent-platform-answer crates/ardia-app/src/settings_services.rs Add Extension from a Link is a text prompt with no Windows or Linux dialog yet (#8231)
 no-pointer-address-map-key crates/ardia-webkit/src/page.rs the plain-Escape set moves off raw web view addresses to an id the view owns (#8631)
 no-pointer-address-map-key crates/ardia-webkit/src/notification_workers.rs worker delegates move off raw data store addresses to an id the store owns (#8631)
+no-raw-color-literal crates/ardia-shell/src/style.rs the plugin class compiler maps the CSS keywords white and black and the shadow-* presets to fixed colors; they are plugin author vocabulary, not Ardia chrome, until shadow-* resolves through ardia_theme::tokens::shadow
