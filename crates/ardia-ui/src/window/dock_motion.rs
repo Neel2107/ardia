@@ -3,6 +3,8 @@ use std::time::Instant;
 use ardia_state::model::EffectiveLayout;
 use ardia_theme::motion::Spring;
 
+use crate::content::auto_hide::{PageGlide, ToolbarHeight};
+use crate::sidebar::tab_strip::{PeekReveal, PeekSurface, cover_page, peek_reveal};
 use crate::window::browser_window::BrowserWindowView;
 use crate::window::layout::ChromeLayout;
 use crate::window::motion::{DockMove, PEEK_MOVE};
@@ -66,7 +68,45 @@ impl BrowserWindowView {
         self.float_peek.snap(0.0);
     }
 
-    pub(super) fn strip_slide_overhang(&self, layout: &ChromeLayout, now: Instant) -> f32 {
+    pub(super) fn strip_peek_reveal(
+        &self,
+        shown: bool,
+        cx: &gpui::App,
+        now: Instant,
+    ) -> PeekReveal {
+        peek_reveal(&self.window_id, shown, self.reduce_motion(cx), now)
+    }
+
+    pub(super) fn page_glide(
+        &self,
+        toolbar: Option<&ToolbarHeight>,
+        layout: &ChromeLayout,
+        now: Instant,
+    ) -> PageGlide {
+        PageGlide {
+            overhang: toolbar
+                .map_or(0.0, |height| height.page.overhang)
+                .max(self.strip_slide_overhang(layout, now)),
+        }
+    }
+
+    pub(super) fn cover_page(
+        &self,
+        card_view: gpui::AnyElement,
+        chrome: &crate::window::chrome::Chrome,
+        page: crate::window::layout::Rect,
+        cover: f32,
+        window: &gpui::Window,
+        cx: &gpui::App,
+    ) -> [Option<gpui::AnyElement>; 2] {
+        let surface = PeekSurface {
+            keep_active: self.holds_key_appearance(cx),
+            painted: self.backdrop.panel_fallback(window),
+        };
+        cover_page(card_view, chrome, page, cover, surface)
+    }
+
+    fn strip_slide_overhang(&self, layout: &ChromeLayout, now: Instant) -> f32 {
         let web_page = self
             .state
             .active_tab(self.window_id.as_str())

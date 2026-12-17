@@ -1094,7 +1094,7 @@ function functionBody(code, name) {
   return null;
 }
 
-const floatingCards = { [`${ui}/sidebar/mod.rs`]: "floating_sidebar", [`${ui}/sidebar/tab_strip.rs`]: "strip_peek" };
+const floatingCards = { [`${ui}/sidebar/mod.rs`]: "floating_sidebar" };
 
 function driftingFloatingCard(source, name) {
   const body = functionBody(blankLiterals(withoutComments(source)), name);

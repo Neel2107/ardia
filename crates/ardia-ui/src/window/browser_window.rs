@@ -732,7 +732,7 @@ impl BrowserWindowView {
         )
     }
 
-    fn holds_key_appearance(&self, cx: &App) -> bool {
+    pub(super) fn holds_key_appearance(&self, cx: &App) -> bool {
         crate::window::keeps_key_look()
             || (crate::window::holding_theme_key_look(cx) && self.look.treatment.custom.is_some())
     }
@@ -5535,12 +5535,7 @@ impl BrowserWindowView {
         if !strip_peek {
             crate::sidebar::tab_strip::reset_peek(&self.window_id);
         }
-        let strip_reveal = crate::sidebar::tab_strip::peek_reveal(
-            &self.window_id,
-            strip_peek,
-            self.reduce_motion(cx),
-            now,
-        );
+        let strip_reveal = self.strip_peek_reveal(strip_peek, cx, now);
         let developer_bar =
             crate::content::developer_bar::shows(&state, &self.window_id, &layout, page_full);
         let full_toolbar_row = layout.toolbar;
@@ -5554,12 +5549,7 @@ impl BrowserWindowView {
             )
         });
         let toolbar_moving = toolbar_height.as_ref().is_some_and(|height| height.moving);
-        let page_glide = crate::content::auto_hide::PageGlide {
-            overhang: toolbar_height
-                .as_ref()
-                .map_or(0.0, |height| height.page.overhang)
-                .max(self.strip_slide_overhang(&layout, now)),
-        };
+        let page_glide = self.page_glide(toolbar_height.as_ref(), &layout, now);
         let collapsed_toolbar = toolbar_height.and_then(|height| height.collapsed);
         if developer_bar {
             layout.toolbar = crate::content::developer_bar::HEIGHT;
@@ -6153,15 +6143,10 @@ impl BrowserWindowView {
             .peek
             .filter(|_| !root_replaced && layout.sidebar.is_none())
             .map(place_sidebar);
-        let peek_drop = (strip_cover - card.y).max(0.0);
         let card_view = self.card_pane.place_card(
             &chrome,
             &CardSpec {
-                card: Rect {
-                    y: card.y + peek_drop,
-                    h: (card.h - peek_drop).max(0.0),
-                    ..card
-                },
+                card: tab_strip::peeked_card(card, strip_cover),
                 toolbar_row,
                 bookmarks_bar,
                 share_bar,
@@ -6179,10 +6164,7 @@ impl BrowserWindowView {
             }
             view => view,
         };
-        let strip_band = layout
-            .strip
-            .or_else(|| (peek_drop > 0.0).then(|| crate::window::layout::strip_rect(layout.width)));
-        let strip_view = strip_band.and_then(|rect| {
+        let strip_view = tab_strip::strip_band(&layout, strip_cover).and_then(|rect| {
             self.strip_pane
                 .set_live(sweeping || rect.contains(pointer.0, pointer.1));
             let view = self.strip_pane.place(&chrome, &TabStripSpec { rect }, cx);
@@ -6193,37 +6175,8 @@ impl BrowserWindowView {
                 Some(tab_strip::uncovered_above(view, rect, strip_cover))
             }
         });
-        let (card_under, card_over) = if peek_drop > 0.0 {
-            (
-                None,
-                Some(tab_strip::card_over_page(
-                    card_view,
-                    {
-                        let band = Rect::new(
-                            card.x,
-                            strip_cover,
-                            card.w,
-                            layout.toolbar + layout.frame.radius,
-                        );
-                        div().place_at(band).child(
-                            crate::sidebar::peek_backdrop::SidebarBackdrop::new(
-                                "strip-peek-backdrop",
-                                chrome.look,
-                                [layout.width, layout.height],
-                                band,
-                                layout.frame.radius,
-                            )
-                            .keep_active(self.holds_key_appearance(cx))
-                            .painted(self.backdrop.panel_fallback(window)),
-                        )
-                    },
-                    Rect::new(card.x, page.y, card.w, peek_drop),
-                    strip_cover + layout.toolbar,
-                )),
-            )
-        } else {
-            (Some(card_view), None)
-        };
+        let [card_under, card_over] =
+            self.cover_page(card_view, &chrome, page, strip_cover, window, cx);
         self.publish_viewport_drawn_pages(&chrome, page, &natives);
         let dock_elements: Vec<AnyElement> = dock_plans
             .iter()
