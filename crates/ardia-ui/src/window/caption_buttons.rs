@@ -5,7 +5,7 @@ use ardia_state::shortcuts::Platform;
 use gpui::{
     AnyElement, App, Decorations, Hsla, IntoElement, KeyDownEvent, MouseButton, ParentElement,
     Rgba, Styled, Window, WindowButton, WindowButtonLayout, WindowControlArea, div,
-    linear_color_stop, linear_gradient, prelude::*, rgb,
+    linear_color_stop, linear_gradient, prelude::*,
 };
 
 use crate::look::Palette;
@@ -22,8 +22,6 @@ pub const BUTTON: f32 = 16.0;
 pub const PITCH: f32 = 18.0;
 pub const GLYPH: f32 = 10.0;
 pub const LEAD: f32 = 7.0;
-pub const CLOSE_HOVER: u32 = 0xC42B1C;
-pub const CLOSE_PRESSED: u32 = 0xA8251A;
 pub const LIGHT: f32 = 14.0;
 pub const LIGHT_PITCH: f32 = 23.0;
 pub const LIGHT_RIM: f32 = 0.5;
@@ -517,11 +515,11 @@ pub fn control_center(first_light: [f32; 2], index: usize, frame: WindowFrame) -
 }
 
 pub fn close_hover_fill() -> Hsla {
-    rgb(CLOSE_HOVER).into()
+    hsla(ardia_theme::tokens::system::WINDOWS_CLOSE_HOVER)
 }
 
 pub fn close_pressed_fill() -> Hsla {
-    rgb(CLOSE_PRESSED).into()
+    hsla(ardia_theme::tokens::system::WINDOWS_CLOSE_PRESSED)
 }
 
 fn placed_sized(selector: &'static str, center: [f32; 2], width: f32, height: f32) -> gpui::Div {

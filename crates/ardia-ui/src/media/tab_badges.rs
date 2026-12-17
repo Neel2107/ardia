@@ -1,7 +1,6 @@
 use ardia_state::tabs::Tab;
 use gpui::{
-    AnyElement, InteractiveElement, IntoElement, ParentElement, Styled, div,
-    prelude::FluentBuilder, rgba,
+    AnyElement, InteractiveElement, IntoElement, ParentElement, Styled, div, prelude::FluentBuilder,
 };
 
 use crate::host_data::CaptureBadge;
@@ -9,7 +8,7 @@ use crate::primitives::icons::{Icon, icon};
 use crate::scale::px;
 use crate::window::chrome::Chrome;
 
-pub const CAPTURE_DOT_RIM: u32 = 0xFFFFFFE6;
+pub const CAPTURE_DOT_RIM_ALPHA: f32 = 0.9;
 
 pub fn screen_diameter(size: f32) -> f32 {
     (size * 0.72).round()
@@ -51,7 +50,10 @@ pub fn capture_badge(c: &Chrome, badge: CaptureBadge, size: f32) -> AnyElement {
                 .rounded_full()
                 .bg(p.destructive)
                 .border(px(1.0))
-                .border_color(rgba(CAPTURE_DOT_RIM))
+                .border_color(
+                    crate::primitives::theme_bridge::hsla(ardia_theme::tokens::media::FOREGROUND)
+                        .opacity(CAPTURE_DOT_RIM_ALPHA),
+                )
                 .into_any_element()
         }
     }

@@ -85,7 +85,7 @@ fn scrims(browser: &Browser, cx: &mut TestAppContext) -> (Vec<gpui::Quad>, f32) 
         window.refresh();
         window.draw(cx).clear(cx);
         let scale = window.scale_factor();
-        let scrim = gpui::Hsla::from(gpui::rgba(ART_HOVER_SCRIM));
+        let scrim = crate::primitives::theme_bridge::hsla(ART_HOVER_SCRIM);
         let side = 56.0 * scale;
         let quads = window
             .painted_quads()
@@ -207,7 +207,7 @@ fn the_corner_sampler_sees_a_square_scrim() {
                 gpui::size(ScaledPixels(112.0), ScaledPixels(112.0)),
             ),
         },
-        background: gpui::Hsla::from(gpui::rgba(ART_HOVER_SCRIM)).into(),
+        background: crate::primitives::theme_bridge::hsla(ART_HOVER_SCRIM).into(),
         border_color: gpui::Hsla::default(),
         corner_radii: gpui::Corners::default(),
         border_widths: gpui::Edges::default(),
