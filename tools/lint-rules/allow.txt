@@ -90,8 +90,6 @@ no-raw-color-const crates/ardia-ui/src/live/mod.rs::BADGE_RING_DARK a GitHub pul
 no-raw-color-const crates/ardia-ui/src/live/mod.rs::BADGE_RING_LIGHT a GitHub pull request state colour in live::tokens; awaiting a Palette role
 no-raw-color-const crates/ardia-ui/src/live/mod.rs::AVATAR_FILL_DARK a GitHub pull request state colour in live::tokens; awaiting a Palette role
 no-raw-color-const crates/ardia-ui/src/live/mod.rs::AVATAR_FILL_LIGHT a GitHub pull request state colour in live::tokens; awaiting a Palette role
-no-raw-color-const crates/ardia-ui/src/sidebar/tab_switcher.rs::BLANK_FILL_DARK the blank tab-switcher card fill; awaiting a Palette role
-no-raw-color-const crates/ardia-ui/src/sidebar/tab_switcher.rs::BLANK_FILL_LIGHT the blank tab-switcher card fill; awaiting a Palette role
 no-raw-color-const crates/ardia-ui/src/window/caption_buttons.rs::CLOSE_HOVER the Windows close caption button's system red, fixed by the platform
 no-raw-color-const crates/ardia-ui/src/window/caption_buttons.rs::CLOSE_PRESSED the Windows close caption button's pressed system red, fixed by the platform
 no-raw-color-const crates/ardia-ui/src/chrome_slots.rs::HIGHLIGHT_OUTLINE the chrome-slot inspector's debug outline, never shown in normal use

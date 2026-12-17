@@ -158,8 +158,6 @@ pub struct SwitcherColors {
 
 pub const FOCUS_FILL_ALPHA_DARK: f32 = 0.14;
 pub const FOCUS_FILL_ALPHA_LIGHT: f32 = 0.18;
-pub const BLANK_FILL_DARK: u32 = 0x3A3A3C;
-pub const BLANK_FILL_LIGHT: u32 = 0xD1D1D6;
 pub const ON_PAGE_INK: f32 = 0.65;
 pub const ON_DARK_PAGE_INK: f32 = 0.7;
 
@@ -172,11 +170,7 @@ pub fn switcher_colors(dark: bool) -> SwitcherColors {
             FOCUS_FILL_ALPHA_LIGHT
         })),
         rest_ring: hsla(roles.popover_border),
-        blank_fill: hsla(ardia_theme::RgbaColor::hex(if dark {
-            BLANK_FILL_DARK
-        } else {
-            BLANK_FILL_LIGHT
-        })),
+        blank_fill: hsla(roles.badge_fill.over(roles.panel)),
         on_panel: hsla(roles.text_tab),
         on_page: hsla(ardia_theme::tokens::SHADE.with_alpha(ON_PAGE_INK)),
         on_dark: hsla(ardia_theme::tokens::SPECULAR.with_alpha(ON_DARK_PAGE_INK)),
