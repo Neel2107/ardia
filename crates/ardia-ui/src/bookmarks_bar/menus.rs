@@ -71,7 +71,7 @@ fn inside_any_panel(ctx: &BarCtx, cx: &App, at: gpui::Point<gpui::Pixels>) -> bo
     })
 }
 
-const SUBMENU_AIM_HOLD: Duration = Duration::from_millis(300);
+const SUBMENU_AIM_TIMEOUT: Duration = Duration::from_millis(300);
 
 fn submenu_aim_remaining(
     aim_hold: Option<(usize, gpui::Point<gpui::Pixels>, std::time::Instant)>,
@@ -84,7 +84,7 @@ fn submenu_aim_remaining(
         return None;
     };
     let elapsed = now.saturating_duration_since(at);
-    if held_level != level || elapsed >= SUBMENU_AIM_HOLD {
+    if held_level != level || elapsed >= SUBMENU_AIM_TIMEOUT {
         return None;
     }
     matches!(
@@ -92,7 +92,7 @@ fn submenu_aim_remaining(
         crate::sidebar::hover_card::CardReach::Aiming
             | crate::sidebar::hover_card::CardReach::Covered
     )
-    .then(|| SUBMENU_AIM_HOLD.saturating_sub(elapsed))
+    .then(|| SUBMENU_AIM_TIMEOUT.saturating_sub(elapsed))
 }
 
 fn plan_hover_delay(
@@ -137,7 +137,7 @@ fn should_release_aim_hold(
     let Some((held_level, _, at)) = ui.aim_hold else {
         return false;
     };
-    if held_level == level && now.saturating_duration_since(at) >= SUBMENU_AIM_HOLD {
+    if held_level == level && now.saturating_duration_since(at) >= SUBMENU_AIM_TIMEOUT {
         return false;
     }
     let child_bounds = open_child_bounds(ui, level);
@@ -726,17 +726,9 @@ pub fn render_panels(
                 )
                 .unwrap_or_else(|| div().flex_none().h(px(fit::MENU_ROW)).into_any_element())
             });
-        let empty = ids.is_empty().then(|| {
-            div()
-                .h(px(fit::MENU_ROW))
-                .mx(px(fit::ROW_INSET))
-                .px(px(fit::ROW_PADDING))
-                .flex()
-                .items_center()
-                .text_size(px(crate::primitives::tokens::type_size::body()))
-                .text_color(p.text_tertiary)
-                .child(crate::i18n::t("Empty"))
-        });
+        let empty = ids
+            .is_empty()
+            .then(|| crate::primitives::list::empty_line("Empty", &p).h(px(fit::MENU_ROW)));
         let footer = has_links.then(|| {
             let makes = super::groups::makes_group(tree, &panel.parent);
             let mut items = Vec::new();
@@ -998,7 +990,7 @@ mod tests {
                 0,
                 Some(child),
                 point(px(185.0), px(92.0)),
-                now + SUBMENU_AIM_HOLD,
+                now + SUBMENU_AIM_TIMEOUT,
             ),
             None,
         );
@@ -1083,11 +1075,11 @@ mod tests {
         );
         assert_eq!(
             plan_hover_delay(&mut ui, 0, &row_b, in_corridor, now),
-            SUBMENU_AIM_HOLD,
+            SUBMENU_AIM_TIMEOUT,
         );
         assert_eq!(ui.aim_from, None);
         assert!(
-            !should_release_aim_hold(&mut ui, 0, in_corridor, now + SUBMENU_AIM_HOLD),
+            !should_release_aim_hold(&mut ui, 0, in_corridor, now + SUBMENU_AIM_TIMEOUT),
             "expired hold must not cancel the already-due callback on mouse move"
         );
         assert_eq!(
@@ -1096,7 +1088,7 @@ mod tests {
                 0,
                 &row_c,
                 in_corridor,
-                now + SUBMENU_AIM_HOLD + Duration::from_millis(10),
+                now + SUBMENU_AIM_TIMEOUT + Duration::from_millis(10),
             ),
             Duration::from_millis(fit::HOVER_OPEN_MS),
         );
@@ -1106,7 +1098,7 @@ mod tests {
                 0,
                 &row_d,
                 in_corridor,
-                now + SUBMENU_AIM_HOLD + Duration::from_millis(50),
+                now + SUBMENU_AIM_TIMEOUT + Duration::from_millis(50),
             ),
             Duration::from_millis(fit::HOVER_OPEN_MS),
         );
@@ -1116,7 +1108,7 @@ mod tests {
                 0,
                 &open_folder,
                 exit,
-                now + SUBMENU_AIM_HOLD + Duration::from_millis(80),
+                now + SUBMENU_AIM_TIMEOUT + Duration::from_millis(80),
             ),
             Duration::from_millis(fit::HOVER_OPEN_MS),
         );
@@ -1126,9 +1118,9 @@ mod tests {
                 0,
                 &row_b,
                 in_corridor,
-                now + SUBMENU_AIM_HOLD + Duration::from_millis(90),
+                now + SUBMENU_AIM_TIMEOUT + Duration::from_millis(90),
             ),
-            SUBMENU_AIM_HOLD,
+            SUBMENU_AIM_TIMEOUT,
         );
     }
 }

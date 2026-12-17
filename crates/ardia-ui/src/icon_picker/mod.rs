@@ -3,7 +3,6 @@ pub mod symbols;
 
 use crate::primitives::tokens::typography::TextRole;
 use std::sync::Arc;
-use std::time::Duration;
 
 use ardia_theme::tokens::{icon_button, radius, space};
 use gpui::{
@@ -41,7 +40,7 @@ pub mod tokens {
     pub const JUMP_BOX: f32 = ardia_theme::tokens::icon_button::M.box_size;
     pub const ACTION_HEIGHT: f32 = 24.0;
     pub const GAP: f32 = ardia_theme::tokens::space::M;
-    pub const APPEAR_MS: u64 = 150;
+    pub const APPEAR: std::time::Duration = ardia_theme::motion::duration::BASE;
 
     pub const fn height(with_actions: bool) -> f32 {
         let actions = if with_actions {
@@ -543,13 +542,7 @@ impl IconPickerView {
                     .h(px(total.max(height)))
                     .children(visible)
                     .when(empty, |this| {
-                        this.child(
-                            div()
-                                .p(px(space::M))
-                                .text_size(px(crate::primitives::tokens::type_size::small()))
-                                .text_color(p.text_tertiary)
-                                .child(crate::i18n::t("No matches")),
-                        )
+                        this.child(crate::primitives::list::empty_line("No matches", &p))
                     }),
             )
             .into_any_element()
@@ -706,8 +699,7 @@ impl Render for IconPickerView {
             .opacity_group()
             .with_animation(
                 "icon-picker-appear",
-                Animation::new(Duration::from_millis(tokens::APPEAR_MS))
-                    .with_easing(|t| ardia_theme::motion::ease_out_cubic(f64::from(t)) as f32),
+                Animation::new(tokens::APPEAR).with_easing(ardia_theme::motion::ease::out_cubic),
                 move |panel, t| {
                     let rise = if place.upward { 4.0 } else { -4.0 };
                     panel.opacity(t).top(px(place.top + rise * (1.0 - t)))

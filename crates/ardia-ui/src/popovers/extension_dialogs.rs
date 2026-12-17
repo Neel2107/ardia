@@ -145,9 +145,9 @@ pub fn pin_dialog(c: &Chrome, list: &ExtensionList) -> AnyElement {
         body.push(
             div()
                 .mt(px(space::L))
-                .text_size(px(TypeSize::Body.points()))
-                .text_color(p.text_tertiary)
-                .child(crate::i18n::t("No extensions are turned on."))
+                .child(crate::primitives::list::group_box(p).child(
+                    crate::primitives::list::empty_line("No extensions are turned on.", p),
+                ))
                 .into_any_element(),
         );
     } else {

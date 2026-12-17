@@ -15,7 +15,8 @@ use crate::primitives::controls::{ButtonKind, Checkbox, PushButton, Segmented, t
 use crate::primitives::text_input::{
     InputEvent, InputStyle, TextInput, focus_input, multiline_text_field,
 };
-use crate::primitives::tokens::{SheetSize, radius};
+use crate::primitives::tokens::SheetSize;
+use crate::primitives::tokens::typography::TextRole;
 use crate::scale::px;
 
 use super::state::{
@@ -214,9 +215,8 @@ impl ReportSheetView {
 
     fn hint(text: Option<String>, p: &Palette) -> Option<AnyElement> {
         text.map(|t| {
-            div()
-                .text_size(px(crate::primitives::tokens::type_size::small()))
-                .font_weight(FontWeight::MEDIUM)
+            TextRole::SupportingEmphasis
+                .apply(div())
                 .text_color(p.destructive)
                 .child(t)
                 .into_any_element()
@@ -248,10 +248,9 @@ impl ReportSheetView {
             .items_center()
             .gap(px(space::L))
             .child(
-                div()
+                TextRole::Title
+                    .apply(div())
                     .flex_1()
-                    .text_size(px(crate::primitives::tokens::type_size::title()))
-                    .font_weight(FontWeight::SEMIBOLD)
                     .text_color(p.text)
                     .child(crate::i18n::t("Report a Problem")),
             )
@@ -273,10 +272,9 @@ impl ReportSheetView {
                     .on_click(emit(ReportCommand::Close)),
             );
         let label = |text: &'static str| {
-            div()
+            TextRole::BodyEmphasis
+                .apply(div())
                 .flex_1()
-                .font_weight(FontWeight::MEDIUM)
-                .text_size(px(crate::primitives::tokens::type_size::body()))
                 .text_color(p.text_secondary)
                 .child(text)
         };
@@ -339,12 +337,8 @@ impl ReportSheetView {
             view.local_events.unwrap_or(0),
             view.page_address.is_some(),
         );
-        let attached = div()
+        let attached = crate::primitives::list::group_box(p)
             .mt(px(space::L))
-            .rounded(px(radius::card()))
-            .bg(p.group_fill)
-            .border(px(crate::primitives::tokens::THICK_HAIRLINE))
-            .border_color(p.group_border)
             .overflow_hidden()
             .child(
                 crate::primitives::list::ListRow::new("report-attached", p)
@@ -377,9 +371,8 @@ impl ReportSheetView {
                             .child(summary),
                     )
                     .child(
-                        div()
-                            .text_size(px(crate::primitives::tokens::type_size::body()))
-                            .font_weight(FontWeight::MEDIUM)
+                        TextRole::BodyEmphasis
+                            .apply(div())
                             .text_color(p.form_accent)
                             .child(crate::i18n::t("Preview")),
                     )
@@ -402,10 +395,9 @@ impl ReportSheetView {
                         .px(px(space::L))
                         .py(px(space::M))
                         .child(
-                            div()
+                            TextRole::SupportingStrong
+                                .apply(div())
                                 .mb(px(space::XS))
-                                .text_size(px(crate::primitives::tokens::type_size::small()))
-                                .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(p.text_secondary)
                                 .child(crate::i18n::t("Sent with this report")),
                         )
@@ -488,10 +480,9 @@ impl ReportSheetView {
             .items_center()
             .gap(px(space::L))
             .child(
-                div()
+                TextRole::BodyEmphasis
+                    .apply(div())
                     .w(px(tokens::LABEL_WIDTH))
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_size(px(crate::primitives::tokens::type_size::body()))
                     .text_color(p.text_secondary)
                     .child(crate::i18n::t("Contact")),
             )
@@ -533,9 +524,8 @@ impl ReportSheetView {
                         .text_color(p.destructive)
                         .child(message.clone())
                         .into_any_element(),
-                    _ => div()
-                        .text_size(px(crate::primitives::tokens::type_size::caption()))
-                        .line_height(px(crate::primitives::tokens::line_height::caption()))
+                    _ => TextRole::Caption
+                        .apply(div())
                         .text_color(p.text_secondary)
                         .child(FOOTER_NOTE)
                         .into_any_element(),
@@ -576,7 +566,7 @@ impl ReportSheetView {
         div()
             .flex()
             .flex_col()
-            .child(div().text_size(px(crate::primitives::tokens::type_size::title())).font_weight(FontWeight::SEMIBOLD).text_color(p.text).child(crate::i18n::t("What's sent")))
+            .child(TextRole::Title.apply(div()).text_color(p.text).child(crate::i18n::t("What's sent")))
             .child(
                 div()
                     .mt(px(space::S))
@@ -586,19 +576,15 @@ impl ReportSheetView {
                     .child(crate::i18n::t("Exactly what leaves your Mac when you press Send. Only the title, description, kind and version go to the public GitHub issue.")),
             )
             .child(
-                div()
+                crate::primitives::list::group_well(p)
                     .id("report-preview")
                     .mt(px(space::XL))
                     .h(px(tokens::PREVIEW_HEIGHT))
                     .overflow_y_scroll()
-                    .rounded(px(radius::control()))
-                    .bg(p.group_fill)
-                    .border(px(crate::primitives::tokens::THICK_HAIRLINE))
-                    .border_color(p.group_border)
                     .p(px(space::L))
-                    .child(div().text_size(px(crate::primitives::tokens::type_size::small())).font_weight(FontWeight::SEMIBOLD).text_color(p.text_secondary).child(crate::i18n::t("Report")))
+                    .child(TextRole::SupportingStrong.apply(div()).text_color(p.text_secondary).child(crate::i18n::t("Report")))
                     .child(div().text_size(px(crate::primitives::tokens::type_size::small())).font_family(crate::look::mono_font()).text_color(p.text).child(view.payload_preview.clone().unwrap_or_else(|| "…".into())))
-                    .child(div().mt(px(space::L)).text_size(px(crate::primitives::tokens::type_size::small())).font_weight(FontWeight::SEMIBOLD).text_color(p.text_secondary).child(crate::i18n::t("Files")))
+                    .child(TextRole::SupportingStrong.apply(div()).mt(px(space::L)).text_color(p.text_secondary).child(crate::i18n::t("Files")))
                     .map(|d| {
                         if view.files.is_empty() {
                             d.child(div().text_size(px(crate::primitives::tokens::type_size::small())).text_color(p.text_secondary).child(crate::i18n::t("None")))
@@ -652,7 +638,7 @@ impl ReportSheetView {
                             .justify_center()
                             .child(symbol(self.host.as_ref(), "checkmark", tokens::SENT_GLYPH, tokens::SENT_ICON, SymbolWeight::Bold, p.on_accent)),
                     )
-                    .child(div().mt(px(space::L)).text_size(px(crate::primitives::tokens::type_size::large())).font_weight(FontWeight::SEMIBOLD).text_color(p.text).child(format!("Sent · {}", sent.id)))
+                    .child(TextRole::Heading.apply(div()).mt(px(space::L)).text_color(p.text).child(format!("Sent · {}", sent.id)))
                     .child(div().mt(px(space::XS)).text_size(px(crate::primitives::tokens::type_size::body())).text_color(p.text_secondary).child(crate::i18n::t("Thanks. Every report gets read and tracked.")))
                     .when(sent.issue_url.is_some(), |d| {
                         d.child(
@@ -661,13 +647,9 @@ impl ReportSheetView {
                     }),
             )
             .child(
-                div()
+                crate::primitives::list::group_box(p)
                     .mt(px(space::XL))
                     .p(px(space::L))
-                    .rounded(px(radius::card()))
-                    .bg(p.group_fill)
-                    .border(px(crate::primitives::tokens::THICK_HAIRLINE))
-                    .border_color(p.group_border)
                     .flex()
                     .items_center()
                     .gap(px(space::L))

@@ -35,7 +35,7 @@ use crate::omnibox::pulse::{
 };
 use crate::omnibox::{CommandPanel, PanelKey, PanelMsg, other_open_tabs};
 use crate::popovers::context_menu::{MenuEntry, MenuItem, entries_menu, sections};
-use crate::primitives::controls::{IconButton, PillButton, level_shadow};
+use crate::primitives::controls::{CommandOptionLook, IconButton, PillButton, level_shadow};
 use crate::primitives::favicon::{favicon_of, render_favicon};
 use crate::primitives::icons::{Icon, icon};
 use crate::primitives::list::ListRow;
@@ -43,7 +43,7 @@ use crate::primitives::text_input::{
     AcceptCompletion, Backspace, Copy, InputStyle, NextLine, PreviousLine,
 };
 use crate::primitives::theme_bridge::hsla;
-use crate::primitives::tokens::space;
+use crate::primitives::tokens::{ease, space};
 use crate::window::chrome::Chrome;
 use crate::window::layout::{ARC_FIELD_GAP, ARC_FIELD_ROW, Rect};
 
@@ -441,15 +441,9 @@ fn scope_pulse(c: &Chrome, scope: &SearchScope, radius: f32) -> AnyElement {
             Animation::new(Duration::from_millis(total)),
             move |pulse, t| {
                 let glow = if t < rise_share {
-                    let x = t / rise_share;
-                    1.0 - (1.0 - x).powi(3)
+                    ease::out_cubic(t / rise_share)
                 } else {
-                    let x = (t - rise_share) / (1.0 - rise_share);
-                    let eased = if x < 0.5 {
-                        2.0 * x * x
-                    } else {
-                        1.0 - (-2.0 * x + 2.0).powi(2) / 2.0
-                    };
+                    let eased = ease::in_out_quad((t - rise_share) / (1.0 - rise_share));
                     1.0 + (REST - 1.0) * eased
                 };
                 pulse.opacity(glow)
@@ -540,86 +534,81 @@ fn suggestion_row(
         Some((label, false)) => format!("{spoken} \u{2014} {label}"),
         None => spoken,
     };
-    let row = ListRow::option_surface(
+    ListRow::command_option_with(
         ("suggestion", index),
         crate::i18n::shared(spoken.into()),
         selected,
-        selected_fill,
-        if selected {
-            selected_fill
-        } else {
-            c.p.command_hover
+        CommandOptionLook {
+            fill: selected_fill,
+            hover: c.p.command_hover,
+            inset: ROW_PAD_X,
+            gap: ROW_GAP,
         },
-    );
-    row.debug_selector(move || format!("suggestion-{index}"))
-        .group(group.clone())
-        .h(px(ROW_HEIGHT))
-        .my(px(ROW_GAP_Y))
-        .rounded(px(ardia_theme::tokens::radius::control()))
-        .px(px(ROW_PAD_X))
-        .gap(px(ROW_GAP))
-        .when(live, |this| {
-            this.on_click(move |_, window, cx| {
-                pick.send(Msg::Panel(PanelMsg::Pick(index)), window, cx)
-            })
-        })
-        .child(
+    )
+    .debug_selector(move || format!("suggestion-{index}"))
+    .group(group.clone())
+    .h(px(ROW_HEIGHT))
+    .my(px(ROW_GAP_Y))
+    .when(live, |this| {
+        this.on_click(move |_, window, cx| pick.send(Msg::Panel(PanelMsg::Pick(index)), window, cx))
+    })
+    .child(
+        div()
+            .flex_none()
+            .debug_selector(move || format!("suggestion-icon-{index}"))
+            .child(suggestion_icon(c, s, c.p.text_secondary)),
+    )
+    .child(row_title(c, index, s))
+    .child(div().flex_1())
+    .when_some(parsed_hint, |this, (label, has_tab)| {
+        this.child(
             div()
-                .flex_none()
-                .debug_selector(move || format!("suggestion-icon-{index}"))
-                .child(suggestion_icon(c, s, c.p.text_secondary)),
-        )
-        .child(row_title(c, index, s))
-        .child(div().flex_1())
-        .when_some(parsed_hint, |this, (label, has_tab)| {
-            this.child(
-                div()
-                    .debug_selector(move || format!("suggestion-hint-{index}"))
-                    .flex()
-                    .items_center()
-                    .gap(px(space::XS))
-                    .flex_shrink(1.0)
-                    .min_w_0()
-                    .max_w(px(180.))
-                    .text_size(px(font_small()))
-                    .text_color(c.p.text_tertiary)
-                    .child(
-                        crate::primitives::fade_label::fade_label(
-                            label,
-                            c.p.text_tertiary,
-                            font_small(),
-                        )
-                        .hug(),
+                .debug_selector(move || format!("suggestion-hint-{index}"))
+                .flex()
+                .items_center()
+                .gap(px(space::XS))
+                .flex_shrink(1.0)
+                .min_w_0()
+                .max_w(px(180.))
+                .text_size(px(font_small()))
+                .text_color(c.p.text_tertiary)
+                .child(
+                    crate::primitives::fade_label::fade_label(
+                        label,
+                        c.p.text_tertiary,
+                        font_small(),
                     )
-                    .when(has_tab, |this| {
-                        this.child(
-                            div()
-                                .flex_none()
-                                .child(SharedString::new_static("\u{21e5}")),
-                        )
-                    }),
-            )
-        })
-        .when(remove_shown, |this| {
-            this.child(
-                div()
-                    .debug_selector(move || format!("suggestion-remove-{index}"))
-                    .flex_none()
-                    .when(!selected, |this| {
-                        this.opacity(0.)
-                            .group_hover(group.clone(), |style| style.opacity(1.))
-                    })
-                    .child(
-                        IconButton::new(("suggestion-remove", index), Icon::XMark, c.p)
-                            .size(icon_button::S)
-                            .tooltip("Remove from History", c.p)
-                            .on_click(move |_, window, cx| {
-                                remove.send(Msg::Panel(PanelMsg::Remove(index)), window, cx);
-                            }),
-                    ),
-            )
-        })
-        .into_any_element()
+                    .hug(),
+                )
+                .when(has_tab, |this| {
+                    this.child(
+                        div()
+                            .flex_none()
+                            .child(SharedString::new_static("\u{21e5}")),
+                    )
+                }),
+        )
+    })
+    .when(remove_shown, |this| {
+        this.child(
+            div()
+                .debug_selector(move || format!("suggestion-remove-{index}"))
+                .flex_none()
+                .when(!selected, |this| {
+                    this.opacity(0.)
+                        .group_hover(group.clone(), |style| style.opacity(1.))
+                })
+                .child(
+                    IconButton::new(("suggestion-remove", index), Icon::XMark, c.p)
+                        .size(icon_button::S)
+                        .tooltip("Remove from History", c.p)
+                        .on_click(move |_, window, cx| {
+                            remove.send(Msg::Panel(PanelMsg::Remove(index)), window, cx);
+                        }),
+                ),
+        )
+    })
+    .into_any_element()
 }
 
 pub fn list_below(variant: Variant) -> f32 {

@@ -1,5 +1,9 @@
 use super::*;
-use crate::primitives::controls::{ChoiceCard, ChoiceInk, RadioInk, TabControl};
+use crate::primitives::a11y::{Accessible, Role};
+use crate::primitives::controls::{
+    ChoiceCard, ChoiceInk, CommandOptionLook, IconButton, RadioInk, TOOLBAR_DROP_RING, TabControl,
+};
+use ardia_theme::tokens::icon_size;
 
 pub(super) fn examples(p: &Palette, folder: usize, cx: &Context<Gallery>) -> Div {
     stack()
@@ -19,6 +23,31 @@ pub(super) fn examples(p: &Palette, folder: usize, cx: &Context<Gallery>) -> Div
                             .selected(index == 0)
                             .child(div().flex_1().child(name))
                     }),
+            ),
+        ))
+        .child(group(
+            p,
+            "Command options",
+            "Stock and a custom fill with wider insets",
+            stack().gap(px(space::XXS)).children(
+                [
+                    ("Search the web", CommandOptionLook::of(p)),
+                    (
+                        "Open a new tab",
+                        CommandOptionLook {
+                            fill: p.row_selected,
+                            inset: space::XL,
+                            ..CommandOptionLook::of(p)
+                        },
+                    ),
+                ]
+                .into_iter()
+                .enumerate()
+                .map(|(index, (name, look))| {
+                    ListRow::command_option_with(("gallery-command", index), name, true, look)
+                        .h(px(space::HUGE))
+                        .child(div().flex_1().child(name))
+                }),
             ),
         ))
         .child(group(
@@ -58,6 +87,7 @@ pub(super) fn examples(p: &Palette, folder: usize, cx: &Context<Gallery>) -> Div
                     .flex_1()
                 })),
         ))
+        .child(toolbar_chip_examples(p))
         .child(group(
             p,
             "Choice cards",
@@ -110,4 +140,38 @@ fn backdrop_ink(p: &Palette) -> ChoiceInk {
             dot: p.control,
         },
     }
+}
+
+fn toolbar_chip_examples(p: &Palette) -> Div {
+    let chip = |id: &'static str, dropping: bool| {
+        IconButton::toolbar_chip_drop_target(
+            IconButton::toolbar_chip_on(
+                div(),
+                id,
+                icon_button::TOOLBAR.box_size,
+                true,
+                false,
+                (p.toolbar_hover, p.toolbar_pressed),
+            ),
+            dropping,
+            (p.toolbar_hover, p.accent),
+        )
+        .a11y_raw(Role::Button, "Reading")
+        .child(icon(Icon::Folder, icon_size::L, p.icon))
+        .child(
+            TextRole::Supporting
+                .apply(div())
+                .text_color(p.text)
+                .child("Reading"),
+        )
+    };
+    group(
+        p,
+        "Toolbar chips",
+        format!("Rest and drop target  ·  {TOOLBAR_DROP_RING} pt ring"),
+        row()
+            .justify_around()
+            .child(sample("Rest", chip("gallery-chip-rest", false), p))
+            .child(sample("Drop target", chip("gallery-chip-drop", true), p)),
+    )
 }
