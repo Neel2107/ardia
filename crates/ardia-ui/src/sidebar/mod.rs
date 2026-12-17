@@ -1318,9 +1318,10 @@ fn page(c: &Chrome, profile: &ProfileId, page_height: f32, top_apps_anchored: bo
                     .child(tab_row::new_tab_row(c, true)),
             )
         });
-    crate::primitives::edge_fade::bottom_blur(
+    crate::primitives::edge_fade::radial_blur(
         column,
-        veil * profile_wheel::VEIL_DEPTH,
+        ardia_theme::layout::sidebar::FOOTER_HEIGHT / 2.0,
+        profile_wheel::VEIL_REACH,
         veil * profile_wheel::VEIL_BLUR,
     )
     .into_any_element()

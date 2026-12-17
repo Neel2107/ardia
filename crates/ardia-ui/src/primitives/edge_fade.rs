@@ -168,69 +168,54 @@ impl Element for ScrollEdges {
         } else {
             px(super::tokens::space::XS)
         };
-        let shade = Some((self.canvas, if self.high_contrast { 1. } else { 0.94 }));
-        paint_blurred_edges(
-            &mut self.child,
-            bounds,
-            (top, bottom),
-            radius,
-            shade,
-            window,
-            cx,
-        );
-    }
-}
-
-fn paint_blurred_edges(
-    child: &mut AnyElement,
-    bounds: Bounds<Pixels>,
-    (top, bottom): (Pixels, Pixels),
-    radius: Pixels,
-    shade: Option<(gpui::Hsla, f32)>,
-    window: &mut Window,
-    cx: &mut App,
-) {
-    window.with_scroll_blur(bounds, top, bottom, radius, |window| {
-        child.paint(window, cx)
-    });
-    let Some((color, strength)) = shade else {
-        return;
-    };
-    for (origin, depth, angle) in [
-        (bounds.top(), top, 180.),
-        (bounds.bottom() - bottom, bottom, 0.),
-    ] {
-        if depth <= Pixels::ZERO {
-            continue;
+        window.with_scroll_blur(bounds, top, bottom, radius, |window| {
+            self.child.paint(window, cx)
+        });
+        for (origin, depth, angle) in [
+            (bounds.top(), top, 180.),
+            (bounds.bottom() - bottom, bottom, 0.),
+        ] {
+            if depth <= Pixels::ZERO {
+                continue;
+            }
+            let area = Bounds::new(point(bounds.left(), origin), size(bounds.size.width, depth));
+            let color = self.canvas;
+            let strength = if self.high_contrast { 1. } else { 0.94 };
+            let fill = gpui::linear_gradient(
+                angle,
+                gpui::linear_color_stop(
+                    color.opacity(strength),
+                    if angle == 180. { 0.25 } else { 0. },
+                ),
+                gpui::linear_color_stop(color.opacity(0.), 1.),
+            );
+            window.paint_quad(gpui::fill(area, fill));
         }
-        let area = Bounds::new(point(bounds.left(), origin), size(bounds.size.width, depth));
-        let fill = gpui::linear_gradient(
-            angle,
-            gpui::linear_color_stop(
-                color.opacity(strength),
-                if angle == 180. { 0.25 } else { 0. },
-            ),
-            gpui::linear_color_stop(color.opacity(0.), 1.),
-        );
-        window.paint_quad(gpui::fill(area, fill));
     }
 }
 
-pub struct BottomBlur {
+pub struct RadialBlur {
     child: AnyElement,
-    depth: Pixels,
+    below: Pixels,
+    reach: gpui::Size<Pixels>,
     radius: Pixels,
 }
 
-pub fn bottom_blur(child: impl IntoElement, depth: f32, radius: f32) -> BottomBlur {
-    BottomBlur {
+pub fn radial_blur(
+    child: impl IntoElement,
+    below: f32,
+    reach: (f32, f32),
+    radius: f32,
+) -> RadialBlur {
+    RadialBlur {
         child: child.into_any_element(),
-        depth: px(depth),
+        below: px(below),
+        reach: size(px(reach.0), px(reach.1)),
         radius: px(radius),
     }
 }
 
-impl Element for BottomBlur {
+impl Element for RadialBlur {
     type RequestLayoutState = ();
     type PrepaintState = ();
 
@@ -266,15 +251,11 @@ impl Element for BottomBlur {
         window: &mut Window,
         cx: &mut App,
     ) {
-        paint_blurred_edges(
-            &mut self.child,
-            bounds,
-            (Pixels::ZERO, self.depth),
-            self.radius,
-            None,
-            window,
-            cx,
-        );
+        let center = point(bounds.center().x, bounds.bottom() + self.below);
+        let child = &mut self.child;
+        window.with_focus_blur(bounds, center, self.reach, self.radius, |window| {
+            child.paint(window, cx)
+        });
     }
 }
 

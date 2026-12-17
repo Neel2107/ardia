@@ -5,7 +5,7 @@ use super::{
     Bounds, ContentMask, DrawOrder, HitboxId, LiquidGlassRegion, NativeViewId, PaintNativeView,
     PaintOperation, Primitive, PrimitiveBatch, ScaledPixels, Scene, VisualEffectRegion,
 };
-use crate::{LiquidGlassStyle, Rgba};
+use crate::{LiquidGlassStyle, Point, Rgba, Size};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[allow(missing_docs)]
@@ -14,6 +14,14 @@ pub struct ScrollBlur {
     pub top: ScaledPixels,
     pub bottom: ScaledPixels,
     pub radius: ScaledPixels,
+    pub focus: Option<BlurFocus>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[allow(missing_docs)]
+pub struct BlurFocus {
+    pub center: Point<ScaledPixels>,
+    pub reach: Size<ScaledPixels>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

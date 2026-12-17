@@ -30,11 +30,12 @@ const PAD: f32 = 20.0;
 const LABEL_ROOM: f32 = 30.0;
 const NOTCH: f32 = 34.0;
 const LINE: f32 = 16.0;
-const SWELL: f32 = 0.22;
+const SWELL: f32 = 0.14;
+const LIFT: f32 = 3.0;
 const PROFILE_TINT: f32 = 0.45;
 const ACTIVE_DOT: f32 = 4.0;
-pub const VEIL_DEPTH: f32 = 170.0;
-pub const VEIL_BLUR: f32 = 10.0;
+pub const VEIL_REACH: (f32, f32) = (180.0, 240.0);
+pub const VEIL_BLUR: f32 = 8.0;
 const STAGGER: f32 = 0.016;
 const OPEN_AFTER: Duration = Duration::from_millis(50);
 const CLOSE_AFTER: Duration = Duration::from_millis(160);
@@ -261,10 +262,7 @@ impl Wheel {
     fn heat(&mut self, hot: Option<usize>, now: Instant) {
         self.hot = hot;
         for (index, glide) in self.swell.iter_mut().enumerate() {
-            let target = hot.map_or(0.0, |h| {
-                let d = index as f32 - h as f32;
-                SWELL * (-(d * d) / 0.6).exp()
-            });
+            let target = hot.map_or(0.0, |h| if index == h { SWELL } else { 0.0 });
             glide.toward(target, now, 0.0, HOVER);
         }
         let label = if hot.is_some() { 1.0 } else { 0.0 };
@@ -355,6 +353,16 @@ fn curve(from: (f32, f32), to: (f32, f32), t: f32) -> (f32, f32) {
     )
 }
 
+#[derive(Clone, Copy)]
+struct Placed {
+    slot: Slot,
+    at: (f32, f32),
+    base: f32,
+    look: (f32, f32),
+    size: f32,
+    t: f32,
+}
+
 struct Face {
     id: ProfileId,
     name: SharedString,
@@ -425,22 +433,35 @@ pub fn wheel(
     let dark = c.p.dark;
     let glassy = crate::sidebar::pinned_grid::tile_glass(c);
     let ink = crate::sidebar::pinned_grid::tile_ink(c);
-    let placed: Vec<(usize, Slot, (f32, f32), f32, f32)> = (0..count)
+    let hub = (center, dot_y - TOP_LIFT + RADIUS);
+    let placed: Vec<Placed> = (0..count)
         .map(|i| {
             let s = slot(i as f32 - scroll, center, dot_y, side);
             let t = reveal[i];
             let at = curve((dots[i].x, dots[i].y), (s.x, s.y), t);
-            let size = lerp(dots[i].size, TILE * s.scale * (1.0 + swell[i]), t);
-            (i, s, at, size, t)
+            let base = lerp(dots[i].size, TILE * s.scale, t);
+            let rise = swell[i] / SWELL;
+            let (dx, dy) = ((s.x - hub.0) / RADIUS, (s.y - hub.1) / RADIUS);
+            Placed {
+                slot: s,
+                at,
+                base,
+                look: (at.0 + dx * LIFT * rise, at.1 + dy * LIFT * rise),
+                size: base * (1.0 + swell[i]),
+                t,
+            }
         })
         .collect();
-    let seen = placed.iter().filter(|(_, s, _, _, t)| s.opacity * t > 0.1);
+    let seen = placed
+        .iter()
+        .filter(|p| p.slot.opacity * p.t > 0.1)
+        .map(|p| (p.look, p.size));
     let (mut x0, mut x1, mut y0) = (
         dots[0].x - TILE / 2.0,
         dots[count - 1].x + TILE / 2.0,
         dot_y - TILE,
     );
-    for (_, _, at, size, _) in seen {
+    for (at, size) in seen {
         x0 = x0.min(at.0 - size / 2.0);
         x1 = x1.max(at.0 + size / 2.0);
         y0 = y0.min(at.1 - size / 2.0);
@@ -451,12 +472,19 @@ pub fn wheel(
     let bottom = ardia_theme::layout::sidebar::FOOTER_HEIGHT;
     let mut order: Vec<usize> = (0..count).collect();
     order.sort_by(|a, b| {
-        let da = (*a as f32 - scroll).abs() - if Some(*a) == hot { 99.0 } else { 0.0 };
-        let db = (*b as f32 - scroll).abs() - if Some(*b) == hot { 99.0 } else { 0.0 };
-        db.total_cmp(&da)
+        (*b as f32 - scroll)
+            .abs()
+            .total_cmp(&(*a as f32 - scroll).abs())
     });
     let tiles = order.into_iter().map(|i| {
-        let (_, s, at, size, t) = placed[i];
+        let Placed {
+            slot: s,
+            at,
+            base,
+            look,
+            size,
+            t,
+        } = placed[i];
         let face = &faces[i];
         let corner = lerp(size / 2.0, radius::control() * size / TILE, t);
         let haze = s.haze * t;
@@ -516,12 +544,10 @@ pub fn wheel(
         let letter = ((t - 0.45) / 0.55).clamp(0.0, 1.0);
         let glyph = if face.emoji { 17.0 } else { 13.0 } * size / TILE;
         let key = key.clone();
-        let tile = div()
-            .id(SharedString::from(format!("profile-wheel:{}", face.id)))
-            .a11y_button(face.name.clone())
+        let picture = div()
             .absolute()
-            .left(px(at.0 - x0 - size / 2.0))
-            .top(px(at.1 - y0 - size / 2.0))
+            .left(px(look.0 - at.0 + (base - size) / 2.0))
+            .top(px(look.1 - at.1 + (base - size) / 2.0))
             .size(px(size))
             .rounded(px(corner))
             .bg(dots[i].color.opacity(1.0 - t))
@@ -553,6 +579,14 @@ pub fn wheel(
                     .opacity(letter)
                     .child(face.letter.clone()),
             );
+        let tile = div()
+            .id(SharedString::from(format!("profile-wheel:{}", face.id)))
+            .a11y_button(face.name.clone())
+            .absolute()
+            .left(px(at.0 - x0 - base / 2.0))
+            .top(px(at.1 - y0 - base / 2.0))
+            .size(px(base))
+            .child(picture);
         if !open || s.opacity < 0.35 {
             return tile.into_any_element();
         }
@@ -597,7 +631,7 @@ pub fn wheel(
             .into_any_element()
     });
     let tag = hot.filter(|_| open && label > 0.01).map(|h| {
-        let (_, _, at, size, _) = placed[h];
+        let Placed { look: at, size, .. } = placed[h];
         div()
             .absolute()
             .left(px(at.0 - x0 - 100.0))
