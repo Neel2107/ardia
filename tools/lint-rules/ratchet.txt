@@ -10,7 +10,6 @@ no-raw-color-literal crates/ardia-ui/src/onboarding/mock/journal.rs 1 S4 moves t
 no-raw-color-literal crates/ardia-ui/src/onboarding/mock/preview_frame.rs 1 S4 moves the onboarding illustration colours into ardia_theme tokens/illustration.rs
 no-raw-color-literal crates/ardia-ui/src/sidebar/group_list/folder_art.rs 1 S2 moves these colours into ardia_theme tokens (ColorRoles, group palette) added by S0
 no-raw-color-literal crates/ardia-ui/src/sidebar/tab_switcher/deck.rs 1 S1 moves these colours into ardia_theme tokens (ColorRoles, group palette) added by S0
-no-literal-shadow crates/ardia-ui/src/ntp/extras.rs 4 S7 moves these onto shadows(&shadow::LEVEL, dark) or a named level such as shadow::INSET_RING from S0
 no-literal-shadow crates/ardia-ui/src/onboarding/mock.rs 3 S4 moves the onboarding illustration shadows onto named shadow levels
 no-literal-shadow crates/ardia-ui/src/onboarding/parts.rs 4 S4 moves the onboarding illustration shadows onto named shadow levels
 no-literal-shadow crates/ardia-ui/src/onboarding/preview.rs 2 S4 moves the onboarding illustration shadows onto named shadow levels
@@ -32,7 +31,6 @@ no-raw-alpha-const crates/ardia-ui/src/bookmarks_bar/fit.rs 1 S8a moves these on
 no-raw-alpha-const crates/ardia-ui/src/content/drag_card.rs 1 S6 moves these onto the opacity scale and wash roles added by S0
 no-raw-alpha-const crates/ardia-ui/src/content/split_view.rs 2 S6 moves these onto the opacity scale and wash roles added by S0
 no-raw-alpha-const crates/ardia-ui/src/content/toolbar.rs 1 S6 moves these onto the opacity scale and wash roles added by S0
-no-raw-alpha-const crates/ardia-ui/src/ntp/personalize.rs 1 S7 moves these onto the opacity scale and wash roles added by S0
 no-raw-alpha-const crates/ardia-ui/src/onboarding/parts.rs 1 S4 moves these onto the opacity scale and wash roles added by S0
 no-raw-alpha-const crates/ardia-ui/src/onboarding/plugins_step.rs 1 S4 moves these onto the opacity scale and wash roles added by S0
 no-raw-alpha-const crates/ardia-ui/src/pages/bookmarks/model.rs 1 S8b moves these onto the opacity scale and wash roles added by S0
@@ -60,15 +58,8 @@ no-raw-duration crates/ardia-ui/src/icon_picker/mod.rs 1 S8a moves these onto th
 no-raw-duration crates/ardia-ui/src/import/mod.rs 1 S8b moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/little_ardia/gestures.rs 1 S6 moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/little_ardia/mod.rs 1 S6 moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/live/card.rs 1 S7 moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/live/mod.rs 1 S7 moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/live/views.rs 2 S7 moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/media/marquee.rs 1 S7 moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/media/mini_player.rs 2 S7 moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/media/share.rs 1 S7 moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/media/sidebar_player.rs 5 S7 moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/media/volume.rs 2 S7 moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/ntp/extras.rs 3 S7 moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/omnibox/pulse.rs 1 S8a moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/onboarding/intro_window.rs 3 S4 moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/onboarding/mock.rs 3 S4 moves these onto the ardia_theme::motion::duration scale added by S0

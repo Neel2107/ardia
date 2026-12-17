@@ -1094,6 +1094,8 @@ pub fn badge_look(p: &Palette, tone: BadgeTone) -> (Hsla, Hsla) {
 mod action_tile;
 #[cfg(test)]
 mod action_tile_tests;
+mod artwork;
+pub use artwork::{ARTWORK_PRESS_GROUP, ARTWORK_SCRIM, ArtworkButton, ArtworkTile};
 mod badge_face;
 pub use badge_face::{BADGE_RING_WIDTH, Badge, BadgeShape};
 mod bar;
@@ -1102,8 +1104,8 @@ mod keyboard_tests;
 mod slots;
 
 pub use action_tile::{
-    ACTION_TILE_CAPTION_RISE, ActionTile, ActionTileLabel, ActionTileLook, ActionTileSize,
-    ActionTileState, TileGlyph, action_tile_look,
+    ACTION_TILE_CAPTION_RISE, ACTION_TILE_GROUP, ActionTile, ActionTileLabel, ActionTileLook,
+    ActionTileSize, ActionTileState, CARD_LIFT, TileGlyph, TileLift, action_tile_look,
 };
 pub use bar::bar_pill_width;
 use bar::{bar_edge, bar_glyph, bar_surface};

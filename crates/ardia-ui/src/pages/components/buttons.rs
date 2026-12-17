@@ -554,6 +554,7 @@ impl Gallery {
             .child(bar_examples(self.button_state, look, cx))
             .child(compact_examples(self.button_state, p, cx))
             .child(action_tile_examples(p))
+            .child(super::artwork::examples(p))
     }
 
     pub(super) fn icons(&self, p: &Palette, cx: &Context<Self>) -> Div {

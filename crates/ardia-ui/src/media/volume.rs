@@ -3,7 +3,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use ardia_state::TabId;
-use ardia_theme::motion::CubicBezier;
+use ardia_theme::motion::{CubicBezier, duration, ease};
 use gpui::{
     App, Bounds, Hsla, InteractiveElement, IntoElement, MouseButton, MouseMoveEvent, MouseUpEvent,
     ParentElement, Pixels, StatefulInteractiveElement, Styled, Window, canvas, div, prelude::*,
@@ -164,8 +164,8 @@ fn unsilence(host: &Arc<dyn UiHost>, tab: &TabId) {
     }
 }
 
-pub const PILL_OPEN_MS: f32 = 160.0;
-pub const PILL_CLOSE_MS: f32 = 140.0;
+pub const PILL_OPEN_MS: f32 = duration::ms(duration::BASE);
+pub const PILL_CLOSE_MS: f32 = duration::ms(duration::BASE);
 const PILL_SURFACE_FADE: f32 = 0.35;
 const PILL_SLIDER_FROM: f32 = 0.25;
 
@@ -184,10 +184,6 @@ fn elapsed_ms(since: Instant, now: Instant) -> f32 {
     now.saturating_duration_since(since).as_secs_f32() * 1000.0
 }
 
-fn pill_ease(t: f32) -> f32 {
-    CubicBezier::EASE_OUT_CUBIC.ease(f64::from(t.clamp(0.0, 1.0))) as f32
-}
-
 impl PillMotion {
     pub fn openness(&self, now: Instant) -> f32 {
         let Some(started) = self.started else {
@@ -197,7 +193,7 @@ impl PillMotion {
             return self.to;
         }
         let t = elapsed_ms(started, now) / self.span_ms;
-        self.from + (self.to - self.from) * pill_ease(t)
+        self.from + (self.to - self.from) * ease::bezier(CubicBezier::EASE_OUT_CUBIC, t)
     }
 
     pub fn moving(&self, now: Instant) -> bool {

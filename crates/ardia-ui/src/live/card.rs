@@ -6,8 +6,8 @@ use ardia_state::live::{
 };
 use ardia_state::{Action, NewTab, WindowId};
 use gpui::{
-    Animation, AnimationExt, AnyElement, FontWeight, Hsla, IntoElement, ObjectFit, ParentElement,
-    SharedString, Styled, StyledImage, div, img, prelude::*, rgba,
+    Animation, AnimationExt, AnyElement, FontWeight, Hsla, IntoElement, ParentElement,
+    SharedString, Styled, div, prelude::*, rgba,
 };
 
 use crate::host::UiHost;
@@ -15,11 +15,14 @@ use crate::icon_picker::symbols::{SymbolWeight, symbol};
 use crate::look::Palette;
 use crate::msg::{Emit, Msg};
 use crate::primitives::controls::{ButtonKind, PushButton, action_chip, inline_action};
+use crate::primitives::shapes::Avatar;
 use crate::primitives::tokens::radius;
+use crate::primitives::tokens::typography::TextRole;
 use crate::scale::px;
+use ardia_theme::tokens::opacity;
 use ardia_theme::tokens::pill_height;
 
-use super::{ago, tokens};
+use super::ago;
 use crate::primitives::tokens::space;
 
 pub const PR_WIDTH: f32 = 300.0;
@@ -30,7 +33,7 @@ pub const CHECK_ROW: f32 = 24.0;
 pub const CHECK_PAD: f32 = ardia_theme::tokens::space::XS;
 pub const AVATAR_SIZE: f32 = 20.0;
 pub const FAILURES_SHOWN: usize = 3;
-pub const CI_PULSE_MS: u64 = 1100;
+pub const CI_PULSE_PERIOD_MS: u64 = 2200;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LiveColors {
@@ -46,14 +49,9 @@ pub struct LiveColors {
 }
 
 pub fn live_colors(p: &Palette) -> LiveColors {
-    let merged = if p.dark {
-        tokens::MERGED_DARK
-    } else {
-        tokens::MERGED_LIGHT
-    };
     LiveColors {
         pending: p.panel_text.warning_glyph,
-        merged: rgba(merged).into(),
+        merged: p.done,
         draft: p.text_secondary,
         conflict: p.panel_text.warning_glyph,
         ci_track: p.switch_off,
@@ -246,12 +244,11 @@ fn status_line(
             color,
         ))
         .child(
-            div()
+            TextRole::Supporting
+                .apply(div())
                 .flex_1()
                 .min_w_0()
                 .truncate()
-                .text_size(px(crate::primitives::tokens::type_size::small()))
-                .line_height(px(crate::primitives::tokens::line_height::small()))
                 .text_color(ctx.p.text)
                 .child(text.into()),
         )
@@ -259,37 +256,16 @@ fn status_line(
 }
 
 fn avatar(ctx: &CardContext, uri: Option<&str>, name: &str, colors: &LiveColors) -> AnyElement {
-    div()
-        .flex_none()
-        .relative()
-        .size(px(AVATAR_SIZE))
-        .rounded_full()
-        .overflow_hidden()
-        .bg(colors.avatar_fill)
-        .flex()
-        .items_center()
-        .justify_center()
-        .child(
-            div()
-                .text_size(px(AVATAR_SIZE * tokens::AVATAR_SCALE))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(ctx.p.text)
-                .child(initials(name)),
-        )
-        .when_some(
-            uri.filter(|u| u.starts_with("https://")).map(str::to_owned),
-            |this, uri| {
-                let shared = SharedString::from(uri);
-                note_avatar_uri(&shared);
-                this.child(
-                    div().absolute().inset_0().child(
-                        img(shared)
-                            .size(px(AVATAR_SIZE))
-                            .object_fit(ObjectFit::Cover),
-                    ),
-                )
-            },
-        )
+    let image = uri
+        .filter(|u| u.starts_with("https://"))
+        .map(|u| SharedString::from(u.to_owned()));
+    if let Some(uri) = &image {
+        note_avatar_uri(uri);
+    }
+    Avatar::new(initials(name), ctx.p)
+        .side(AVATAR_SIZE)
+        .fill(colors.avatar_fill)
+        .when_some(image, Avatar::image)
         .into_any_element()
 }
 
@@ -349,11 +325,11 @@ fn ci_bar(checks: &[PullRequestCheck], colors: &LiveColors) -> AnyElement {
         .when(pending > 0, |this| {
             this.child(part(1, pending, colors.pending).with_animation(
                 "ci-pulse",
-                Animation::new(Duration::from_millis(CI_PULSE_MS * 2)).repeat(),
+                Animation::new(Duration::from_millis(CI_PULSE_PERIOD_MS)).repeat(),
                 |bar, t| {
                     let wave = if t < 0.5 { t * 2.0 } else { 2.0 - t * 2.0 };
                     let eased = ardia_theme::motion::ease_in_out_cubic(f64::from(wave)) as f32;
-                    bar.opacity(1.0 - 0.55 * eased)
+                    bar.opacity(1.0 - opacity::MUTED * eased)
                 },
             ))
         })
@@ -392,12 +368,11 @@ fn pr_preview(ctx: &CardContext, folder: &str, item: &LiveItem) -> AnyElement {
             &colors,
         ))
         .child(
-            div()
+            TextRole::Supporting
+                .apply(div())
                 .flex_1()
                 .min_w_0()
                 .truncate()
-                .text_size(px(crate::primitives::tokens::type_size::small()))
-                .line_height(px(crate::primitives::tokens::line_height::small()))
                 .text_color(p.text_secondary)
                 .child(
                     gpui::StyledText::new(format!("{} · {} #{}", pr.author, pr.repo, pr.number))
@@ -459,12 +434,11 @@ fn pr_preview(ctx: &CardContext, folder: &str, item: &LiveItem) -> AnyElement {
                     colors.failure,
                 ))
                 .child(
-                    div()
+                    TextRole::Supporting
+                        .apply(div())
                         .flex_1()
                         .min_w_0()
                         .truncate()
-                        .text_size(px(crate::primitives::tokens::type_size::small()))
-                        .line_height(px(crate::primitives::tokens::line_height::small()))
                         .text_color(p.text)
                         .child(check.name.clone()),
                 )
@@ -527,9 +501,8 @@ fn pr_preview(ctx: &CardContext, folder: &str, item: &LiveItem) -> AnyElement {
         status_line(ctx, name, color, review_text(review, item.section))
     });
     let diff = (pr.additions > 0 || pr.deletions > 0).then(|| {
-        div()
-            .text_size(px(crate::primitives::tokens::type_size::caption()))
-            .line_height(px(crate::primitives::tokens::line_height::caption()))
+        TextRole::Caption
+            .apply(div())
             .text_color(p.text_secondary)
             .flex()
             .child(
@@ -555,9 +528,17 @@ fn pr_preview(ctx: &CardContext, folder: &str, item: &LiveItem) -> AnyElement {
             .children(pr.labels.iter().take(3).map(|label| {
                 let parsed = parse_hex_color(&label.color);
                 let fill = parsed
-                    .map(|c| c.opacity(if p.dark { 0.22 } else { 0.14 }))
+                    .map(|c| {
+                        c.opacity(if p.dark {
+                            opacity::TINT_BLEND
+                        } else {
+                            opacity::TINT_WASH
+                        })
+                    })
                     .unwrap_or(p.chip_fill);
-                let border = parsed.map(|c| c.opacity(0.45)).unwrap_or(colors.badge_ring);
+                let border = parsed
+                    .map(|c| c.opacity(opacity::RING))
+                    .unwrap_or(colors.badge_ring);
                 label_chip(border, Some(fill), p.text, label.name.clone())
             }))
             .when(extra > 0, |this| {
@@ -571,9 +552,8 @@ fn pr_preview(ctx: &CardContext, folder: &str, item: &LiveItem) -> AnyElement {
     });
     let show_comments = !pr.comments_unknown || pr.unresolved_threads > 0;
     let updated = (item.updated_at > 0 && diff.is_none()).then(|| {
-        div()
-            .text_size(px(crate::primitives::tokens::type_size::caption()))
-            .line_height(px(crate::primitives::tokens::line_height::caption()))
+        TextRole::Caption
+            .apply(div())
             .text_color(p.text_secondary)
             .child(format!("Updated {}", ago(item.updated_at, ctx.now)))
     });
@@ -583,10 +563,9 @@ fn pr_preview(ctx: &CardContext, folder: &str, item: &LiveItem) -> AnyElement {
         .gap(px(PREVIEW_GAP))
         .child(header)
         .child(
-            div()
-                .text_size(px(crate::primitives::tokens::type_size::body()))
+            TextRole::Label
+                .apply(div())
                 .line_height(px(crate::primitives::tokens::line_height::PROSE_BODY))
-                .font_weight(FontWeight::SEMIBOLD)
                 .text_color(p.text)
                 .line_clamp(3)
                 .child(item.title.clone()),
@@ -625,9 +604,8 @@ fn pr_preview(ctx: &CardContext, folder: &str, item: &LiveItem) -> AnyElement {
                     ))
                     .when(show_comments, |this| {
                         this.child(
-                            div()
-                                .text_size(px(crate::primitives::tokens::type_size::caption()))
-                                .line_height(px(crate::primitives::tokens::line_height::caption()))
+                            TextRole::Caption
+                                .apply(div())
                                 .text_color(p.text_secondary)
                                 .child(comments_text(pr.comments, pr.unresolved_threads)),
                         )
@@ -700,30 +678,27 @@ fn doc_preview(ctx: &CardContext, item: &LiveItem) -> AnyElement {
                         .child(icon),
                 )
                 .child(
-                    div()
+                    TextRole::Label
+                        .apply(div())
                         .flex_1()
                         .min_w_0()
-                        .text_size(px(crate::primitives::tokens::type_size::body()))
                         .line_height(px(crate::primitives::tokens::line_height::PROSE_BODY))
-                        .font_weight(FontWeight::SEMIBOLD)
                         .text_color(p.text)
                         .line_clamp(2)
                         .child(item.title.clone()),
                 ),
         )
         .child(
-            div()
+            TextRole::Supporting
+                .apply(div())
                 .truncate()
-                .text_size(px(crate::primitives::tokens::type_size::small()))
-                .line_height(px(crate::primitives::tokens::line_height::small()))
                 .text_color(p.text_secondary)
                 .child(doc_meta(item)),
         )
         .children(edited_text(item, ctx.now).map(|text| {
-            div()
+            TextRole::Supporting
+                .apply(div())
                 .truncate()
-                .text_size(px(crate::primitives::tokens::type_size::small()))
-                .line_height(px(crate::primitives::tokens::line_height::small()))
                 .text_color(p.text_secondary)
                 .child(text)
         }))

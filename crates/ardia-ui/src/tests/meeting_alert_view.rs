@@ -1,5 +1,4 @@
 use std::sync::Arc;
-use std::time::Duration;
 
 use ardia_state::{Action, TabId};
 use gpui::TestAppContext;
@@ -34,9 +33,8 @@ fn alert_with_a_calendar_tile(cx: &mut TestAppContext) -> (Browser, TabId) {
         Some(ardia_state::model::TabPin::TILE),
     );
     browser.activate_tab(cx, &page);
-    cx.executor().advance_clock(Duration::from_millis(
-        crate::live::views::ALERT_APPEAR_MS + 1,
-    ));
+    cx.executor()
+        .advance_clock(crate::live::views::ALERT_APPEAR + std::time::Duration::from_millis(1));
     browser.redraw(cx);
     browser.redraw(cx);
     assert!(browser.bounds(cx, "meeting-alert-view").is_some());

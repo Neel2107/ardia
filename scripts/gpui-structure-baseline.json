@@ -182,7 +182,7 @@
     "crates/ardia-telemetry/src/client.rs": 1730,
     "crates/ardia-telemetry/src/native_crash.rs": 1145,
     "crates/ardia-theme/src/profile_theme.rs": 1466,
-    "crates/ardia-theme/src/tokens.rs": 981,
+    "crates/ardia-theme/src/tokens.rs": 982,
     "crates/ardia-ui/src/bookmarks_bar/dialog.rs": 1082,
     "crates/ardia-ui/src/bookmarks_bar/menus.rs": 994,
     "crates/ardia-ui/src/bookmarks_bar/mod.rs": 2035,

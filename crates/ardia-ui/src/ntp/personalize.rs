@@ -16,6 +16,7 @@ use crate::primitives::controls::{IconButton, RadioLook, Segmented, radio, toolt
 use crate::primitives::icons::{Icon, icon};
 use crate::primitives::theme_bridge::hsla;
 use crate::primitives::tokens::space;
+use crate::primitives::tokens::typography::TextRole;
 use crate::window::chrome::Chrome;
 
 pub const INSET: f32 = ardia_theme::tokens::space::XL;
@@ -29,7 +30,6 @@ pub const PANEL_PAD: f32 = ardia_theme::tokens::space::XL;
 pub const SWATCH: f32 = 28.0;
 pub const SWATCH_GAP: f32 = ardia_theme::tokens::space::XS;
 pub const LAYOUT_PREVIEW: f32 = 64.0;
-pub const OFF_OPACITY: f32 = 0.4;
 pub const TITLE: &str = "Make it yours";
 pub const SUBTITLE: &str = "Pick the theme color and layout that feel right for you.";
 pub const LAYOUTS: &str = "Choose how you would like to view your tabs:";
@@ -236,9 +236,8 @@ fn layout_card(
                         .flex()
                         .flex_col()
                         .child(
-                            div()
-                                .text_size(px(crate::primitives::tokens::type_size::small()))
-                                .font_weight(gpui::FontWeight::MEDIUM)
+                            TextRole::SupportingEmphasis
+                                .apply(div())
                                 .text_color(p.text)
                                 .child(title),
                         )
@@ -477,17 +476,10 @@ fn panel(
                 .flex()
                 .flex_col()
                 .gap(px(space::XS))
+                .child(TextRole::Title.apply(div()).text_color(p.text).child(TITLE))
                 .child(
-                    div()
-                        .text_size(px(crate::primitives::tokens::type_size::title()))
-                        .font_weight(gpui::FontWeight::SEMIBOLD)
-                        .text_color(p.text)
-                        .child(TITLE),
-                )
-                .child(
-                    div()
-                        .text_size(px(crate::primitives::tokens::type_size::small()))
-                        .line_height(px(crate::primitives::tokens::line_height::small()))
+                    TextRole::Supporting
+                        .apply(div())
                         .text_color(p.text_secondary)
                         .child(SUBTITLE),
                 ),
@@ -556,7 +548,9 @@ fn panel(
                                 .justify_between()
                                 .child(
                                     div()
-                                        .when(!side_on, |this| this.opacity(OFF_OPACITY))
+                                        .when(!side_on, |this| {
+                                            this.opacity(ardia_theme::tokens::opacity::DIMMED)
+                                        })
                                         .text_size(
                                             px(crate::primitives::tokens::type_size::small()),
                                         )
