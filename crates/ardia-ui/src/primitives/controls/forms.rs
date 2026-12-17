@@ -553,6 +553,11 @@ pub use select::Select;
 
 pub const CHECK_BOX: f32 = 14.;
 pub const CHECK_GLYPH: f32 = 9.;
+
+pub fn check_label_inset() -> f32 {
+    CHECK_BOX + spacing(space::M)
+}
+
 #[derive(IntoElement)]
 pub struct Checkbox {
     id: ElementId,
@@ -609,7 +614,7 @@ impl Checkbox {
             .min_w_0()
             .gap(px(space::XXS))
             .child(self)
-            .child(div().ml(px(CHECK_BOX + spacing(space::M))).child(detail))
+            .child(div().ml(px(check_label_inset())).child(detail))
     }
 
     pub fn mixed(mut self, mixed: bool) -> Self {

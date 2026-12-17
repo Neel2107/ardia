@@ -448,7 +448,7 @@ pub fn filter_lists_page(view: &SettingsWindowView) -> AnyElement {
         .iter()
         .map(|list| {
             row(format!("custom-list:{}", list.id), &p)
-                .title_element(checkbox_title(
+                .check_title(checkbox_title(
                     view,
                     format!("check:list:{}", list.id),
                     list.enabled,
@@ -522,7 +522,7 @@ pub fn filter_lists_page(view: &SettingsWindowView) -> AnyElement {
                         filters_text(list.filters)
                     };
                     row(format!("list:{}", list.id), &p)
-                        .title_element(checkbox_title(
+                        .check_title(checkbox_title(
                             view,
                             format!("check:list:{}", list.id),
                             list.enabled,
