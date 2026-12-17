@@ -1,3 +1,4 @@
+use crate::primitives::tokens::typography::TextRole;
 use std::time::Duration;
 
 use ardia_state::live::github::{CheckTone, summarize_checks};
@@ -246,12 +247,11 @@ fn status_line(
             color,
         ))
         .child(
-            div()
+            TextRole::Supporting
+                .apply(div())
                 .flex_1()
                 .min_w_0()
                 .truncate()
-                .text_size(px(crate::primitives::tokens::type_size::small()))
-                .line_height(px(crate::primitives::tokens::line_height::small()))
                 .text_color(ctx.p.text)
                 .child(text.into()),
         )
@@ -392,12 +392,11 @@ fn pr_preview(ctx: &CardContext, folder: &str, item: &LiveItem) -> AnyElement {
             &colors,
         ))
         .child(
-            div()
+            TextRole::Supporting
+                .apply(div())
                 .flex_1()
                 .min_w_0()
                 .truncate()
-                .text_size(px(crate::primitives::tokens::type_size::small()))
-                .line_height(px(crate::primitives::tokens::line_height::small()))
                 .text_color(p.text_secondary)
                 .child(
                     gpui::StyledText::new(format!("{} · {} #{}", pr.author, pr.repo, pr.number))
@@ -459,12 +458,11 @@ fn pr_preview(ctx: &CardContext, folder: &str, item: &LiveItem) -> AnyElement {
                     colors.failure,
                 ))
                 .child(
-                    div()
+                    TextRole::Supporting
+                        .apply(div())
                         .flex_1()
                         .min_w_0()
                         .truncate()
-                        .text_size(px(crate::primitives::tokens::type_size::small()))
-                        .line_height(px(crate::primitives::tokens::line_height::small()))
                         .text_color(p.text)
                         .child(check.name.clone()),
                 )
@@ -527,9 +525,8 @@ fn pr_preview(ctx: &CardContext, folder: &str, item: &LiveItem) -> AnyElement {
         status_line(ctx, name, color, review_text(review, item.section))
     });
     let diff = (pr.additions > 0 || pr.deletions > 0).then(|| {
-        div()
-            .text_size(px(crate::primitives::tokens::type_size::caption()))
-            .line_height(px(crate::primitives::tokens::line_height::caption()))
+        TextRole::Caption
+            .apply(div())
             .text_color(p.text_secondary)
             .flex()
             .child(
@@ -571,9 +568,8 @@ fn pr_preview(ctx: &CardContext, folder: &str, item: &LiveItem) -> AnyElement {
     });
     let show_comments = !pr.comments_unknown || pr.unresolved_threads > 0;
     let updated = (item.updated_at > 0 && diff.is_none()).then(|| {
-        div()
-            .text_size(px(crate::primitives::tokens::type_size::caption()))
-            .line_height(px(crate::primitives::tokens::line_height::caption()))
+        TextRole::Caption
+            .apply(div())
             .text_color(p.text_secondary)
             .child(format!("Updated {}", ago(item.updated_at, ctx.now)))
     });
@@ -625,9 +621,8 @@ fn pr_preview(ctx: &CardContext, folder: &str, item: &LiveItem) -> AnyElement {
                     ))
                     .when(show_comments, |this| {
                         this.child(
-                            div()
-                                .text_size(px(crate::primitives::tokens::type_size::caption()))
-                                .line_height(px(crate::primitives::tokens::line_height::caption()))
+                            TextRole::Caption
+                                .apply(div())
                                 .text_color(p.text_secondary)
                                 .child(comments_text(pr.comments, pr.unresolved_threads)),
                         )
@@ -712,18 +707,16 @@ fn doc_preview(ctx: &CardContext, item: &LiveItem) -> AnyElement {
                 ),
         )
         .child(
-            div()
+            TextRole::Supporting
+                .apply(div())
                 .truncate()
-                .text_size(px(crate::primitives::tokens::type_size::small()))
-                .line_height(px(crate::primitives::tokens::line_height::small()))
                 .text_color(p.text_secondary)
                 .child(doc_meta(item)),
         )
         .children(edited_text(item, ctx.now).map(|text| {
-            div()
+            TextRole::Supporting
+                .apply(div())
                 .truncate()
-                .text_size(px(crate::primitives::tokens::type_size::small()))
-                .line_height(px(crate::primitives::tokens::line_height::small()))
                 .text_color(p.text_secondary)
                 .child(text)
         }))

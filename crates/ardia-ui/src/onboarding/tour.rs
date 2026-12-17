@@ -1,3 +1,4 @@
+use crate::primitives::tokens::typography::TextRole;
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
@@ -7,8 +8,8 @@ use ardia_state::shortcuts::{Platform, key_text};
 use ardia_theme::motion::Spring;
 use ardia_theme::tokens::{radius, space};
 use gpui::{
-    AnyElement, App, Bounds, FontWeight, Global, IntoElement, ParentElement, Pixels, SharedString,
-    Styled, Window, canvas, div, prelude::*,
+    AnyElement, App, Bounds, Global, IntoElement, ParentElement, Pixels, SharedString, Styled,
+    Window, canvas, div, prelude::*,
 };
 
 use crate::msg::{Emit, Msg};
@@ -599,9 +600,8 @@ pub fn overlay(c: &Chrome, emit: &Emit, window: &mut Window, cx: &mut App) -> Op
         .gap(px(space::M))
         .child(height_probe)
         .child(
-            div()
-                .text_size(px(crate::primitives::tokens::type_size::title()))
-                .font_weight(FontWeight::SEMIBOLD)
+            TextRole::Title
+                .apply(div())
                 .text_color(p.text)
                 .child(stop.title),
         )

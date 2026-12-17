@@ -1,3 +1,4 @@
+use crate::primitives::tokens::typography::TextRole;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -366,10 +367,9 @@ fn check_in(
                 .flex_col()
                 .gap(px(space::XXS))
                 .child(
-                    div()
+                    TextRole::BodyEmphasis
+                        .apply(div())
                         .truncate()
-                        .text_size(px(crate::primitives::tokens::type_size::body()))
-                        .font_weight(FontWeight::MEDIUM)
                         .text_color(layer.p.text)
                         .child(CHECK_IN_TITLE),
                 )
@@ -457,16 +457,14 @@ fn telemetry_ask(
                         .flex_col()
                         .gap(px(space::XXS))
                         .child(
-                            div()
-                                .text_size(px(crate::primitives::tokens::type_size::body()))
-                                .font_weight(FontWeight::MEDIUM)
+                            TextRole::BodyEmphasis
+                                .apply(div())
                                 .text_color(layer.p.text)
                                 .child(ASK_TITLE),
                         )
                         .child(
-                            div()
-                                .text_size(px(crate::primitives::tokens::type_size::caption()))
-                                .line_height(px(crate::primitives::tokens::line_height::caption()))
+                            TextRole::Caption
+                                .apply(div())
                                 .text_color(layer.p.text_secondary)
                                 .child(ask_body_with_link(emit)),
                         ),
@@ -653,9 +651,8 @@ fn postcard(
                         .gap(px(space::M))
                         .cursor_pointer()
                         .child(
-                            div()
-                                .text_size(px(crate::primitives::tokens::type_size::small()))
-                                .font_weight(FontWeight::MEDIUM)
+                            TextRole::SupportingEmphasis
+                                .apply(div())
                                 .text_color(layer.p.tooltip_text)
                                 .child(crate::i18n::t("Latest Release Notes")),
                         )
@@ -786,9 +783,8 @@ fn notes_page(
                         .flex_col()
                         .gap(px(space::XXS))
                         .child(
-                            div()
-                                .text_size(px(crate::primitives::tokens::type_size::body()))
-                                .font_weight(FontWeight::SEMIBOLD)
+                            TextRole::Label
+                                .apply(div())
                                 .text_color(paper_ink)
                                 .child(item.title),
                         )

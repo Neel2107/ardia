@@ -1,3 +1,4 @@
+use crate::primitives::tokens::typography::TextRole;
 use std::time::Duration;
 
 use ardia_state::live::LiveState;
@@ -233,9 +234,8 @@ pub fn calendar_preview(
         .mb(px(space::M))
         .mt(px(-space::XXS))
         .child(
-            div()
-                .text_size(px(crate::primitives::tokens::type_size::body()))
-                .font_weight(FontWeight::SEMIBOLD)
+            TextRole::Label
+                .apply(div())
                 .text_color(p.text)
                 .child(crate::i18n::t("Today")),
         )
@@ -347,7 +347,7 @@ pub fn calendar_preview(
                             .flex()
                             .flex_col()
                             .gap(px(space::XXS))
-                            .child(div().truncate().text_size(px(crate::primitives::tokens::type_size::body())).font_weight(FontWeight::MEDIUM).text_color(p.text).child(super::alert_title(e).to_owned()))
+                            .child(TextRole::BodyEmphasis.apply(div()).truncate().text_color(p.text).child(super::alert_title(e).to_owned()))
                             .child(
                                 div()
                                     .truncate()
@@ -483,10 +483,9 @@ pub fn meeting_time_label(
     let countdown = meeting_countdown(end, now);
     let label = countdown.label?;
     Some(
-        div()
+        TextRole::CaptionStrong
+            .apply(div())
             .mr(px(space::XS))
-            .text_size(px(crate::primitives::tokens::type_size::caption()))
-            .font_weight(FontWeight::SEMIBOLD)
             .text_color(if countdown.urgent {
                 p.destructive
             } else {
@@ -655,13 +654,12 @@ pub fn meeting_alert(
                             .bg(hex_color(&event.color)),
                     )
                     .child(
-                        div()
+                        TextRole::CaptionEmphasis
+                            .apply(div())
                             .flex_1()
                             .min_w_0()
                             .truncate()
                             .flex()
-                            .text_size(px(crate::primitives::tokens::type_size::caption()))
-                            .font_weight(FontWeight::MEDIUM)
                             .text_color(if running {
                                 p.destructive
                             } else {
@@ -688,10 +686,8 @@ pub fn meeting_alert(
                     .flex_col()
                     .gap(px(space::XXS))
                     .child(
-                        div()
-                            .text_size(px(crate::primitives::tokens::type_size::title()))
-                            .line_height(px(crate::primitives::tokens::line_height::title()))
-                            .font_weight(FontWeight::SEMIBOLD)
+                        TextRole::Title
+                            .apply(div())
                             .text_color(p.text)
                             .line_clamp(2)
                             .child(super::alert_title(&event).to_owned()),

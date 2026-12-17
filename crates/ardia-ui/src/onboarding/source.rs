@@ -1,4 +1,5 @@
 use crate::primitives::controls::flow_buttons;
+use crate::primitives::tokens::typography::TextRole;
 mod picker;
 mod transfer;
 
@@ -10,8 +11,8 @@ use std::time::{Duration, Instant};
 
 use ardia_theme::tokens::{radius, space};
 use gpui::{
-    AnyElement, Context, FontWeight, Image, ImageFormat, IntoElement, ParentElement, SharedString,
-    Styled, div, img, prelude::*,
+    AnyElement, Context, Image, ImageFormat, IntoElement, ParentElement, SharedString, Styled, div,
+    img, prelude::*,
 };
 
 use super::OnboardingWindowView;
@@ -922,10 +923,9 @@ impl OnboardingWindowView {
                             self.browser_mark(Some(t), PICK_MARK, &ink)
                         })
                         .child(
-                            div()
+                            TextRole::Caption
+                                .apply(div())
                                 .whitespace_nowrap()
-                                .text_size(px(crate::primitives::tokens::type_size::caption()))
-                                .line_height(px(crate::primitives::tokens::line_height::caption()))
                                 .text_color(ink.subtitle)
                                 .child(SharedString::from(t.name.clone())),
                         )
@@ -994,9 +994,8 @@ impl OnboardingWindowView {
                                 .items_center()
                                 .gap(px(space::S))
                                 .child(
-                                    div()
-                                        .text_size(px(crate::primitives::tokens::type_size::body()))
-                                        .font_weight(FontWeight::MEDIUM)
+                                    TextRole::BodyEmphasis
+                                        .apply(div())
                                         .text_color(ink.title)
                                         .child(SharedString::from(title.clone())),
                                 )
@@ -1006,14 +1005,13 @@ impl OnboardingWindowView {
                                 .into_any_element()
                         });
                         let texts = texts.iter().map(|(text, o)| {
-                            div()
+                            TextRole::Supporting
+                                .apply(div())
                                 .absolute()
                                 .top_0()
                                 .left_0()
                                 .right_0()
                                 .opacity(*o)
-                                .text_size(px(crate::primitives::tokens::type_size::small()))
-                                .line_height(px(crate::primitives::tokens::line_height::small()))
                                 .text_center()
                                 .text_color(ink.row_subtitle)
                                 .child(SharedString::from(text.clone()))

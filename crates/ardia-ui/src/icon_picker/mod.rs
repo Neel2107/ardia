@@ -1,14 +1,15 @@
 pub mod emoji;
 pub mod symbols;
 
+use crate::primitives::tokens::typography::TextRole;
 use std::sync::Arc;
 use std::time::Duration;
 
 use ardia_theme::tokens::{icon_button, radius, space};
 use gpui::{
-    Animation, AnimationExt, App, Context, Entity, EventEmitter, FocusHandle, Focusable,
-    FontWeight, Hsla, IntoElement, MouseButton, ParentElement, Render, ScrollHandle, SharedString,
-    Styled, Subscription, Window, div, point, prelude::*,
+    Animation, AnimationExt, App, Context, Entity, EventEmitter, FocusHandle, Focusable, Hsla,
+    IntoElement, MouseButton, ParentElement, Render, ScrollHandle, SharedString, Styled,
+    Subscription, Window, div, point, prelude::*,
 };
 
 use crate::host::UiHost;
@@ -509,13 +510,11 @@ impl IconPickerView {
                     .top(px(*top))
                     .w(px(tokens::GRID_WIDTH));
                 match row {
-                    GridRow::Title(title) => placed
+                    GridRow::Title(title) => TextRole::CaptionStrong
+                        .apply(placed)
                         .h(px(tokens::HEADER))
                         .pt(px(space::ML))
                         .pl(px(space::XS))
-                        .text_size(px(crate::primitives::tokens::type_size::caption()))
-                        .line_height(px(crate::primitives::tokens::line_height::caption()))
-                        .font_weight(FontWeight::SEMIBOLD)
                         .text_color(p.text_secondary)
                         .child(*title)
                         .into_any_element(),

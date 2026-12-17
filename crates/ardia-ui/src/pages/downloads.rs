@@ -1,3 +1,4 @@
+use crate::primitives::tokens::typography::TextRole;
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -11,9 +12,9 @@ use ardia_state::{Action, BrowserState, TabId, WindowId};
 use ardia_theme::layout::panel;
 use ardia_theme::tokens::icon_button;
 use gpui::{
-    AnyElement, App, ClickEvent, ElementId, Entity, FontWeight, IntoElement, MouseButton,
-    ObjectFit, ParentElement, Pixels, Point, RenderOnce, SharedString, Styled, Window, anchored,
-    deferred, div, img, prelude::*,
+    AnyElement, App, ClickEvent, ElementId, Entity, IntoElement, MouseButton, ObjectFit,
+    ParentElement, Pixels, Point, RenderOnce, SharedString, Styled, Window, anchored, deferred,
+    div, img, prelude::*,
 };
 
 use super::history_model::{host_label, matches_query};
@@ -756,10 +757,8 @@ fn download_card(ctx: &Ctx, download: &Download) -> AnyElement {
                 .flex_col()
                 .gap(px(CARD_TEXT_GAP))
                 .child(
-                    div()
-                        .text_size(px(crate::primitives::tokens::type_size::body()))
-                        .line_height(px(crate::primitives::tokens::line_height::body()))
-                        .font_weight(FontWeight::MEDIUM)
+                    TextRole::BodyEmphasis
+                        .apply(div())
                         .text_color(if exists { p.text } else { p.text_secondary })
                         .when(!exists, |this| this.line_through())
                         .child(filename.truncate()),
@@ -787,10 +786,9 @@ fn download_card(ctx: &Ctx, download: &Download) -> AnyElement {
                     ))
                 })
                 .child(
-                    div()
+                    TextRole::Supporting
+                        .apply(div())
                         .truncate()
-                        .text_size(px(crate::primitives::tokens::type_size::small()))
-                        .line_height(px(crate::primitives::tokens::line_height::small()))
                         .text_color(status_ink)
                         .child(download_status(download, exists)),
                 ),

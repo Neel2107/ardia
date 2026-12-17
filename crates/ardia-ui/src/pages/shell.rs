@@ -1,7 +1,8 @@
+use crate::primitives::tokens::typography::TextRole;
 use crate::scale::px;
 use gpui::{
-    AnyElement, App, ElementId, Entity, FontWeight, IntoElement, ParentElement, SharedString,
-    Styled, Window, div, prelude::*,
+    AnyElement, App, ElementId, Entity, IntoElement, ParentElement, SharedString, Styled, Window,
+    div, prelude::*,
 };
 
 use crate::look::Palette;
@@ -52,13 +53,12 @@ pub fn page_header(
         .items_center()
         .gap(px(PAGE_TOOLBAR_GAP))
         .child(
-            div()
+            TextRole::Display
+                .apply(div())
                 .w(px(PAGE_SIDE_WIDTH))
                 .whitespace_nowrap()
                 .relative()
                 .top(px(PAGE_TITLE_NUDGE))
-                .text_size(px(crate::primitives::tokens::type_size::display()))
-                .font_weight(FontWeight::SEMIBOLD)
                 .text_color(p.text)
                 .child(crate::i18n::t(title)),
         )

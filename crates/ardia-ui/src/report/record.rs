@@ -1,3 +1,4 @@
+use crate::primitives::tokens::typography::TextRole;
 use std::sync::Arc;
 
 use gpui::{
@@ -158,11 +159,10 @@ fn recorded_row(
                     .items_center()
                     .gap(px(space::M))
                     .child(
-                        div()
+                        TextRole::Label
+                            .apply(div())
                             .flex_1()
                             .min_w_0()
-                            .text_size(px(crate::primitives::tokens::type_size::body()))
-                            .font_weight(FontWeight::SEMIBOLD)
                             .text_color(p.text)
                             .child(summary),
                     )
@@ -214,9 +214,8 @@ fn recorded_row(
                 .flex()
                 .flex_col()
                 .child(
-                    div()
-                        .text_size(px(crate::primitives::tokens::type_size::body()))
-                        .font_weight(FontWeight::SEMIBOLD)
+                    TextRole::Label
+                        .apply(div())
                         .text_color(p.text)
                         .child(summary),
                 )

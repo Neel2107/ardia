@@ -1,9 +1,8 @@
 use crate::content::toolbar::page_host_label;
+use crate::primitives::tokens::typography::TextRole;
 use crate::scale::px;
 use ardia_state::tabs::{SecurityState, Tab};
-use gpui::{
-    AnyElement, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*,
-};
+use gpui::{AnyElement, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
 
 use crate::look::Palette;
 use crate::primitives::controls::IconButton;
@@ -158,12 +157,11 @@ pub fn page_label(c: &Chrome, tab: &Tab, hovered: bool) -> AnyElement {
             .items_center()
             .overflow_hidden()
             .child(
-                div()
+                TextRole::BodyEmphasis
+                    .apply(div())
                     .flex_none()
                     .max_w(gpui::relative(HOST_MAX_SHARE))
                     .truncate()
-                    .text_size(px(crate::primitives::tokens::type_size::body()))
-                    .font_weight(FontWeight::MEDIUM)
                     .text_color(p.text)
                     .child(SharedString::from(host.clone())),
             )

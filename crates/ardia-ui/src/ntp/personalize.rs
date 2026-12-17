@@ -1,4 +1,5 @@
 use crate::primitives::a11y::Accessible;
+use crate::primitives::tokens::typography::TextRole;
 use crate::scale::px;
 use ardia_state::model::{SidebarSide, TabLayout};
 use ardia_state::settings::SettingsPatch;
@@ -236,9 +237,8 @@ fn layout_card(
                         .flex()
                         .flex_col()
                         .child(
-                            div()
-                                .text_size(px(crate::primitives::tokens::type_size::small()))
-                                .font_weight(gpui::FontWeight::MEDIUM)
+                            TextRole::SupportingEmphasis
+                                .apply(div())
                                 .text_color(p.text)
                                 .child(title),
                         )
@@ -477,17 +477,10 @@ fn panel(
                 .flex()
                 .flex_col()
                 .gap(px(space::XS))
+                .child(TextRole::Title.apply(div()).text_color(p.text).child(TITLE))
                 .child(
-                    div()
-                        .text_size(px(crate::primitives::tokens::type_size::title()))
-                        .font_weight(gpui::FontWeight::SEMIBOLD)
-                        .text_color(p.text)
-                        .child(TITLE),
-                )
-                .child(
-                    div()
-                        .text_size(px(crate::primitives::tokens::type_size::small()))
-                        .line_height(px(crate::primitives::tokens::line_height::small()))
+                    TextRole::Supporting
+                        .apply(div())
                         .text_color(p.text_secondary)
                         .child(SUBTITLE),
                 ),

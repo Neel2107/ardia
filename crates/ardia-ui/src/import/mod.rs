@@ -3,6 +3,7 @@ pub mod steps;
 
 pub use engine_offer::{OfferedEngine, offered_engine};
 
+use crate::primitives::tokens::typography::TextRole;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -1002,10 +1003,9 @@ fn choose_body(view: &ImportWindowView) -> gpui::AnyElement {
                     div()
                         .mt(px(space::XXL))
                         .child(
-                            div()
+                            TextRole::Label
+                                .apply(div())
                                 .mb(px(space::M))
-                                .text_size(px(TypeSize::Body.points()))
-                                .font_weight(FontWeight::SEMIBOLD)
                                 .child(crate::i18n::t("What to import")),
                         )
                         .child(div().flex().flex_wrap().gap(px(space::XL)).children(
@@ -1073,7 +1073,8 @@ fn monogram(name: &str, p: &crate::look::Palette) -> gpui::AnyElement {
         .next()
         .map_or_else(|| "?".to_owned(), |c| c.to_uppercase().collect());
     let _ = p;
-    div()
+    TextRole::Label
+        .apply(div())
         .flex_none()
         .size(px(AVATAR))
         .rounded_full()
@@ -1083,8 +1084,6 @@ fn monogram(name: &str, p: &crate::look::Palette) -> gpui::AnyElement {
         .flex()
         .items_center()
         .justify_center()
-        .text_size(px(TypeSize::Body.points()))
-        .font_weight(FontWeight::SEMIBOLD)
         .text_color(crate::primitives::theme_bridge::hsla(
             ardia_theme::RgbaColor::WHITE,
         ))
@@ -1681,10 +1680,9 @@ fn done_body(
                 p,
             ))
             .child(
-                div()
+                TextRole::Label
+                    .apply(div())
                     .mb(px(space::S))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_size(px(TypeSize::Body.points()))
                     .child(crate::i18n::t("Some import steps failed:")),
             )
             .children(failed.into_iter().map(|line| {

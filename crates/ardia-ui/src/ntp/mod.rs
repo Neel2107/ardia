@@ -3,6 +3,7 @@ pub mod motion;
 pub mod personalize;
 pub mod power_up;
 
+use crate::primitives::tokens::typography::TextRole;
 use std::sync::{Arc, OnceLock};
 
 use crate::omnibox::CommandPanel;
@@ -384,17 +385,15 @@ fn incognito_heading(c: &Chrome, bar: Rect) -> AnyElement {
                         .child(icon(Icon::Incognito, HEADING_ICON, c.p.text)),
                 )
                 .child(
-                    div()
+                    TextRole::Hero
+                        .apply(div())
                         .id("ntp-incognito-title")
                         .debug_selector(|| "ntp-incognito-title".into())
                         .a11y(crate::primitives::a11y::Role::Heading, "Incognito")
-                        .text_size(px(crate::primitives::tokens::type_size::hero()))
-                        .line_height(px(ardia_theme::tokens::DISPLAY_LINE_HEIGHT))
                         .when(compact, |this| {
                             this.text_size(px(crate::primitives::tokens::type_size::large()))
                                 .line_height(px(HEADING_ICON_HEIGHT))
                         })
-                        .font_weight(gpui::FontWeight::BOLD)
                         .text_color(c.p.text)
                         .child(crate::i18n::t("Incognito")),
                 ),

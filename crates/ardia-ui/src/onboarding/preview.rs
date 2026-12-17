@@ -1,5 +1,6 @@
 mod desktop;
 
+use crate::primitives::tokens::typography::TextRole;
 use std::time::{Duration, Instant};
 
 use crate::sidebar::motion_clock;
@@ -366,9 +367,8 @@ impl OnboardingWindowView {
                 .opacity(if on { 1.0 } else { 0.45 })
                 .child(icon(glyph, 13., ink.title))
                 .child(
-                    div()
-                        .text_size(px(crate::primitives::tokens::type_size::small()))
-                        .font_weight(FontWeight::MEDIUM)
+                    TextRole::SupportingEmphasis
+                        .apply(div())
                         .text_color(ink.title)
                         .child(label),
                 )
