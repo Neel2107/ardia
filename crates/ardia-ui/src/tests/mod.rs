@@ -165,6 +165,7 @@ mod split_cases;
 mod split_pane_handle;
 mod split_pane_replace;
 mod split_toggle;
+mod sidebar_peek_dock;
 mod split_unsplit_origins;
 mod split_zero_frame;
 mod stationary_dock;
