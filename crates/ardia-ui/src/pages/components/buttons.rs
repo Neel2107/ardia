@@ -1,10 +1,10 @@
 use super::*;
 use crate::primitives::controls::{
-    ActionTile, ActionTileSize, Badge, BadgeSize, BadgeTone, ButtonKind, CloseButton, IconButton,
-    KEY_CAP_HEIGHT, KeyCap, Notice, NoticeTone, PUSH_HEIGHT, PillButton, PushButton,
-    STEPPER_HEIGHT, STEPPER_WIDTH, StepperButton, floating_plate,
+    ActionTile, ActionTileSize, Badge, BadgeShape, BadgeSize, BadgeTone, ButtonKind, CloseButton,
+    IconButton, KEY_CAP_HEIGHT, KeyCap, LinkSize, Notice, NoticeTone, PUSH_HEIGHT, PillButton,
+    PushButton, STEPPER_HEIGHT, STEPPER_WIDTH, StepperButton, floating_plate,
 };
-use crate::primitives::shapes::{Divider, HoverSlot, IconTile, IconTileSize};
+use crate::primitives::shapes::{Avatar, Divider, HoverSlot, IconTile, IconTileSize, avatar};
 use ardia_theme::tokens::{icon_button, pill_height};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -21,6 +21,7 @@ fn push_examples(state: ButtonState, p: &Palette, cx: &Context<Gallery>) -> Div 
         ("Destructive", "Remove", ButtonKind::Destructive),
         ("Link", "View details", ButtonKind::Link),
         ("Destructive link", "Delete", ButtonKind::DestructiveLink),
+        ("Quiet link", "Show site details", ButtonKind::QuietLink),
     ];
     let controls = row()
         .justify_around()
@@ -291,15 +292,75 @@ fn badge_examples(p: &Palette) -> Div {
             p,
         )
     }));
+    let custom = BadgeTone::Custom {
+        fill: p.success.opacity(ardia_theme::tokens::opacity::TINT_WASH),
+        ink: p.text,
+    };
+    let tags = row()
+        .justify_around()
+        .child(sample(
+            "Scrim tag",
+            Badge::new("0:42", p)
+                .tone(BadgeTone::Scrim)
+                .size(BadgeSize::Xs)
+                .tag(),
+            p,
+        ))
+        .child(sample(
+            "Custom ringed tag",
+            Badge::new("bug", p)
+                .tone(custom)
+                .size(BadgeSize::Xs)
+                .tag()
+                .ring(p.success.opacity(ardia_theme::tokens::opacity::RING)),
+            p,
+        ))
+        .child(sample(
+            "Capsule",
+            Badge::new("New", p).tone(BadgeTone::Accent).capsule(),
+            p,
+        ));
     group(
         p,
         "Badges",
         format!(
-            "Small {} pt  ·  Medium {} pt",
+            "Extra small {} pt  ·  Small {} pt  ·  Medium {} pt  ·  {:?} and {:?} corners",
+            BadgeSize::Xs.metrics().0,
             BadgeSize::S.metrics().0,
-            BadgeSize::M.metrics().0
+            BadgeSize::M.metrics().0,
+            BadgeShape::Capsule,
+            BadgeShape::Tag
         ),
-        controls,
+        stack().gap(px(space::L)).child(controls).child(tags),
+    )
+}
+
+fn caption_link_examples(p: &Palette, cx: &Context<Gallery>) -> Div {
+    let links = [
+        ("Caption link", ButtonKind::Link, LinkSize::Caption),
+        (
+            "Quiet caption link",
+            ButtonKind::QuietLink,
+            LinkSize::Caption,
+        ),
+        ("Quiet small link", ButtonKind::QuietLink, LinkSize::Small),
+    ];
+    group(
+        p,
+        "Link sizes",
+        "Small and caption links  ·  Accent and quiet ink",
+        row()
+            .justify_around()
+            .children(links.map(|(name, kind, size)| {
+                sample(
+                    name,
+                    PushButton::new(name, "Read the sync guide", p)
+                        .kind(kind)
+                        .link_size(size)
+                        .on_click(Gallery::activate(cx, name)),
+                    p,
+                )
+            })),
     )
 }
 
@@ -488,6 +549,7 @@ impl Gallery {
             .gap(px(space::XXL))
             .child(self.button_states(p, cx))
             .child(push_examples(self.button_state, p, cx))
+            .child(caption_link_examples(p, cx))
             .child(pill_examples(self.button_state, p, cx))
             .child(bar_examples(self.button_state, look, cx))
             .child(compact_examples(self.button_state, p, cx))
@@ -511,6 +573,15 @@ impl Gallery {
                     .children(
                         [IconTileSize::M, IconTileSize::L]
                             .map(|size| IconTile::new(Icon::Globe, p).size(size)),
+                    )
+                    .child(Divider::vertical(p).length(space::HUGE))
+                    .child(Avatar::new("OD", p))
+                    .child(
+                        Avatar::new("W", p)
+                            .side(IconTileSize::L.metrics().0)
+                            .fill(p.accent)
+                            .ink(p.on_accent)
+                            .ring(avatar::STACK_RING, p.panel),
                     )
                     .child(Divider::vertical(p).length(space::HUGE))
                     .child(

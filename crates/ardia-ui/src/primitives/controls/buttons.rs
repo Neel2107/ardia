@@ -1048,15 +1048,18 @@ impl CloseButton {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum BadgeTone {
     Neutral,
     Accent,
     Chip,
+    Scrim,
+    Custom { fill: Hsla, ink: Hsla },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BadgeSize {
+    Xs,
     S,
     M,
 }
@@ -1064,6 +1067,11 @@ pub enum BadgeSize {
 impl BadgeSize {
     pub const fn metrics(self) -> (f32, TypeSize, FontWeight) {
         match self {
+            BadgeSize::Xs => (
+                TypeSize::Tiny.base_line_height(),
+                TypeSize::Tiny,
+                FontWeight::SEMIBOLD,
+            ),
             BadgeSize::S => (14.0, TypeSize::Badge, FontWeight::BOLD),
             BadgeSize::M => (18.0, TypeSize::Tiny, FontWeight::SEMIBOLD),
         }
@@ -1075,35 +1083,11 @@ pub fn badge_look(p: &Palette, tone: BadgeTone) -> (Hsla, Hsla) {
         BadgeTone::Accent => (p.accent, p.on_accent),
         BadgeTone::Chip => (p.chip_fill, p.text_secondary),
         BadgeTone::Neutral => (p.badge_fill, p.text_tab),
-    }
-}
-
-#[derive(IntoElement)]
-pub struct Badge {
-    text: SharedString,
-    tone: BadgeTone,
-    size: BadgeSize,
-    p: Palette,
-}
-
-impl Badge {
-    pub fn new(text: impl Into<SharedString>, p: &Palette) -> Self {
-        Badge {
-            text: text.into(),
-            tone: BadgeTone::Neutral,
-            size: BadgeSize::M,
-            p: *p,
-        }
-    }
-
-    pub fn tone(mut self, tone: BadgeTone) -> Self {
-        self.tone = tone;
-        self
-    }
-
-    pub fn small(mut self) -> Self {
-        self.size = BadgeSize::S;
-        self
+        BadgeTone::Scrim => (
+            p.scrim,
+            crate::primitives::theme_bridge::hsla(ardia_theme::tokens::media::FOREGROUND),
+        ),
+        BadgeTone::Custom { fill, ink } => (fill, ink),
     }
 }
 
@@ -1111,6 +1095,7 @@ mod action_tile;
 #[cfg(test)]
 mod action_tile_tests;
 mod badge_face;
+pub use badge_face::{BADGE_RING_WIDTH, Badge, BadgeShape};
 mod bar;
 #[cfg(test)]
 mod keyboard_tests;
@@ -1207,11 +1192,32 @@ pub enum ButtonKind {
     Destructive,
     Link,
     DestructiveLink,
+    QuietLink,
 }
 
 impl ButtonKind {
     pub const fn is_link(self) -> bool {
-        matches!(self, ButtonKind::Link | ButtonKind::DestructiveLink)
+        matches!(
+            self,
+            ButtonKind::Link | ButtonKind::DestructiveLink | ButtonKind::QuietLink
+        )
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum LinkSize {
+    #[default]
+    Small,
+    Caption,
+}
+
+impl LinkSize {
+    pub const fn role(self) -> crate::primitives::tokens::typography::TextRole {
+        use crate::primitives::tokens::typography::TextRole;
+        match self {
+            LinkSize::Small => TextRole::Supporting,
+            LinkSize::Caption => TextRole::CaptionEmphasis,
+        }
     }
 }
 
@@ -1241,14 +1247,14 @@ pub fn push_look(p: &Palette, kind: ButtonKind) -> PushLook {
             pressed: Some(p.text.opacity(0.8)),
             ink: p.on_go,
         },
-        ButtonKind::Link | ButtonKind::DestructiveLink => PushLook {
+        ButtonKind::Link | ButtonKind::DestructiveLink | ButtonKind::QuietLink => PushLook {
             rest: None,
             hover: None,
             pressed: None,
-            ink: if kind == ButtonKind::DestructiveLink {
-                p.panel_text.destructive
-            } else {
-                p.panel_text.link
+            ink: match kind {
+                ButtonKind::DestructiveLink => p.panel_text.destructive,
+                ButtonKind::QuietLink => p.panel_text.supporting,
+                _ => p.panel_text.link,
             },
         },
     }
@@ -1261,6 +1267,7 @@ pub struct PushButton {
     kind: ButtonKind,
     glyph: Option<Icon>,
     height: f32,
+    link_size: LinkSize,
     activity: ButtonActivity,
     tip: Option<SharedString>,
     p: Palette,
@@ -1307,6 +1314,7 @@ impl PushButton {
             kind: ButtonKind::Plain,
             glyph: None,
             height: PUSH_HEIGHT,
+            link_size: LinkSize::Small,
             activity: ButtonActivity::default(),
             tip: None,
             p: *p,
@@ -1327,6 +1335,25 @@ impl PushButton {
     pub fn height(mut self, height: f32) -> Self {
         self.height = height;
         self
+    }
+
+    pub fn link_size(mut self, size: LinkSize) -> Self {
+        self.link_size = size;
+        self
+    }
+
+    pub fn caption(self) -> Self {
+        self.link_size(LinkSize::Caption)
+    }
+
+    pub fn text_metrics(&self) -> (f32, Option<FontWeight>) {
+        if self.kind.is_link() {
+            let (size, _, weight) = self.link_size.role().metrics();
+            let weight = (self.link_size != LinkSize::Small).then_some(weight);
+            (size, weight)
+        } else {
+            (TypeSize::Body.points(), None)
+        }
     }
 
     pub fn tooltip(mut self, text: impl Into<SharedString>) -> Self {
@@ -1355,6 +1382,7 @@ impl PushButton {
 
 impl PushButton {
     fn stock(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let (text_size, text_weight) = self.text_metrics();
         let enabled = self.activity.enabled();
         let kind = self.kind;
         let look = push_look(&self.p, kind);
@@ -1392,12 +1420,8 @@ impl PushButton {
             .gap(px(space::XS))
             .when(!link, |this| this.h(px(self.height)).px(px(space::ML)))
             .children(layers)
-            .text_size(px(if link {
-                TypeSize::Small
-            } else {
-                TypeSize::Body
-            }
-            .points()))
+            .text_size(px(text_size))
+            .when_some(text_weight, |this, weight| this.font_weight(weight))
             .text_color(look.ink)
             .whitespace_nowrap()
             .when(underline, |this| this.underline())
@@ -1700,6 +1724,27 @@ mod tests {
     }
 
     #[test]
+    fn quiet_and_caption_links_keep_the_link_shell() {
+        for p in palettes() {
+            let quiet = push_look(&p, ButtonKind::QuietLink);
+            assert_eq!((quiet.rest, quiet.hover, quiet.pressed), (None, None, None));
+            assert_eq!(quiet.ink, p.panel_text.supporting);
+            assert!(ButtonKind::QuietLink.is_link());
+            let link = PushButton::new("l", "Learn more", &p).kind(ButtonKind::Link);
+            assert_eq!(link.text_metrics(), (TypeSize::Small.points(), None));
+            let caption = PushButton::new("l", "Learn more", &p)
+                .kind(ButtonKind::QuietLink)
+                .caption();
+            assert_eq!(
+                caption.text_metrics(),
+                (TypeSize::Caption.points(), Some(FontWeight::MEDIUM))
+            );
+            let plain = PushButton::new("b", "Done", &p).caption();
+            assert_eq!(plain.text_metrics(), (TypeSize::Body.points(), None));
+        }
+    }
+
+    #[test]
     fn pills_pick_their_fill_by_tone_and_state() {
         for p in palettes() {
             assert_eq!(
@@ -1821,7 +1866,48 @@ mod tests {
                 badge_look(&p, BadgeTone::Chip),
                 (p.chip_fill, p.text_secondary)
             );
+            assert_eq!(
+                badge_look(&p, BadgeTone::Scrim),
+                (
+                    p.scrim,
+                    crate::primitives::theme_bridge::hsla(ardia_theme::tokens::media::FOREGROUND)
+                )
+            );
+            assert_eq!(
+                badge_look(
+                    &p,
+                    BadgeTone::Custom {
+                        fill: p.warning,
+                        ink: p.text
+                    }
+                ),
+                (p.warning, p.text)
+            );
         }
+    }
+
+    #[test]
+    fn badge_shapes_rings_and_extra_small_size() {
+        assert_eq!(
+            BadgeSize::Xs.metrics(),
+            (13.0, TypeSize::Tiny, FontWeight::SEMIBOLD)
+        );
+        for p in palettes() {
+            let pill = Badge::new("3", &p);
+            assert_eq!(pill.corner(), 9.0);
+            assert_eq!(pill.ring_color(), None);
+            assert_eq!(Badge::new("3", &p).tag().capsule().corner(), 9.0);
+            let tag = Badge::new("0:42", &p)
+                .size(BadgeSize::Xs)
+                .tone(BadgeTone::Scrim)
+                .tag()
+                .ring(p.card);
+            assert_eq!(tag.corner(), radius::badge());
+            assert_eq!(tag.ring_color(), Some(p.card));
+            assert_eq!(tag.colors(), badge_look(&p, BadgeTone::Scrim));
+            assert_eq!(Badge::new("1", &p).small().corner(), 7.0);
+        }
+        assert_eq!(BADGE_RING_WIDTH, 1.0);
     }
 
     #[test]
