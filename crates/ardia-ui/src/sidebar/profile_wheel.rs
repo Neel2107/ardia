@@ -36,8 +36,7 @@ const PROFILE_TINT: f32 = 0.45;
 const ACTIVE_DOT: f32 = 4.0;
 pub const VEIL_REACH: (f32, f32) = (220.0, 300.0);
 pub const VEIL_BLUR: f32 = 16.0;
-const PEEK_BLUR: f32 = 10.0;
-const PEEK_REACH: f32 = 400.0;
+pub const PEEK_BLUR: f32 = 10.0;
 const STAGGER: f32 = 0.016;
 const OPEN_AFTER: Duration = Duration::from_millis(50);
 const CLOSE_AFTER: Duration = Duration::from_millis(160);
@@ -370,7 +369,6 @@ struct Magnify {
     child: AnyElement,
     scale: f32,
     pivot: (f32, f32),
-    blur: f32,
 }
 
 impl Element for Magnify {
@@ -420,24 +418,8 @@ impl Element for Magnify {
         cx: &mut gpui::App,
     ) {
         let origin = self.origin(bounds);
-        let (scale, blur) = (self.scale, self.blur);
         let child = &mut self.child;
-        let mut draw = |window: &mut gpui::Window| {
-            window.with_scale(origin, scale, |window| child.paint(window, cx))
-        };
-        if blur < 0.25 {
-            return draw(window);
-        }
-        let room = px(blur * 2.0);
-        let area = gpui::Bounds::new(
-            point(bounds.origin.x - room, bounds.origin.y - room),
-            gpui::size(
-                bounds.size.width + room * 2.0,
-                bounds.size.height + room * 2.0,
-            ),
-        );
-        let reach = gpui::size(px(PEEK_REACH), px(PEEK_REACH));
-        window.with_focus_blur(area, bounds.center(), reach, px(blur), draw);
+        window.with_scale(origin, self.scale, |window| child.paint(window, cx));
     }
 }
 
@@ -665,12 +647,14 @@ pub fn wheel(
             .left(px(at.0 - x0 - base / 2.0))
             .top(px(at.1 - y0 - base / 2.0))
             .size(px(base))
-            .child(Magnify {
-                child: picture.into_any_element(),
-                scale: 1.0 + swell[i],
-                pivot,
-                blur: PEEK_BLUR * haze,
-            });
+            .child(crate::primitives::edge_fade::uniform_blur(
+                Magnify {
+                    child: picture.into_any_element(),
+                    scale: 1.0 + swell[i],
+                    pivot,
+                },
+                PEEK_BLUR * haze,
+            ));
         if !open || s.opacity < 0.35 {
             return tile.into_any_element();
         }

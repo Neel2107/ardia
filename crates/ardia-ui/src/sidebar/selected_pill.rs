@@ -25,6 +25,7 @@ pub const GAP: f32 = ardia_theme::tokens::space::S;
 pub const ICON: f32 = 16.0;
 pub const PAD_LEFT: f32 = 10.0;
 pub const PAD_RIGHT: f32 = 9.0;
+const PILL_WHEEL_FADE: f32 = 0.5;
 pub const ICON_GAP: f32 = ardia_theme::tokens::space::S;
 pub const ARROW: f32 = 10.0;
 pub const ENTER_SCALE_RISE: f32 = 13.0;
@@ -453,6 +454,10 @@ pub fn selected_row_pill(c: &Chrome) -> Option<AnyElement> {
     let y = resting_top - f32::from(view.origin.y) + pose.travel * scale;
     let marks = row_look::row_marks(c.state, &tab);
     let favicon = c.favicon(&tab);
+    let veil = crate::sidebar::profile_wheel::veil(
+        c.window.id.as_str(),
+        crate::sidebar::motion_clock::now(),
+    );
     let reveal_handle = handle;
     let reveal_key = window_key;
     let reveal_tab = listed.unwrap_or_else(|| tab.id.clone());
@@ -462,7 +467,7 @@ pub fn selected_row_pill(c: &Chrome) -> Option<AnyElement> {
                 crate::bookmarks_bar::drop_on_floating_sidebar(c),
             )
         })
-        .opacity(pose.opacity)
+        .opacity(pose.opacity * (1.0 - PILL_WHEEL_FADE * veil))
         .scale(pose.scale)
         .on_click(move |_, window, _| {
             ardia_telemetry::counts::count("selected_row_pill_presses");
@@ -488,13 +493,12 @@ pub fn selected_row_pill(c: &Chrome) -> Option<AnyElement> {
                                 .w(gpui::px(clip_width))
                                 .h(view.size.height)
                                 .overflow_hidden()
-                                .child(
-                                    div()
-                                        .absolute()
-                                        .left(gpui::px(x))
-                                        .top(gpui::px(y))
-                                        .child(face),
-                                ),
+                                .child(div().absolute().left(gpui::px(x)).top(gpui::px(y)).child(
+                                    crate::primitives::edge_fade::uniform_blur(
+                                        face,
+                                        veil * crate::sidebar::profile_wheel::PEEK_BLUR,
+                                    ),
+                                )),
                         ),
                 ),
         )

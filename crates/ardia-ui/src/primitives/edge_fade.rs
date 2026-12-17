@@ -252,9 +252,78 @@ impl Element for RadialBlur {
         cx: &mut App,
     ) {
         let center = point(bounds.center().x, bounds.bottom() + self.below);
+        let pass = self.radius * BLUR_PASS_SHARE;
+        let reach = self.reach;
         let child = &mut self.child;
-        window.with_focus_blur(bounds, center, self.reach, self.radius, |window| {
-            child.paint(window, cx)
+        window.with_focus_blur(bounds, center, reach, pass, |window| {
+            window.with_focus_blur(bounds, center, reach, pass, |window| {
+                child.paint(window, cx)
+            })
+        });
+    }
+}
+
+pub const BLUR_PASS_SHARE: f32 = std::f32::consts::FRAC_1_SQRT_2;
+const UNIFORM_REACH: f32 = 4096.0;
+
+pub struct UniformBlur {
+    child: AnyElement,
+    radius: Pixels,
+}
+
+pub fn uniform_blur(child: impl IntoElement, radius: f32) -> UniformBlur {
+    UniformBlur {
+        child: child.into_any_element(),
+        radius: px(radius),
+    }
+}
+
+impl Element for UniformBlur {
+    type RequestLayoutState = ();
+    type PrepaintState = ();
+
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, ()) {
+        (self.child.request_layout(window, cx), ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        _: &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.child.prepaint(window, cx);
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        _: &mut (),
+        _: &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        if self.radius < px(0.25) {
+            return self.child.paint(window, cx);
+        }
+        let area = bounds.dilate(self.radius * 3.0);
+        let reach = size(px(UNIFORM_REACH), px(UNIFORM_REACH));
+        let pass = self.radius * BLUR_PASS_SHARE;
+        let center = bounds.center();
+        let child = &mut self.child;
+        window.with_focus_blur(area, center, reach, pass, |window| {
+            window.with_focus_blur(area, center, reach, pass, |window| child.paint(window, cx))
         });
     }
 }
