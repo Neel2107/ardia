@@ -1064,7 +1064,13 @@ impl RenderOnce for BarView {
             });
         }
         let widths: Vec<f32> = items.iter().map(|i| i.width).collect();
-        let (shown_fit, _) = fit::bar_fit(&widths, room, fit::OVERFLOW_WIDTH, fit::ITEM_GAP);
+        let (shown_fit, _) = fit::bar_fit(
+            &widths,
+            children.len(),
+            room,
+            fit::OVERFLOW_WIDTH,
+            fit::ITEM_GAP,
+        );
         let hidden_from = shown_fit.shown;
         let overflow = room > 0.0 && hidden_from < children.len();
         let line_slot = match &spot {

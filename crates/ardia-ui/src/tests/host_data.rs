@@ -1109,7 +1109,7 @@ fn the_cast_sources_menu_hangs_below_its_button(cx: &mut TestAppContext) {
         browser
             .host
             .set_cast_panel(tab.clone(), Some(cast_panel(&tab, vec![sink("tv", 2 | 4)])));
-        show(&browser, cx, Some(Popover::Cast(tab.clone(), 7)));
+        show(&browser, cx, Some(Popover::Cast(tab, 7)));
         cx.executor()
             .advance_clock(std::time::Duration::from_millis(400));
         browser.redraw(cx);

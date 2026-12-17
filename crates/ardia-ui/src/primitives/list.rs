@@ -91,11 +91,27 @@ impl HoverMotion {
     }
 }
 
-pub fn hover_fill_layer(color: Hsla, radius: f32, opacity: f32) -> impl IntoElement {
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RowCorners {
+    pub top: f32,
+    pub bottom: f32,
+}
+
+impl RowCorners {
+    pub const fn uniform(radius: f32) -> Self {
+        RowCorners {
+            top: radius,
+            bottom: radius,
+        }
+    }
+}
+
+pub fn hover_fill_layer(color: Hsla, corners: RowCorners, opacity: f32) -> impl IntoElement {
     div()
         .absolute()
         .inset_0()
-        .rounded(px(radius))
+        .rounded_t(px(corners.top))
+        .rounded_b(px(corners.bottom))
         .bg(color.opacity(opacity))
 }
 
@@ -112,7 +128,7 @@ pub struct ListRow {
     label: Option<SharedString>,
     tone: SelectedTone,
     expanded: Option<bool>,
-    corner: f32,
+    corners: RowCorners,
     p: Palette,
     on_click: Option<ClickHandler>,
     on_press_in: Option<PressHandler>,
@@ -159,7 +175,7 @@ impl ListRow {
             label: None,
             tone: SelectedTone::Row,
             expanded: None,
-            corner: radius::control(),
+            corners: RowCorners::uniform(radius::control()),
             p: *p,
             on_click: None,
             on_press_in: None,
@@ -192,6 +208,11 @@ impl ListRow {
 
     pub fn in_sheet(mut self, first: bool, last: bool) -> Self {
         if !self.p.glass {
+            let card = radius::card();
+            self.corners = RowCorners {
+                top: if first { card } else { 0. },
+                bottom: if last { card } else { 0. },
+            };
             self.root = self
                 .root
                 .rounded_none()
@@ -218,7 +239,7 @@ impl ListRow {
     }
 
     pub fn corner(mut self, corner: f32) -> Self {
-        self.corner = corner;
+        self.corners = RowCorners::uniform(corner);
         self.root = self.root.rounded(px(corner));
         self
     }
@@ -348,7 +369,7 @@ impl RenderOnce for ListRow {
                 this.on_click(move |event, window, cx| handler(event, window, cx))
             })
             .when(opacity > 0.0, |this| {
-                this.child(hover_fill_layer(p.row_hover, self.corner, opacity))
+                this.child(hover_fill_layer(p.row_hover, self.corners, opacity))
             })
             .children(self.children)
             .when_some(self.with_state, |this, build| this.child(build(row_state)))
@@ -510,6 +531,26 @@ mod tests {
         p.glass = false;
         let mut solid_row = ListRow::new("sheet-row", &p).in_sheet(true, true);
         assert!(solid_row.style().background.is_some());
+    }
+
+    #[test]
+    fn solid_sheet_rows_hover_inside_their_own_corners() {
+        let state = crate::mock::fresh_state();
+        let mut p = crate::look::Look::new(&state, "missing", gpui::WindowAppearance::Dark).p;
+        p.glass = false;
+        let card = radius::card();
+        for (first, last, top, bottom) in [
+            (true, false, card, 0.),
+            (false, false, 0., 0.),
+            (false, true, 0., card),
+            (true, true, card, card),
+        ] {
+            let row = ListRow::new("sheet-row", &p).in_sheet(first, last);
+            assert_eq!(row.corners, RowCorners { top, bottom });
+        }
+        p.glass = true;
+        let glass_row = ListRow::new("sheet-row", &p).in_sheet(true, false);
+        assert_eq!(glass_row.corners, RowCorners::uniform(radius::control()));
     }
 
     #[test]

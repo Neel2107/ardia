@@ -48,7 +48,7 @@ impl Palette {
     pub fn toast_panel(&self, corner: f32) -> PageHoleShell<gpui::Div> {
         page_hole_shell(
             if self.glass {
-                crate::primitives::glass::popover_shell(corner, self.glass_panel_tint)
+                crate::primitives::glass::liquid_glass_shell(corner, self.glass_panel_tint)
             } else {
                 div()
                     .rounded(px(corner))

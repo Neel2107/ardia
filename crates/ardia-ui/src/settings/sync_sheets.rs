@@ -23,8 +23,8 @@ use crate::primitives::text_input::{InputEvent, TextInput, multiline_text_field}
 use crate::primitives::tokens::{SheetSize, line_height, radius, space, type_size};
 use crate::settings::SettingsWindowView;
 use crate::sync_api::{
-    FolderInfo, PhraseText, RemoteProfile, SyncAction, SyncAnswer, SyncState, WORDS, device_detail,
-    joined_message, looking_for_profiles, phrase_problem_text, phrase_word_count,
+    FolderInfo, PhraseText, RemoteProfile, SyncAction, SyncAnswer, SyncState, SyncedDevice, WORDS,
+    device_detail, joined_message, looking_for_profiles, phrase_problem_text, phrase_word_count,
     remote_profile_description,
 };
 
@@ -1310,7 +1310,8 @@ pub fn remote_profile_row(view: &SettingsWindowView, profile: &RemoteProfile) ->
     );
     shown.icon = profile.icon.clone();
     let id = profile.sync_id.clone();
-    row(
+    keyed_row(
+        remote_profile_row_id(profile),
         &p,
         Some(crate::profiles::profile_badge(
             view.host.as_ref(),
@@ -1715,6 +1716,25 @@ pub fn row(
         "sync-row:{}",
         title.as_deref().or(detail.as_deref()).unwrap_or_default()
     ));
+    keyed_row(id, p, glyph, title, detail, buttons)
+}
+
+fn remote_profile_row_id(profile: &RemoteProfile) -> SharedString {
+    format!("sync-remote-row:{}", profile.sync_id).into()
+}
+
+fn device_row_id(device: &SyncedDevice) -> SharedString {
+    format!("sync-device-row:{}", device.id).into()
+}
+
+pub fn keyed_row(
+    id: SharedString,
+    p: &Palette,
+    glyph: Option<AnyElement>,
+    title: Option<String>,
+    detail: Option<String>,
+    buttons: Vec<AnyElement>,
+) -> AnyElement {
     crate::primitives::list::Row::new(id, p)
         .when_some(glyph, |row, glyph| row.icon(glyph))
         .when_some(title, |row, title| {
@@ -2141,7 +2161,8 @@ pub fn section(view: &SettingsWindowView) -> AnyElement {
                 cmd(&format!("removeDevice:{}", device.id)),
             )
         });
-        rows.push(row(
+        rows.push(keyed_row(
+            device_row_id(device),
             &p,
             None,
             Some(title),
@@ -2269,6 +2290,29 @@ mod tests {
         assert_eq!(
             adv_ids(Platform::Linux),
             ["kit!", "-", "now", "reveal!", "-", "stop"]
+        );
+    }
+
+    #[test]
+    fn same_named_profiles_and_devices_keep_distinct_row_ids() {
+        let profile = |sync_id: &str| RemoteProfile {
+            sync_id: sync_id.into(),
+            name: "Personal".into(),
+            ..RemoteProfile::default()
+        };
+        assert_ne!(
+            remote_profile_row_id(&profile("a")),
+            remote_profile_row_id(&profile("b"))
+        );
+        let device = |id: &str| SyncedDevice {
+            id: id.into(),
+            name: "MacBook".into(),
+            ..SyncedDevice::default()
+        };
+        assert_ne!(device_row_id(&device("a")), device_row_id(&device("b")));
+        assert_ne!(
+            remote_profile_row_id(&profile("a")),
+            device_row_id(&device("a"))
         );
     }
 

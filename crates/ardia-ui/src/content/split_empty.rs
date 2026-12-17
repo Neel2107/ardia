@@ -771,7 +771,7 @@ pub fn split_empty_state(
                 .bg(empty_state_fill(p.dark))
                 .border(px(0.5))
                 .border_color(p.ntp_bar_border)
-                .shadow(crate::primitives::controls::card_shadows(&p))
+                .shadow(crate::primitives::controls::card_shadows(p))
                 .text_color(p.text)
                 .flex()
                 .flex_col()

@@ -808,9 +808,9 @@ fn surface(c: &Chrome, variant: Variant) -> gpui::Div {
         .border(px(HAIRLINE))
         .border_color(p.ntp_bar_border);
     if variant.hero() {
-        base.p(px(HERO_INSET)).shadow(surface_shadows(&p, variant))
+        base.p(px(HERO_INSET)).shadow(surface_shadows(p, variant))
     } else {
-        base.shadow(surface_shadows(&p, variant))
+        base.shadow(surface_shadows(p, variant))
     }
 }
 
