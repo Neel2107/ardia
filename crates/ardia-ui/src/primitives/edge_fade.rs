@@ -113,6 +113,15 @@ pub fn scroll_edges(
     }
 }
 
+pub const SCRIM_STRENGTH: f32 = 0.94;
+pub const SCRIM_HOLD: f32 = 0.7;
+
+pub fn scrim_alpha_at(fraction: f32, high_contrast: bool) -> f32 {
+    let strength = if high_contrast { 1. } else { SCRIM_STRENGTH };
+    let fade = ((fraction - SCRIM_HOLD) / (1. - SCRIM_HOLD)).clamp(0., 1.);
+    strength * (1. - fade)
+}
+
 fn edge_depths(offset: Pixels, max: Pixels, top: Pixels, bottom: Pixels) -> (Pixels, Pixels) {
     let scrolled = (-offset).clamp(Pixels::ZERO, max.max(Pixels::ZERO));
     (
@@ -180,12 +189,11 @@ impl Element for ScrollEdges {
             }
             let area = Bounds::new(point(bounds.left(), origin), size(bounds.size.width, depth));
             let color = self.canvas;
-            let strength = if self.high_contrast { 1. } else { 0.94 };
             let fill = gpui::linear_gradient(
                 angle,
                 gpui::linear_color_stop(
-                    color.opacity(strength),
-                    if angle == 180. { 0.25 } else { 0. },
+                    color.opacity(scrim_alpha_at(0., self.high_contrast)),
+                    if angle == 180. { SCRIM_HOLD } else { 0. },
                 ),
                 gpui::linear_color_stop(color.opacity(0.), 1.),
             );

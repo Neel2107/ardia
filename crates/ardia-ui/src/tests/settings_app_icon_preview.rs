@@ -120,3 +120,32 @@ fn each_app_icon_style_gets_its_own_labelled_row(cx: &mut TestAppContext) {
     );
 }
 
+#[test]
+fn a_white_icon_under_the_header_keeps_the_dark_title_readable() {
+    use crate::primitives::edge_fade::scrim_alpha_at;
+    use crate::primitives::tokens::line_height;
+    use ardia_theme::color::RgbaColor;
+    let p = crate::look::Look::new(
+        &ardia_state::BrowserState::default(),
+        "settings",
+        gpui::WindowAppearance::Dark,
+    )
+    .p;
+    let rgba = |color: gpui::Hsla, alpha: f32| {
+        let c = color.to_rgb();
+        RgbaColor::new(c.r, c.g, c.b, alpha)
+    };
+    let titlebar = crate::settings::TITLEBAR;
+    let half = line_height::title() / 2. / titlebar;
+    for step in 0..=10 {
+        let fraction = 0.5 - half + 2. * half * step as f32 / 10.;
+        let scrim = rgba(p.canvas(), scrim_alpha_at(fraction, false));
+        let behind = scrim.over(RgbaColor::WHITE);
+        let ratio = rgba(p.text, 1.).over(behind).contrast_ratio(behind);
+        assert!(
+            ratio >= 4.5,
+            "title at {:.0} of {titlebar} reads at {ratio:.2}:1 over a white icon",
+            fraction * titlebar
+        );
+    }
+}
