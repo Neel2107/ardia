@@ -95,7 +95,7 @@ pub fn wheel(
         Opens::Corner => CORNER_SIDE,
     };
     let (open, reveal, swell, scroll, hot, label, held) = with_wheel(&key, |w| {
-        w.settle(count, side, active, allowed, now);
+        w.settle(count, side, active, allowed && count >= 2, now);
         (
             w.open,
             w.reveal.iter().map(|g| g.value(now)).collect::<Vec<_>>(),
@@ -283,7 +283,6 @@ pub fn wheel(
         let tile = div()
             .id(SharedString::from(format!("profile-wheel:{}", face.id)))
             .debug_selector(move || format!("profile-wheel-tile-{i}"))
-            .a11y_button(face.name.clone())
             .absolute()
             .left(px(at.0 - x0 - base / 2.0))
             .top(px(at.1 - y0 - base / 2.0))
@@ -315,7 +314,8 @@ pub fn wheel(
         let window_id = c.window.id.clone();
         let id = face.id.clone();
         let menu_id = face.id.clone();
-        tile.cursor_pointer()
+        tile.a11y_button(face.name.clone())
+            .cursor_pointer()
             .on_hover(move |over, window, _| {
                 with_wheel(&hover_key, |w| {
                     let now = motion_clock::now();
@@ -377,14 +377,18 @@ pub fn wheel(
                     let tag = div()
                         .debug_selector(|| "profile-wheel-label".into())
                         .absolute()
-                        .left(px(at.0 - x0 - 100.0))
-                        .w(px(200.0))
+                        .left(px(at.0 - x0 - top::TAG_WIDTH / 2.0))
+                        .w(px(top::TAG_WIDTH))
                         .flex()
                         .justify_center()
                         .opacity(label);
                     let out = ((at.0 - hub.0) / reach_out, (at.1 - hub.1) / reach_out);
-                    top::outward_tag(tag, out, at, size / 2.0 + gap, (x0, y0))
-                        .child(top::holed(plate))
+                    top::outward_tag(tag, out, at, size / 2.0 + gap, (x0, y0)).child(top::holed(
+                        plate
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .max_w(px(top::TAG_WIDTH)),
+                    ))
                 }
             }
         });

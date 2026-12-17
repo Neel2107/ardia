@@ -9,7 +9,7 @@ use ardia_state::windows::WindowKind;
 use ardia_theme::tokens::{radius, space};
 
 const SEED: f32 = 6.0;
-const TAG_WIDTH: f32 = 200.0;
+pub(super) const TAG_WIDTH: f32 = 200.0;
 const TAG_HEIGHT: f32 = 26.0;
 const LEAN: f32 = 0.4;
 

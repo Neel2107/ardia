@@ -22,6 +22,7 @@ pub(super) fn dots(c: &Chrome, side_room: f32, position: f32) -> AnyElement {
         crate::sidebar::drag::with_drag(&key, |s| {
             s.profiles.dot = None;
         });
+        crate::sidebar::profile_wheel::close(&key);
         return div().id("profile-switcher").into_any_element();
     };
     let row: f32 = widths.iter().sum();

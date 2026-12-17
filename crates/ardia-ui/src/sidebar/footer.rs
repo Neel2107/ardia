@@ -549,6 +549,10 @@ fn stock_footer(c: &Chrome, position: f32) -> Option<AnyElement> {
                         .child(dots(c, side_room, position)),
                 )
             })
+            .when(!dots_shown(c), |this| {
+                crate::sidebar::profile_wheel::close(c.window.id.as_str());
+                this
+            })
             .when(footer_downloads || footer_update, |this| {
                 this.child(
                     div()

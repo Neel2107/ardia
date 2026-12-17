@@ -299,8 +299,17 @@ impl Wheel {
             self.reveal = vec![Glide::at(at, now); count];
             self.swell = vec![Glide::at(0.0, now); count];
         }
+        let reshaped = self.count != count || self.side != side;
         self.count = count;
         self.side = side;
+        if reshaped && self.spun.is_none() {
+            let (low, high) = scroll_bounds(count, side);
+            let fitted = self.scroll_to.clamp(low, high);
+            if fitted != self.scroll_to {
+                self.scroll_to = fitted;
+                self.scroll.toward(fitted, now, 0.0, GLIDE);
+            }
+        }
         if let Some(pose) = self.held {
             self.pose(pose, active, now);
             return;
@@ -405,6 +414,7 @@ impl Wheel {
             return;
         }
         let (low, high) = scroll_bounds(self.count, self.side);
+        let notch = self.scroll_to.round();
         self.scroll_to = (self.scroll_to + delta / NOTCH).clamp(low - 0.45, high + 0.45);
         if lines {
             self.scroll.toward(self.scroll_to, now, 0.0, GLIDE);
@@ -412,7 +422,9 @@ impl Wheel {
             self.scroll = Glide::at(self.scroll_to, now);
         }
         self.spun = Some(now);
-        self.under = None;
+        if self.scroll_to.round() != notch {
+            self.under = None;
+        }
         self.follow_pointer(now);
     }
 
@@ -449,6 +461,16 @@ pub fn over_dots(key: &str, over: bool) {
     });
 }
 
+pub fn close(key: &str) {
+    with_wheel(key, |w| {
+        if w.open {
+            w.dots = DotsPointer::Away;
+            w.want = None;
+            w.set_open(false, 0, motion_clock::now());
+        }
+    });
+}
+
 pub fn pressed_dots(key: &str) {
     with_wheel(key, |w| {
         w.dots = DotsPointer::Pressed;
@@ -458,6 +480,9 @@ pub fn pressed_dots(key: &str) {
 
 pub fn hold(key: &str, pose: Option<Pose>) {
     with_wheel(key, |w| {
+        if w.held == pose {
+            return;
+        }
         w.held = pose;
         if pose.is_none() {
             let now = motion_clock::now();
@@ -665,6 +690,54 @@ mod tests {
         wheel.under = Some(7);
         wheel.follow_pointer(later);
         assert_eq!(wheel.hot, Some(7));
+    }
+
+    #[test]
+    fn a_scroll_that_snaps_back_to_the_same_tile_brings_its_label_back() {
+        let now = motion_clock::now();
+        let mut wheel = open_wheel(now);
+        wheel.under = Some(5);
+        wheel.follow_pointer(now);
+        wheel.spin(NOTCH * 0.3, false, now);
+        assert_eq!(wheel.hot, None, "the label hides while the wheel turns");
+        let later = now + SNAP_AFTER + Duration::from_millis(1);
+        wheel.settle(12, 3.0, 5, true, later);
+        assert_eq!(wheel.hot, Some(5));
+    }
+
+    #[test]
+    fn losing_profiles_pulls_the_scroll_back_inside_the_new_bounds() {
+        let now = motion_clock::now();
+        let mut wheel = open_wheel(now);
+        let (_, high) = scroll_bounds(12, 3.0);
+        wheel.scroll = Glide::at(high, now);
+        wheel.scroll_to = high;
+        wheel.settle(11, 3.0, 5, true, now);
+        let (_, fewer) = scroll_bounds(11, 3.0);
+        assert_eq!(wheel.scroll_to, fewer);
+    }
+
+    #[test]
+    fn holding_the_same_pose_keeps_the_pointer_state() {
+        let key = "hold-keeps-pointer";
+        hold(key, None);
+        over_dots(key, true);
+        hold(key, None);
+        assert!(with_wheel(key, |w| w.dots == DotsPointer::Resting));
+    }
+
+    #[test]
+    fn closing_puts_an_open_wheel_away() {
+        let key = "close-puts-away";
+        with_wheel(key, |w| {
+            let now = motion_clock::now();
+            w.settle(4, 3.0, 0, true, now);
+            w.set_open(true, 0, now);
+        });
+        close(key);
+        let later = motion_clock::now() + Duration::from_secs(2);
+        assert!(!shown(key, later));
+        assert_eq!(veil(key, later), 0.0);
     }
 
     #[test]
