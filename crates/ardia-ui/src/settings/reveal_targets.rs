@@ -50,6 +50,7 @@ pub fn enabler(when: When, settings: &Settings, system: &System) -> Option<&'sta
         When::KeptSites | When::MemorySaver => "advanced.memorySaver",
         When::Calendar => "automations.calendarAccess",
         When::TabHoverMenu => "tabs.showTabHoverMenu",
+        When::RecentTabs => "tabs.ctrlTab",
         When::SyncOn => "general.sync",
         When::AutomaticEngine | When::WebKitInUse => "general.engineMode",
         _ => return None,
