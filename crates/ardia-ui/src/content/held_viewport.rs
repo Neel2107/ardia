@@ -219,7 +219,7 @@ pub fn wrap_clipped_slot(el: El, x: f32, r: Rect, hx: f32, v: Rect, window: &Win
         };
         let left = screen.device_dots(area.left().into());
         let right = screen.device_dots(area.right().into());
-        let width = ((p.vp_left + p.vp_width).min(right) - p.vp_left.max(left)).max(0.0);
+        let width = p.vp_width.min((right - left).max(0.0));
         (p.placed_left.clamp(left, (right - width).max(left)), width)
     } else {
         (p.placed_left, p.vp_width)

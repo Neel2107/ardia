@@ -377,18 +377,30 @@ fn the_downloads_button_eases_the_strip_controls_aside(cx: &mut TestAppContext) 
 
 #[gpui::test]
 fn a_dropped_strip_tab_travels_from_the_ghost_to_its_slot(cx: &mut TestAppContext) {
+    assert_drop_glides(cx);
+}
+
+#[gpui::test]
+fn a_dropped_strip_tab_glides_with_linux_caption_buttons(cx: &mut TestAppContext) {
+    let _linux = super::support::DrawnPlatform::on(cx, ardia_state::platform::Platform::Linux);
+    assert_drop_glides(cx);
+}
+
+fn assert_drop_glides(cx: &mut TestAppContext) {
     let _clock = SteppedClock::start();
     let (browser, tabs) = strip_of(cx, "simple", 5);
     let dragged = tabs[1].clone();
     let chip = browser.drawn(cx, selector("strip-tab", &dragged));
     let press = chip.center();
     let grab = f32::from(press.x + px(10.0) - chip.origin.x);
-    let release = point(press.x + px(330.0), press.y);
+    let fourth = browser.drawn(cx, selector("strip-tab", &tabs[3]));
+    let release = point(fourth.left(), press.y);
     browser
         .visual(cx)
         .simulate_mouse_down(press, MouseButton::Left, Modifiers::none());
-    for step in 1..=33 {
-        let at = point(press.x + px(10.0 * step as f32), press.y);
+    let mut at = press;
+    while at.x < release.x {
+        at.x = (at.x + px(10.0)).min(release.x);
         browser
             .visual(cx)
             .simulate_mouse_move(at, MouseButton::Left, Modifiers::none());
@@ -413,11 +425,13 @@ fn a_dropped_strip_tab_travels_from_the_ghost_to_its_slot(cx: &mut TestAppContex
         ));
     }
     let order = order(&browser);
-    assert_ne!(
+    assert_eq!(
         order.iter().position(|k| k == dragged.as_str()),
-        Some(1),
-        "the drop moved the tab"
+        Some(2),
+        "the tab moved into the gap before the fourth tab"
     );
+    assert!(browser.state().group_of(dragged.as_str()).is_none());
+    assert!(browser.state().split_of(dragged.as_str()).is_none());
     assert!(
         (lefts[0] - ghost).abs() < 1.0,
         "the chip lands from the ghost at {ghost}, not its slot: {lefts:?}"

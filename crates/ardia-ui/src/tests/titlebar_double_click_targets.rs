@@ -179,6 +179,9 @@ fn open_with_history(cx: &mut TestAppContext, layout: &Layout, history: bool) ->
         },
     );
     browser.redraw(cx);
+    if crate::sidebar::motion_clock::stepped() {
+        browser.settle_strip(cx);
+    }
     browser
 }
 
@@ -326,6 +329,7 @@ fn empty_band(browser: &Browser, cx: &mut TestAppContext, layout: &Layout) -> Po
 
 #[gpui::test]
 fn double_clicking_any_top_bar_control_high_or_centred_never_zooms(cx: &mut TestAppContext) {
+    let _clock = super::support::SteppedClock::start();
     let off_mac: &[Control] = if ardia_state::shortcuts::Platform::current().is_mac() {
         &[]
     } else {

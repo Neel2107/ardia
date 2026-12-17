@@ -369,8 +369,29 @@ fn flipping_a_split_moves_each_pane_to_its_new_place(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn creating_a_split_slides_the_new_pane_in_from_the_trailing_edge(cx: &mut TestAppContext) {
+    assert_split_creation(cx, false);
+}
+
+#[gpui::test]
+fn creating_a_split_preserves_native_width_inside_the_linux_frame(cx: &mut TestAppContext) {
+    let _linux =
+        crate::tests::support::DrawnPlatform::on(cx, ardia_state::platform::Platform::Linux);
+    assert_split_creation(cx, true);
+}
+
+fn assert_split_creation(cx: &mut TestAppContext, client_frame: bool) {
     let _clock = SteppedClock::start();
     let (b, tabs) = page_pair(cx);
+    if client_frame {
+        cx.simulate_window_decorations_change(
+            b.handle.into(),
+            gpui::Decorations::Client {
+                tiling: gpui::Tiling::default(),
+            },
+        );
+        b.redraw(cx);
+        assert!(b.update(cx, |_, w, _| w.native_view_area().is_some()));
+    }
     let page = b.drawn(cx, "page");
     b.act(
         cx,
