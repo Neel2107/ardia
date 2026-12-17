@@ -274,15 +274,7 @@ fn disabled_arc_reload_and_history_buttons_do_not_leak_right_click_to_sidebar_he
     let window_id = host
         .open_window(WindowKind::Main, Some(""))
         .expect("a window");
-    host.store()
-        .dispatch(Action::UpdateSettings {
-            patch: SettingsPatch::new()
-                .set("addressBar", "sidebar")
-                .set("sidebarWidth", 240),
-            from_sync: false,
-        })
-        .unwrap();
-    let shared: Arc<dyn crate::UiHost> = host;
+    let shared: Arc<dyn crate::UiHost> = host.clone();
     let parent_middle = Arc::new(AtomicUsize::new(0));
     let (handle, visual) = cx.add_window_view({
         let parent_middle = Arc::clone(&parent_middle);
@@ -295,6 +287,14 @@ fn disabled_arc_reload_and_history_buttons_do_not_leak_right_click_to_sidebar_he
         }
     });
     visual.update(|window, _| window.activate_window());
+    host.store()
+        .dispatch(Action::UpdateSettings {
+            patch: SettingsPatch::new()
+                .set("addressBar", "sidebar")
+                .set("sidebarWidth", 240),
+            from_sync: false,
+        })
+        .unwrap();
     visual.refresh().unwrap();
     visual.run_until_parked();
 

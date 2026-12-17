@@ -53,7 +53,7 @@ use crate::sidebar::{floating_sidebar, tab_strip};
 use crate::store_link::{StoreChange, StoreLink};
 use crate::window::backdrop::BackdropDriver;
 use crate::window::chrome::{Chrome, ChromeUi};
-use crate::window::layout::{ChromeLayout, LayoutInput, Rect};
+use crate::window::layout::{ChromeLayout, LayoutInput, Rect, chrome_layout};
 use crate::window::motion::{Curve, DOCK_SLIDE_MS, DockMove, Motion, dock_move};
 use crate::window::native_views::NativeViews;
 use crate::window::page_full_screen::entry_kind;
@@ -63,7 +63,6 @@ use crate::window::profile_pager::{NeighbourLooks, PagePose, ProfilePage, neighb
 use crate::window::retiring_page::{RETIRING_SUFFIX, retiring_slot, retiring_swap, shows_retiring};
 
 mod chrome_glide;
-mod layout_switch;
 mod menu_focus;
 mod overlay_catcher;
 mod switch_redraw;
@@ -159,7 +158,6 @@ pub struct BrowserWindowView {
     pub(crate) peek: Motion,
     docks_from_peek: f32,
     sidebar_settle: Option<Motion>,
-    layout_switch: Option<layout_switch::LayoutSwitch>,
     pub(crate) peek_motion: crate::content::peek_motion::PeekDriver,
     pub(crate) capture: crate::window::capture::CaptureUi,
     pub(crate) sidebar_edge: crate::window::sidebar_peek::SidebarEdge,
@@ -568,7 +566,6 @@ impl BrowserWindowView {
             peek: Motion::rest(0.0),
             docks_from_peek: 0.0,
             sidebar_settle: None,
-            layout_switch: None,
             peek_motion: Default::default(),
             capture: crate::window::capture::CaptureUi::new(cx.focus_handle()),
             sidebar_edge,
@@ -4409,7 +4406,6 @@ impl BrowserWindowView {
         window: &Window,
         now: Instant,
         menu_bar_shown: bool,
-        animate: bool,
     ) -> ChromeLayout {
         let settling = self.settling_sidebar_width(now);
         let (width, height) = crate::scale::logical_size(window.viewport_size());
@@ -4421,7 +4417,7 @@ impl BrowserWindowView {
             .or(settling)
             .unwrap_or_else(|| self.state.sidebar_width(Some(width)));
         let corner = crate::window::layout::window_corner_in(self.host.window_corner(window));
-        let input = LayoutInput {
+        let computed = chrome_layout(LayoutInput {
             width,
             height,
             layout,
@@ -4447,9 +4443,7 @@ impl BrowserWindowView {
                 || ardia_theme::theme_look::address_field_bottom(),
             window_radius: corner.windowed,
             window_edge_radius: corner.current,
-        };
-        let computed =
-            layout_switch::LayoutSwitch::lay_out(&mut self.layout_switch, input, animate, now);
+        });
         self.layout = Some(computed);
         computed
     }
@@ -5470,7 +5464,7 @@ impl BrowserWindowView {
         let window_full = self.window_full_screen(window);
         let page_full = self.full_screen_page().is_some();
         let menu_bar_shown = self.menu_bar_shown(window, page_full);
-        let mut layout = self.compute_layout(window, now, menu_bar_shown, !self.reduce_motion(cx));
+        let mut layout = self.compute_layout(window, now, menu_bar_shown);
         layout.collapse_empty_header(self, private);
         let (removed, kept_by_menu_bar) =
             self.remove_in_full_screen(window, page_full, menu_bar_shown);
@@ -5680,7 +5674,6 @@ impl BrowserWindowView {
             || self.dock.running(now)
             || self.peek.running(now)
             || self.sidebar_settle.is_some()
-            || self.switching_layout(now)
             || crate::sidebar::pager::settling(self.window_id.as_str())
         {
             window.request_interactive_frame();
