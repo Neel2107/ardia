@@ -2165,3 +2165,175 @@ test("the hover card occlusion rule rejects glass_panel, popover and .occlude in
   assert.deepEqual(occludingHoverCardBodies('p.popover_panel("p", r)'), ["popover_panel("]);
   assert.deepEqual(occludingHoverCardBodies('p.hover_panel("group-panel", r)'), []);
 });
+
+const designBaselinePath = "scripts/gpui-design-baseline.json";
+const designNumber = String.raw`-?\d[\d_]*(?:\.\d*)?(?:_?f(?:32|64))?`;
+const designLength = String.raw`(?:gpui::)?(?:px|rems)\(\s*${designNumber}\s*\)`;
+const rawRadius = new RegExp(String.raw`\.rounded(?:_(?:t|b|l|r|tl|tr|bl|br))?\(\s*${designLength}\s*\)|\.rounded_(?:xs|sm|md|lg|xl|[2-9]xl)\(\)`, "g");
+const spacingCall = String.raw`\.(?:gap(?:_x|_y)?|p[xytblr]?|m[xytblr]?)`;
+const rawSpacing = new RegExp(String.raw`${spacingCall}\(\s*(?:gpui::)?(?:px|rems)\(\s*(${designNumber})\s*\)\s*\)|${spacingCall}_(?!0\(\))\d+(?:p5)?\(\)`, "g");
+const badgeCorner = /\.rounded(?:_\w+)?\(\s*(?:gpui::)?px\(\s*(?:(?:crate|ardia_theme|tokens|primitives|::)\s*::\s*)*(?:\w+\s*::\s*)*radius\s*::\s*badge\(\)\s*\)\s*\)/g;
+const stateFillCall = /\.(?:hover|active|group_hover|group_active)\s*\(/g;
+const clickableChain = /\.(?:on_click|on_mouse_down|on_mouse_up|cursor_pointer|a11y_button)\s*\(|\.a11y(?:_raw)?\s*\(\s*Role::(?:Button|MenuItem|Tab|Link|Checkbox|Switch)\b/;
+
+const designRules = {
+  "raw-radius": "a raw corner radius; use a role radius from crate::primitives::tokens (radius::control(), radius::field(), radius::card(), radius::sheet(), capsule(h), concentric(outer, inset)) or the control primitive that owns the corner",
+  "badge-radius-on-control": "a clickable element with radius::badge(); a pressable control gets its corner from PushButton, IconButton, PillButton, ListRow or radius::control(), radius::badge() is for static badges",
+  "hand-state-fill": "a hand-written hover or press fill (.hover/.active/.group_hover with .bg); use ListRow, IconButton (.fills), PushButton, PillButton, or hover_fill_layer(p.row_hover, ..) so the fill, motion and press state stay shared",
+  "raw-spacing": "a raw padding, margin or gap; use px(spacing(space::XXS..HUGE)) from crate::primitives::tokens or the primitive's own padding",
+};
+
+function chainAround(code, start, end) {
+  let from = start - 1;
+  for (let depth = 0; from >= 0; from--) {
+    const c = code[from];
+    if (")]}".includes(c)) depth++;
+    else if ("([{".includes(c)) {
+      if (depth === 0) break;
+      depth--;
+    } else if (depth === 0 && (c === ";" || c === "," || (c === "=" && !"=!<>".includes(code[from - 1]) && code[from + 1] !== "="))) break;
+  }
+  let to = end;
+  for (let depth = 0; to < code.length; to++) {
+    const c = code[to];
+    if ("([{".includes(c)) depth++;
+    else if (")]}".includes(c)) {
+      if (depth === 0) break;
+      depth--;
+    } else if (depth === 0 && (c === ";" || c === ",")) break;
+  }
+  return code.slice(from + 1, to);
+}
+
+function chainTopLevel(chain) {
+  let out = "";
+  let depth = 0;
+  for (let at = 0; at < chain.length; at++) {
+    const c = chain[at];
+    if ("([{".includes(c)) {
+      if (depth === 0) {
+        const tail = chain.slice(at, at + 40);
+        out += /^\(\s*Role::\w+/.test(tail) ? tail.match(/^\(\s*Role::\w+/)[0] : c;
+      }
+      depth++;
+    } else if (")]}".includes(c)) {
+      depth--;
+      if (depth === 0) out += c;
+    } else if (depth === 0) out += c;
+  }
+  return out;
+}
+
+function closingParen(code, open) {
+  for (let depth = 0, at = open; at < code.length; at++) {
+    if (code[at] === "(") depth++;
+    else if (code[at] === ")" && --depth === 0) return at;
+  }
+  return code.length;
+}
+
+function designFindings(source) {
+  const code = maskLiterals(production(source));
+  const line = (at) => code.slice(0, at).split("\n").length;
+  const found = { "raw-radius": [], "badge-radius-on-control": [], "hand-state-fill": [], "raw-spacing": [] };
+  for (const match of code.matchAll(rawRadius)) found["raw-radius"].push(line(match.index));
+  for (const match of code.matchAll(rawSpacing)) {
+    if (match[1] === undefined || Number(match[1].replace(/_?f(?:32|64)$|_/g, "")) !== 0) found["raw-spacing"].push(line(match.index));
+  }
+  for (const match of code.matchAll(badgeCorner)) {
+    const chain = chainAround(code, match.index, match.index + match[0].length);
+    if (clickableChain.test(chainTopLevel(chain))) found["badge-radius-on-control"].push(line(match.index));
+  }
+  for (const match of code.matchAll(stateFillCall)) {
+    const open = match.index + match[0].length - 1;
+    if (/\.bg\s*\(/.test(code.slice(open, closingParen(code, open) + 1))) found["hand-state-fill"].push(line(match.index));
+  }
+  return found;
+}
+
+function designCounts(paths = rust(ui).filter((path) => !path.startsWith(`${ui}/primitives/`)), source = read) {
+  const counts = Object.fromEntries(Object.keys(designRules).map((rule) => [rule, {}]));
+  const lines = Object.fromEntries(Object.keys(designRules).map((rule) => [rule, {}]));
+  for (const path of paths) {
+    const text = source(path);
+    if (/^\s*#!\[cfg\(test\)\]/.test(text)) continue;
+    for (const [rule, at] of Object.entries(designFindings(text))) {
+      if (!at.length) continue;
+      counts[rule][path] = at.length;
+      lines[rule][path] = at;
+    }
+  }
+  return { counts, lines };
+}
+
+function designDrift(current, ceilings) {
+  const problems = [];
+  for (const [rule, why] of Object.entries(designRules)) {
+    const now = current.counts[rule];
+    const allowed = ceilings[rule] ?? {};
+    for (const path of new Set([...Object.keys(now), ...Object.keys(allowed)])) {
+      const count = now[path] ?? 0;
+      const limit = allowed[path] ?? 0;
+      if (count > limit) {
+        problems.push(`${rule}: ${path} has ${count}, the baseline allows ${limit} (lines ${current.lines[rule][path].join(", ")}): ${why}`);
+      } else if (count < limit) {
+        problems.push(`${rule}: ${path} dropped to ${count} from ${limit}; lower the baseline with node scripts/gpui-invariants.test.mjs --update-design-baseline`);
+      }
+    }
+  }
+  return problems;
+}
+
+function sortedBaseline(counts) {
+  return Object.fromEntries(Object.entries(counts).map(([rule, files]) =>
+    [rule, Object.fromEntries(Object.entries(files).sort(([a], [b]) => a.localeCompare(b)))]));
+}
+
+test("UI controls take radius, spacing and state fills from the design system, ratcheted by scripts/gpui-design-baseline.json", () => {
+  const ceilings = JSON.parse(read(designBaselinePath));
+  assert.deepEqual(Object.keys(ceilings).sort(), Object.keys(designRules).sort(), "the design baseline names every rule");
+  assert.deepEqual(designDrift(designCounts(), ceilings), [], "keep hand-built styling out of ardia-ui; when a count drops, run node scripts/gpui-invariants.test.mjs --update-design-baseline");
+});
+
+test("the design ratchet catches hand-built controls and ignores tokens, primitives and tests", () => {
+  const sample = [
+    "fn chip() -> Div {",
+    "    let base = div().rounded(px(radius::badge())).gap(px(0.)).cursor_pointer();",
+    "    let tag = div().rounded(px(ardia_theme::tokens::radius::badge())).bg(fill);",
+    "    div().rounded(px(6.)).rounded_t(px(4)).rounded_md()",
+    "        .gap(px(3.)).px(px(spacing(space::M))).py(px(5_f32)).gap_2().p_0()",
+    "        .hover(|s| s.bg(ink.hover)).active(|s| s.opacity(0.5)).group_hover(\"g\", |s| s.bg(x))",
+    "        .rounded(px(radius::control()))",
+    "        .on_click(|_, _, _| {})",
+    "}",
+    "#[cfg(test)]",
+    "mod tests {",
+    "    fn t() { div().rounded(px(9.)).hover(|s| s.bg(x)); }",
+    "}",
+  ].join("\n");
+  const found = designFindings(sample);
+  assert.deepEqual(found["raw-radius"], [4, 4, 4]);
+  assert.deepEqual(found["raw-spacing"], [5, 5, 5]);
+  assert.deepEqual(found["hand-state-fill"], [6, 6]);
+  assert.deepEqual(found["badge-radius-on-control"], [2]);
+  const files = { "a.rs": sample, "b.rs": "fn ok() { div().rounded(px(radius::control())); }" };
+  const current = designCounts(Object.keys(files), (path) => files[path]);
+  assert.deepEqual(current.counts["raw-radius"], { "a.rs": 3 });
+  const grown = designDrift(current, { "raw-radius": { "a.rs": 2 }, "raw-spacing": { "a.rs": 3 }, "hand-state-fill": { "a.rs": 2 }, "badge-radius-on-control": { "a.rs": 1 } });
+  assert.equal(grown.length, 1);
+  assert.match(grown[0], /raw-radius: a\.rs has 3, the baseline allows 2 \(lines 4, 4, 4\): .*radius::control\(\)/);
+  const shrunk = designDrift(current, { "raw-radius": { "a.rs": 4 }, "raw-spacing": { "a.rs": 3 }, "hand-state-fill": { "a.rs": 2, "gone.rs": 1 }, "badge-radius-on-control": { "a.rs": 1 } });
+  assert.deepEqual(shrunk.map((problem) => problem.split(" dropped")[0]), ["raw-radius: a.rs", "hand-state-fill: gone.rs"]);
+  assert.match(shrunk[0], /--update-design-baseline/);
+});
+
+if (process.argv.includes("--update-design-baseline")) {
+  const { counts } = designCounts();
+  writeFileSync(join(root, designBaselinePath), `${JSON.stringify(sortedBaseline(counts), null, 2)}\n`);
+  for (const [rule, files] of Object.entries(counts)) {
+    const total = Object.values(files).reduce((sum, count) => sum + count, 0);
+    console.log(`${rule}: ${total} in ${Object.keys(files).length} files`);
+  }
+  console.log(`wrote ${designBaselinePath}`);
+  process.exit(0);
+}
