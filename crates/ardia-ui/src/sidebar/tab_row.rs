@@ -1191,7 +1191,7 @@ pub fn group_drop_surface(c: &Chrome, corner: f32) -> gpui::Div {
         .border(px(GROUP_RING_WIDTH))
         .border_color(tokens.drop_mark)
         .bg(tokens.folder_drop_fill)
-        .shadow(crate::primitives::controls::contact_shadows(&c.p))
+        .shadow(crate::primitives::controls::contact_shadows(c.p))
 }
 
 pub fn group_drop_ring(c: &Chrome, shown: f32) -> AnyElement {

@@ -419,7 +419,7 @@ pub fn peek_overlay(
                 this.on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             })
             .children(list.into_iter().rev().map(|button| {
-                crate::primitives::controls::floating_plate(SMALL_BAR_BUTTON, &p)
+                crate::primitives::controls::floating_plate(SMALL_BAR_BUTTON, p)
                     .child(shaped_small_button(c, button, SMALL_BAR_BUTTON / 2.0))
                     .when(scrim_shown && page_above, |this| {
                         this.child(crate::content::web_slot::page_hole(SMALL_BAR_BUTTON / 2.0))
