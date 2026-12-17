@@ -18,7 +18,7 @@ use crate::popovers::toast_keys::{self, keycap_chars};
 use crate::popovers::toast_motion::{self, IconMotion, Pose};
 use crate::primitives::a11y::{Accessible, Role};
 use crate::primitives::icons::{Icon, IconElement, symbol_icon};
-use crate::primitives::sheets::{
+use crate::primitives::toasts::{
     TOAST_ICON, TOAST_ICON_BOX, chip_button, chip_button_focusable, toast_capsule,
     toast_card_lines as sheet_toast, toast_glyph,
 };
@@ -40,7 +40,7 @@ pub const PRESSED_OPACITY: f32 = 0.7;
 pub const STACK_SLIDE: Duration = duration::BASE;
 pub const CAPSULE_MAX_CHARS: usize = 44;
 pub const CAPSULE_CHAR_WIDTH: f32 = 8.45;
-pub const TOAST_PRESS_GROUP: &str = crate::primitives::sheets::TOAST_PRESS_GROUP;
+pub const TOAST_PRESS_GROUP: &str = crate::primitives::toasts::TOAST_PRESS_GROUP;
 pub const REVEAL_ACTION: &str = "reveal:";
 pub const SHOW_SYNCED_TAB: &str = "showSyncedTab:";
 pub const OPEN_SETTINGS_ACTION: &str = "openSettings";
@@ -766,7 +766,7 @@ fn chips(c: &Chrome, toast: &Toast, focusable: bool) -> Vec<AnyElement> {
 }
 
 pub fn capsule_chars(room: Option<f32>) -> usize {
-    let text = crate::primitives::sheets::toast_width(room, false)
+    let text = crate::primitives::toasts::toast_width(room, false)
         - toast_layout::CAPSULE_ICON_INSET
         - TOAST_ICON_BOX
         - toast_layout::CAPSULE_GAP
@@ -1329,7 +1329,7 @@ pub fn stack_top(
 ) -> f32 {
     let widest = shown
         .iter()
-        .map(|toast| crate::primitives::sheets::toast_width(Some(page.w), has_two_buttons(toast)))
+        .map(|toast| crate::primitives::toasts::toast_width(Some(page.w), has_two_buttons(toast)))
         .fold(0.0, f32::max);
     let edge = crate::window::caption_buttons::page_top_clear_of_corner(
         layout,

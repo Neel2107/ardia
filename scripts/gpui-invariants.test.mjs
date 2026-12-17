@@ -107,6 +107,33 @@ test("macOS frames leave the display cycle to AppKit and use guarded subtree lay
   }
 });
 
+test("dialogs, empty states and page rows draw through their shared primitives", () => {
+  const source = (path) => maskLiterals(production(read(`${ui}/${path}.rs`)));
+  const requireCalls = (path, name, ...calls) => {
+    const fn = rustFns(source(path)).find((item) => item.name === name);
+    assert.ok(fn, `${path} ${name}`);
+    for (const call of calls) assert.ok(fn.body.includes(call), `${path} ${name} must use ${call}`);
+  };
+  requireCalls("pages/history", "clear_dialog", "Dialog::sheet(", "PushButton::new");
+  requireCalls("profiles/layer", "sheet_frame", "Dialog::sheet(");
+  requireCalls("bookmarks_bar/dialog", "render_prompt", "Dialog::sheet(", "PushButton::new");
+  requireCalls("bookmarks_bar/dialog", "render", "Dialog::sheet(", "dialog_actions(");
+  for (const path of ["report/sheet", "shell_widgets"]) {
+    assert.match(source(path), /Dialog::sheet\(/, `${path} draws its modal with Dialog::sheet`);
+  }
+  for (const path of ["pages/history", "report/sheet", "profiles/layer", "bookmarks_bar/dialog", "shell_widgets"]) {
+    assert.doesNotMatch(source(path), /Dialog::layer\(/, `${path} builds its own scrim instead of using Dialog`);
+  }
+  requireCalls("pages/downloads", "download_card", "ListRow::new", "group_frame(");
+  requireCalls("settings/mod", "results", "list::empty_state(");
+  requireCalls("settings/panes", "shortcut_list", "list::empty_state(");
+  requireCalls("settings/subpages", "passwords_page", "list::empty_state(");
+  requireCalls("settings/automations/calendar", "blocks", "list::empty_state_with(");
+  for (const path of [...rust(`${ui}/pages`), ...rust(`${ui}/report`)]) {
+    assert.doesNotMatch(maskLiterals(production(read(path))), /\bp\.group_(?:box|stroke)\b/, `${path} paints a page card with the sidebar tab-group colors; use group_fill and group_border`);
+  }
+});
+
 test("Settings uses shared Design System controls and themed values", () => {
   const source = (path) => maskLiterals(production(read(`${ui}/${path}.rs`)));
   const requireCalls = (path, name, ...calls) => {

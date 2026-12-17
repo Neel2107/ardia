@@ -397,22 +397,17 @@ pub fn blocks(view: &SettingsWindowView) -> Vec<Block> {
             .debug_selector(|| "calendar-none".into())
             .mt(px(space::XL))
             .flex()
-            .flex_col()
-            .items_center()
-            .gap(px(space::S))
-            .child(symbol_icon("calendar", Icon::Clock, 24., p.text_tertiary))
-            .child(
-                div()
-                    .text_size(px(crate::primitives::tokens::type_size::body()))
-                    .font_weight(gpui::FontWeight::SEMIBOLD)
-                    .child(crate::i18n::t("No calendars found")),
-            )
-            .child(
-                div()
-                    .text_size(px(crate::primitives::tokens::type_size::caption()))
-                    .text_color(p.text_secondary)
-                    .child(crate::i18n::t("Add accounts in the Calendar app.")),
-            )
+            .child(crate::primitives::list::empty_state_with(
+                symbol_icon(
+                    "calendar",
+                    Icon::Clock,
+                    crate::primitives::tokens::empty_state::ICON,
+                    p.text_tertiary,
+                ),
+                crate::i18n::t("No calendars found"),
+                Some(crate::i18n::t("Add accounts in the Calendar app.").into()),
+                &p,
+            ))
             .into_any_element()
     } else {
         div().into_any_element()

@@ -32,6 +32,7 @@ pub mod text_editing;
 pub mod text_input;
 mod text_input_wrap;
 pub mod theme_bridge;
+pub mod toasts;
 pub mod tokens;
 pub mod tracked_text;
 pub mod unread;
