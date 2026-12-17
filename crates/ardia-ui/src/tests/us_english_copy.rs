@@ -51,20 +51,55 @@ fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-fn shipped(source: &str) -> &str {
-    source
-        .find("#[cfg(test)]")
-        .map_or(source, |cut| &source[..cut])
+const TEST_GATE: &str = "#[cfg(test)]";
+
+fn block_comment_end(bytes: &[u8], start: usize) -> usize {
+    let mut depth = 0usize;
+    let mut i = start;
+    while i + 1 < bytes.len() {
+        match (bytes[i], bytes[i + 1]) {
+            (b'/', b'*') => {
+                depth += 1;
+                i += 2;
+            }
+            (b'*', b'/') => {
+                depth -= 1;
+                i += 2;
+                if depth == 0 {
+                    return i;
+                }
+            }
+            _ => i += 1,
+        }
+    }
+    bytes.len()
+}
+
+fn test_item_depth(depth: usize, byte: u8) -> Option<usize> {
+    match byte {
+        b'(' | b'[' | b'{' => Some(depth + 1),
+        b')' | b']' => Some(depth.saturating_sub(1)),
+        b'}' if depth <= 1 => None,
+        b'}' => Some(depth - 1),
+        b';' if depth == 0 => None,
+        _ => Some(depth),
+    }
 }
 
 fn string_literals(source: &str) -> Vec<(usize, String)> {
     let bytes = source.as_bytes();
     let mut found = Vec::new();
+    let mut test_item: Option<usize> = None;
     let mut i = 0;
     while i < bytes.len() {
         match bytes[i] {
             b'/' if bytes.get(i + 1) == Some(&b'/') => {
                 i = source[i..].find('\n').map_or(bytes.len(), |end| i + end);
+            }
+            b'/' if bytes.get(i + 1) == Some(&b'*') => i = block_comment_end(bytes, i),
+            b'#' if test_item.is_none() && source[i..].starts_with(TEST_GATE) => {
+                test_item = Some(0);
+                i += TEST_GATE.len();
             }
             b'\'' => {
                 i += match (bytes.get(i + 1), bytes.get(i + 2)) {
@@ -86,7 +121,9 @@ fn string_literals(source: &str) -> Vec<(usize, String)> {
                 let end = source[open + 1..]
                     .find(&close)
                     .map_or(bytes.len(), |end| open + 1 + end);
-                found.push((i, source[open + 1..end].to_owned()));
+                if test_item.is_none() {
+                    found.push((i, source[open + 1..end].to_owned()));
+                }
                 i = end + close.len();
             }
             b'"' => {
@@ -94,10 +131,15 @@ fn string_literals(source: &str) -> Vec<(usize, String)> {
                 while j < bytes.len() && bytes[j] != b'"' {
                     j += if bytes[j] == b'\\' { 2 } else { 1 };
                 }
-                found.push((i, source[i + 1..j.min(bytes.len())].to_owned()));
+                if test_item.is_none() {
+                    found.push((i, source[i + 1..j.min(bytes.len())].to_owned()));
+                }
                 i = j + 1;
             }
-            _ => i += 1,
+            byte => {
+                test_item = test_item.and_then(|depth| test_item_depth(depth, byte));
+                i += 1;
+            }
         }
     }
     found
@@ -116,16 +158,15 @@ fn uk_words(literal: &str) -> Vec<String> {
 }
 
 fn misspelled(relative: &str, source: &str) -> Vec<String> {
-    let shipped = shipped(source);
-    string_literals(shipped)
+    string_literals(source)
         .into_iter()
         .filter(|(at, literal)| {
             is_copy(literal)
-                && !shipped[..*at].trim_end().ends_with(SEARCH_SYNONYMS)
+                && !source[..*at].trim_end().ends_with(SEARCH_SYNONYMS)
                 && !WIRE_VALUES.contains(&(relative, literal.as_str()))
         })
         .flat_map(|(at, literal)| {
-            let line = shipped[..at].matches('\n').count() + 1;
+            let line = source[..at].matches('\n').count() + 1;
             uk_words(&literal)
                 .into_iter()
                 .map(move |word| format!("{relative}:{line}: {word:?}"))
@@ -230,5 +271,29 @@ fn the_gray_group_color_reads_gray() {
     assert_eq!(
         crate::popovers::menu_items::color_name(ardia_state::groups::GroupColor::Grey),
         "Gray"
+    );
+}
+
+#[test]
+fn the_us_english_guard_skips_test_items_and_block_comments_but_reads_what_follows() {
+    let source = concat!(
+        "#[cfg(test)]\n",
+        "fn helper() -> [&'static str; 1] { [\"the colour\"] }\n",
+        "fn a() -> &'static str { \"Favourite\" }\n",
+        "#[cfg(test)]\n",
+        "const FIXTURE: [&str; 1] = [\"the centre\"];\n",
+        "/* \"the colour\" /* \"the centre\" */ \"the behaviour\" */ fn b() {}\n",
+        "fn c() { label(\"the colour\"); }\n",
+        "#[cfg(test)]\n",
+        "mod tests { fn f() { assert!(true, \"{ the colour\"); } }\n",
+        "fn d() { label(\"Organise\"); }\n",
+    );
+    assert_eq!(
+        misspelled("a.rs", source),
+        vec![
+            "a.rs:3: \"favourite\"",
+            "a.rs:7: \"colour\"",
+            "a.rs:10: \"organise\"",
+        ]
     );
 }

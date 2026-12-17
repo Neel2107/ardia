@@ -70,7 +70,7 @@ pub struct Fit {
     pub shown: usize,
 }
 
-pub fn bar_fit(widths: &[f32], room: f32, chevron: f32, gap: f32) -> (Fit, Vec<f32>) {
+pub fn bar_fit(widths: &[f32], total: usize, room: f32, chevron: f32, gap: f32) -> (Fit, Vec<f32>) {
     let mut starts = Vec::new();
     let mut ends = Vec::new();
     let mut x = 0.0;
@@ -83,7 +83,7 @@ pub fn bar_fit(widths: &[f32], room: f32, chevron: f32, gap: f32) -> (Fit, Vec<f
         x += width + gap;
     }
     let mounted = starts.len();
-    if mounted == widths.len() && ends.iter().all(|end| *end <= room) {
+    if mounted == total && ends.iter().all(|end| *end <= room) {
         return (
             Fit {
                 mounted,
@@ -380,8 +380,20 @@ mod tests {
     }
 
     #[test]
+    fn a_list_cut_short_by_the_gap_still_reserves_the_chevron() {
+        let (fit, _) = bar_fit(&[48.0, 48.0], 3, 100.0, OVERFLOW_WIDTH, 4.0);
+        assert_eq!(
+            fit,
+            Fit {
+                mounted: 2,
+                shown: 1
+            }
+        );
+    }
+
+    #[test]
     fn items_fit_with_an_overflow_chevron() {
-        let (fit, starts) = bar_fit(&[50.0, 50.0, 50.0], 200.0, OVERFLOW_WIDTH, 0.0);
+        let (fit, starts) = bar_fit(&[50.0, 50.0, 50.0], 3, 200.0, OVERFLOW_WIDTH, 0.0);
         assert_eq!(
             fit,
             Fit {
@@ -390,7 +402,13 @@ mod tests {
             }
         );
         assert_eq!(starts, [0.0, 50.0, 100.0]);
-        let (fit, _) = bar_fit(&[50.0, 50.0, 50.0, 50.0, 50.0], 120.0, OVERFLOW_WIDTH, 0.0);
+        let (fit, _) = bar_fit(
+            &[50.0, 50.0, 50.0, 50.0, 50.0],
+            5,
+            120.0,
+            OVERFLOW_WIDTH,
+            0.0,
+        );
         assert_eq!(
             fit,
             Fit {

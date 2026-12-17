@@ -17,7 +17,10 @@ use crate::window::chrome::Chrome;
 use crate::window::layout::Rect;
 
 pub fn search_label_width(window: &mut Window) -> f32 {
-    let text = SharedString::new_static("Search");
+    label_width(window, crate::i18n::text("Search"))
+}
+
+fn label_width(window: &mut Window, text: SharedString) -> f32 {
     let style = font(ui_font());
     let run = TextRun {
         len: text.len(),
@@ -174,5 +177,23 @@ mod tests {
     #[test]
     fn bar_is_padded_around_the_search_button() {
         assert_eq!(bar_width(40.0), 4.0 * 2.0 + 10.0 * 2.0 + 13.0 + 4.0 + 40.0);
+    }
+
+    #[gpui::test]
+    fn the_search_label_is_measured_in_the_language_it_shows(cx: &mut gpui::TestAppContext) {
+        let cx = cx.add_empty_window();
+        let locale = crate::i18n::Locale::SimplifiedChinese;
+        let shown = crate::i18n::lookup(locale, "Search").expect("Search is translated");
+        let (measured, translated, english) = cx.update(|window, _| {
+            crate::i18n::with_locale(locale, || {
+                (
+                    search_label_width(window),
+                    label_width(window, SharedString::new_static(shown)),
+                    label_width(window, SharedString::new_static("Search")),
+                )
+            })
+        });
+        assert_ne!(translated, english);
+        assert_eq!(measured, translated);
     }
 }

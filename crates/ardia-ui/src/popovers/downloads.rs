@@ -237,7 +237,7 @@ fn row(c: &Chrome, download: &Download) -> AnyElement {
             let id = id.clone();
             move || format!("download-row-{id}")
         })
-        .group(group.clone())
+        .group(group)
         .height(ROW)
         .padding(panel::ROW_PADDING, 0.)
         .gap(px(panel::ICON_GAP))

@@ -565,6 +565,7 @@ mod tests {
             );
 
             p.glass = true;
+            p.glass_panel_tint.a = 0.575;
             let glass_window = cx.add_window(move |_, _| ToastProbe { p });
             gpui::VisualTestContext::from_window(glass_window.into(), cx)
                 .set_composites_liquid_glass(true);
@@ -583,7 +584,7 @@ mod tests {
             assert_eq!(
                 glass_tint,
                 Some(Some(gpui::Rgba::from(p.glass_panel_tint))),
-                "{appearance:?}: liquid glass toast uses the theme's glass panel tint"
+                "{appearance:?}: liquid glass toast keeps the theme's glass panel tint and its alpha"
             );
         }
     }
