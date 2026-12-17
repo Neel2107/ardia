@@ -163,6 +163,7 @@ mod split_zero_frame;
 mod stepped_folders;
 mod strip_drag_ghost;
 mod strip_groups;
+mod strip_leading_edge;
 mod strip_modes;
 mod strip_reveal;
 mod strip_telemetry;
