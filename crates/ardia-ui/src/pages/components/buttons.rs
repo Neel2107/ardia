@@ -319,15 +319,24 @@ fn badge_examples(p: &Palette) -> Div {
             "Capsule",
             Badge::new("New", p).tone(BadgeTone::Accent).capsule(),
             p,
+        ))
+        .child(sample(
+            "Large with icon",
+            Badge::new("Incognito", p)
+                .tone(BadgeTone::Chip)
+                .size(BadgeSize::L)
+                .icon(Icon::Incognito),
+            p,
         ));
     group(
         p,
         "Badges",
         format!(
-            "Extra small {} pt  ·  Small {} pt  ·  Medium {} pt  ·  {:?} and {:?} corners",
+            "Extra small {} pt  ·  Small {} pt  ·  Medium {} pt  ·  Large {} pt  ·  {:?} and {:?} corners",
             BadgeSize::Xs.metrics().0,
             BadgeSize::S.metrics().0,
             BadgeSize::M.metrics().0,
+            BadgeSize::L.metrics().0,
             BadgeShape::Capsule,
             BadgeShape::Tag
         ),
