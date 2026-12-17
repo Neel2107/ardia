@@ -21,7 +21,6 @@
     "crates/ardia-ui/src/onboarding/source.rs": 2,
     "crates/ardia-ui/src/pages/components/geometry.rs": 2,
     "crates/ardia-ui/src/pages/components/glass.rs": 6,
-    "crates/ardia-ui/src/pages/downloads.rs": 2,
     "crates/ardia-ui/src/popovers/context_menu.rs": 1,
     "crates/ardia-ui/src/popovers/downloads.rs": 1,
     "crates/ardia-ui/src/popovers/menu_items.rs": 1,

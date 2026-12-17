@@ -30,7 +30,9 @@ use crate::primitives::controls::{
 };
 use crate::primitives::icons::{Icon, icon};
 use crate::primitives::pop_up_menu::{self, PopUpChoice};
+use crate::primitives::shapes::Avatar;
 use crate::primitives::theme_bridge::traffic_light_origin;
+use crate::primitives::tokens::typography::TextRole;
 use crate::store_link::StoreLink;
 use crate::window::backdrop::BackdropDriver;
 use ardia_theme::tokens::{TypeSize, space};
@@ -1002,10 +1004,9 @@ fn choose_body(view: &ImportWindowView) -> gpui::AnyElement {
                     div()
                         .mt(px(space::XXL))
                         .child(
-                            div()
+                            TextRole::Label
+                                .apply(div())
                                 .mb(px(space::M))
-                                .text_size(px(TypeSize::Body.points()))
-                                .font_weight(FontWeight::SEMIBOLD)
                                 .child(crate::i18n::t("What to import")),
                         )
                         .child(div().flex().flex_wrap().gap(px(space::XL)).children(
@@ -1072,23 +1073,14 @@ fn monogram(name: &str, p: &crate::look::Palette) -> gpui::AnyElement {
         .chars()
         .next()
         .map_or_else(|| "?".to_owned(), |c| c.to_uppercase().collect());
-    let _ = p;
-    div()
-        .flex_none()
-        .size(px(AVATAR))
-        .rounded_full()
-        .bg(crate::primitives::theme_bridge::hsla(
+    Avatar::new(letter, p)
+        .side(AVATAR)
+        .fill(crate::primitives::theme_bridge::hsla(
             ardia_theme::ProfileColor::Neutral.spec().swatch,
         ))
-        .flex()
-        .items_center()
-        .justify_center()
-        .text_size(px(TypeSize::Body.points()))
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_color(crate::primitives::theme_bridge::hsla(
+        .ink(crate::primitives::theme_bridge::hsla(
             ardia_theme::RgbaColor::WHITE,
         ))
-        .child(letter)
         .into_any_element()
 }
 
@@ -1379,7 +1371,7 @@ fn target_picker(view: &ImportWindowView) -> gpui::AnyElement {
         .into_any_element()
 }
 
-pub const DONE_DELAY: Duration = Duration::from_millis(700);
+pub const DONE_DELAY: Duration = ardia_theme::motion::duration::SCENE;
 pub const PAD_X: f32 = 32.0;
 pub const PAD_TOP: f32 = 46.0;
 pub const DRAG_REGION: f32 = 40.0;
@@ -1681,10 +1673,9 @@ fn done_body(
                 p,
             ))
             .child(
-                div()
+                TextRole::Label
+                    .apply(div())
                     .mb(px(space::S))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_size(px(TypeSize::Body.points()))
                     .child(crate::i18n::t("Some import steps failed:")),
             )
             .children(failed.into_iter().map(|line| {
@@ -1741,9 +1732,8 @@ fn done_body(
                 .child(icon(Icon::CheckCircleFill, 46., p.success)),
         )
         .child(
-            div()
-                .text_size(px(DISPLAY_TITLE))
-                .font_weight(FontWeight::SEMIBOLD)
+            TextRole::Display
+                .apply(div())
                 .child(crate::i18n::t("You're all set")),
         )
         .child(

@@ -6,6 +6,7 @@ use gpui::{
 
 use crate::host::UiHost;
 use crate::primitives::theme_bridge::hsla;
+use crate::primitives::tokens::typography::TextRole;
 use crate::scale::px;
 use ardia_theme::tokens::{media, pill_height};
 
@@ -50,7 +51,8 @@ impl Render for RecordingPillView {
             .items_center()
             .justify_center()
             .child(
-                div()
+                TextRole::BodyEmphasis
+                    .apply(div())
                     .h(px(HEIGHT))
                     .pl(px((HEIGHT - DOT) / 2.))
                     .pr(px(space::XS))
@@ -61,8 +63,6 @@ impl Render for RecordingPillView {
                     .bg(hsla(media::HUD))
                     .border(px(crate::primitives::tokens::HAIRLINE))
                     .border_color(hsla(media::HUD_BORDER))
-                    .text_size(px(crate::primitives::tokens::type_size::body()))
-                    .font_weight(FontWeight::MEDIUM)
                     .text_color(white)
                     .child(
                         div()

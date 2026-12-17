@@ -7,7 +7,7 @@ use super::support::send_and_park as send;
 use crate::mock::HostCall;
 use crate::msg::Msg;
 use crate::sidebar::motion_clock;
-use crate::site::model::ZOOM_BUBBLE_CLOSE_MS;
+use crate::site::model::ZOOM_BUBBLE_TIMEOUT_MS;
 use crate::site::model::{
     AutofillAsk, BlockedPopupItem, DeviceAsk, DeviceOptionView, EngineOfferAsk, ExternalAppAsk,
     HiddenElement, HiddenList, PageSelection, PasswordAsk, PermissionAsk, PopupsAnswer,
@@ -538,7 +538,7 @@ fn zoom_bubble_opens_on_keyboard_zoom_and_closes_itself(cx: &mut TestAppContext)
     send(&browser, cx, Msg::command("zoomIn"));
     assert_eq!(open_popover(&browser), Some(Popover::Zoom));
     assert!(browser.bounds(cx, "site-zoom-panel").is_some());
-    let past_close = std::time::Duration::from_millis(ZOOM_BUBBLE_CLOSE_MS + 100);
+    let past_close = std::time::Duration::from_millis(ZOOM_BUBBLE_TIMEOUT_MS + 100);
     motion_clock::advance(past_close);
     cx.executor().advance_clock(past_close);
     cx.run_until_parked();
@@ -551,7 +551,7 @@ fn zoom_bubble_closes_on_the_motion_clock_not_the_executor(cx: &mut TestAppConte
     let (browser, _tab) = web_browser(cx);
     send(&browser, cx, Msg::command("zoomIn"));
     assert_eq!(open_popover(&browser), Some(Popover::Zoom));
-    let close = std::time::Duration::from_millis(ZOOM_BUBBLE_CLOSE_MS);
+    let close = std::time::Duration::from_millis(ZOOM_BUBBLE_TIMEOUT_MS);
     cx.executor().advance_clock(close * 2);
     cx.run_until_parked();
     assert_eq!(
@@ -617,7 +617,7 @@ fn command_scroll_zoom_shows_the_zoom_bubble(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(open_popover(&browser), Some(Popover::Zoom));
     assert!(browser.view(cx, |view| view.site.zoom_bubble));
-    let past_close = std::time::Duration::from_millis(ZOOM_BUBBLE_CLOSE_MS + 100);
+    let past_close = std::time::Duration::from_millis(ZOOM_BUBBLE_TIMEOUT_MS + 100);
     motion_clock::advance(past_close);
     cx.executor().advance_clock(past_close);
     cx.run_until_parked();

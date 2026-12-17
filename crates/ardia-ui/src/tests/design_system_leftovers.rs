@@ -134,7 +134,13 @@ fn feature_headings_read_the_type_scale() {
     let shell =
         std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("src/pages/shell.rs"))
             .expect("the page shell reads");
-    assert!(shell.contains("type_size::display()"));
+    assert!(shell.contains("TextRole::Display"));
+    assert_eq!(
+        crate::primitives::tokens::typography::TextRole::Display
+            .metrics()
+            .0,
+        type_size::display()
+    );
     let ntp = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("src/ntp/mod.rs"))
         .expect("the New Tab Page reads");
     assert!(ntp.contains("type_size::hero()"));

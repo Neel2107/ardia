@@ -10,7 +10,7 @@ use ardia_state::{Action, ProfileId, TabId, WindowId};
 use ardia_theme::layout::panel;
 use ardia_theme::tokens::icon_button;
 use gpui::{
-    AnyElement, App, AsyncApp, ClickEvent, Context, ElementId, Entity, FocusHandle, FontWeight,
+    AnyElement, App, AsyncApp, ClickEvent, Context, ElementId, Entity, FocusHandle,
     InteractiveElement, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent, ParentElement,
     Pixels, Point, RenderOnce, ScrollHandle, SharedString, Styled, Task, Window, anchored,
     deferred, div, prelude::*,
@@ -26,6 +26,7 @@ use super::shell::{PAGE_WIDTH, page_frame_with, page_header};
 use crate::host::{ClearBrowsingData, Confirmation, NativeMenuItem, UiHost};
 use crate::keybindings::Dismiss;
 use crate::look::Palette;
+use crate::primitives::tokens::typography::TextRole;
 
 use crate::primitives::a11y::{Accessible, Role};
 use crate::primitives::controls::{
@@ -795,9 +796,8 @@ fn day_header(label: &str, p: &Palette) -> AnyElement {
                 .flex_col()
                 .justify_end()
                 .child(
-                    div()
-                        .text_size(px(crate::primitives::tokens::type_size::small()))
-                        .font_weight(FontWeight::SEMIBOLD)
+                    TextRole::SupportingStrong
+                        .apply(div())
                         .text_color(p.text_secondary)
                         .child(SharedString::from(label.to_owned())),
                 ),

@@ -11,9 +11,9 @@ use ardia_state::{Action, BrowserState, TabId, WindowId};
 use ardia_theme::layout::panel;
 use ardia_theme::tokens::icon_button;
 use gpui::{
-    AnyElement, App, ClickEvent, ElementId, Entity, FontWeight, IntoElement, MouseButton,
-    ObjectFit, ParentElement, Pixels, Point, RenderOnce, SharedString, Styled, Window, anchored,
-    deferred, div, img, prelude::*,
+    AnyElement, App, ClickEvent, ElementId, Entity, IntoElement, MouseButton, ObjectFit,
+    ParentElement, Pixels, Point, RenderOnce, SharedString, Styled, Window, anchored, deferred,
+    div, img, prelude::*,
 };
 
 use super::history_model::{host_label, matches_query};
@@ -27,6 +27,7 @@ use crate::primitives::controls::{
 use crate::primitives::icons::{Icon, icon};
 use crate::primitives::list::{self, ListRow, group_frame};
 use crate::primitives::text_input::{InputEvent, InputStyle, TextInput};
+use crate::primitives::tokens::typography::TextRole;
 use crate::primitives::virtual_list::{self, VirtualItem, virtual_list};
 use crate::window::chrome::Chrome;
 
@@ -738,7 +739,9 @@ fn download_card(ctx: &Ctx, download: &Download) -> AnyElement {
                 .flex()
                 .items_center()
                 .justify_center()
-                .when(!exists, |this| this.opacity(0.4))
+                .when(!exists, |this| {
+                    this.opacity(ardia_theme::tokens::opacity::DIMMED)
+                })
                 .child(match file_icon {
                     Some(image) => img(image)
                         .size(px(CARD_ICON))
@@ -756,10 +759,8 @@ fn download_card(ctx: &Ctx, download: &Download) -> AnyElement {
                 .flex_col()
                 .gap(px(CARD_TEXT_GAP))
                 .child(
-                    div()
-                        .text_size(px(crate::primitives::tokens::type_size::body()))
-                        .line_height(px(crate::primitives::tokens::line_height::body()))
-                        .font_weight(FontWeight::MEDIUM)
+                    TextRole::BodyEmphasis
+                        .apply(div())
                         .text_color(if exists { p.text } else { p.text_secondary })
                         .when(!exists, |this| this.line_through())
                         .child(filename.truncate()),
@@ -782,15 +783,22 @@ fn download_card(ctx: &Ctx, download: &Download) -> AnyElement {
                     .truncate(),
                 )
                 .when(downloading && !blocked, |this| {
-                    this.child(div().mt(px(PROGRESS_TOP)).h(px(PROGRESS_HEIGHT)).child(
-                        progress_bar(progress as f32, p.progress_track.opacity(0.4), bar_fill),
-                    ))
+                    this.child(
+                        div()
+                            .mt(px(PROGRESS_TOP))
+                            .h(px(PROGRESS_HEIGHT))
+                            .child(progress_bar(
+                                progress as f32,
+                                p.progress_track
+                                    .opacity(ardia_theme::tokens::opacity::DIMMED),
+                                bar_fill,
+                            )),
+                    )
                 })
                 .child(
-                    div()
+                    TextRole::Supporting
+                        .apply(div())
                         .truncate()
-                        .text_size(px(crate::primitives::tokens::type_size::small()))
-                        .line_height(px(crate::primitives::tokens::line_height::small()))
                         .text_color(status_ink)
                         .child(download_status(download, exists)),
                 ),
