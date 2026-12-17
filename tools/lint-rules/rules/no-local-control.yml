@@ -1,6 +1,6 @@
 id: no-local-control
 language: rust
-severity: warning
+severity: error
 message: "A styled clickable div recreates an interactive control"
 note: "Use PushButton, IconButton, PillButton, Select, Toggle or a shared row. Put a distinct reusable control in primitives and show it in Design System."
 files:
