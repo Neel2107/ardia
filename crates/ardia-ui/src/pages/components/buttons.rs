@@ -2,7 +2,7 @@ use super::*;
 use crate::primitives::controls::{
     ActionTile, ActionTileSize, Badge, BadgeSize, BadgeTone, ButtonKind, CloseButton, IconButton,
     KEY_CAP_HEIGHT, KeyCap, Notice, NoticeTone, PUSH_HEIGHT, PillButton, PushButton,
-    STEPPER_HEIGHT, STEPPER_WIDTH, StepperButton,
+    STEPPER_HEIGHT, STEPPER_WIDTH, StepperButton, floating_plate,
 };
 use crate::primitives::shapes::{Divider, HoverSlot, IconTile, IconTileSize};
 use ardia_theme::tokens::{icon_button, pill_height};
@@ -253,12 +253,25 @@ fn close_example(p: &Palette, cx: &Context<Gallery>) -> Div {
     button_group(
         p,
         "Close button",
-        "Dismiss a panel",
-        row().justify_center().child(
-            CloseButton::new("gallery-close", p)
-                .tooltip("Dismiss panel")
-                .on_click(Gallery::activate(cx, "Dismiss panel")),
-        ),
+        "Dismiss a panel, or float over a page on a round plate",
+        row()
+            .justify_around()
+            .child(sample(
+                "Plain",
+                CloseButton::new("gallery-close", p)
+                    .tooltip("Dismiss panel")
+                    .on_click(Gallery::activate(cx, "Dismiss panel")),
+                p,
+            ))
+            .child(sample(
+                "Floating plate",
+                floating_plate(icon_button::M.box_size, p).child(
+                    CloseButton::new("gallery-close-plate", p)
+                        .tooltip("Dismiss card")
+                        .on_click(Gallery::activate(cx, "Dismiss card")),
+                ),
+                p,
+            )),
     )
 }
 

@@ -572,15 +572,20 @@ fn spans_text(spans: &[Span]) -> SharedString {
     SharedString::from(out)
 }
 
+pub(crate) fn markdown_heading_size(level: u8) -> f32 {
+    use crate::primitives::tokens::type_size;
+    match level {
+        1 => type_size::display(),
+        2 => type_size::large(),
+        3 => type_size::title(),
+        _ => type_size::body(),
+    }
+}
+
 fn block(block: &Block, text: Hsla, muted: Hsla, code: Hsla, depth: usize) -> AnyElement {
     match block {
         Block::Heading { level, spans } => div()
-            .text_size(px(match level {
-                1 => 20.0,
-                2 => 17.0,
-                3 => 15.0,
-                _ => 13.0,
-            }))
+            .text_size(px(markdown_heading_size(*level)))
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(text)
             .child(spans_text(spans))

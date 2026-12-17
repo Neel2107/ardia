@@ -446,15 +446,8 @@ fn telemetry_ask(
                 .flex()
                 .gap(px(space::ML))
                 .child(
-                    div()
-                        .flex_none()
-                        .size(px(28.))
-                        .rounded(px(radius::control()))
-                        .bg(layer.p.badge_fill)
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .child(icon(Icon::Stethoscope, 13., layer.p.icon)),
+                    crate::primitives::shapes::IconTile::new(Icon::Stethoscope, &layer.p)
+                        .fill(layer.p.badge_fill),
                 )
                 .child(
                     div()
@@ -858,18 +851,10 @@ fn notes_page(
                         .child(art)
                         .child(column)
                         .child(
-                            div()
+                            crate::primitives::controls::floating_plate(NOTES_CLOSE_BOX, &layer.p)
                                 .absolute()
                                 .right(px(-NOTES_CLOSE_BOX / 2.))
                                 .top(px(-NOTES_CLOSE_BOX / 2.))
-                                .size(px(NOTES_CLOSE_BOX))
-                                .rounded_full()
-                                .bg(layer.p.popover_fill)
-                                .border(px(1.))
-                                .border_color(layer.p.popover_border)
-                                .flex()
-                                .items_center()
-                                .justify_center()
                                 .child(
                                     CloseButton::new("ntp-notes-close", &layer.p)
                                         .tooltip("Close release notes")

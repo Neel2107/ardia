@@ -1684,7 +1684,7 @@ fn extension_page(view: &SettingsWindowView, profile: &ProfileId, id: &str) -> A
         .when(!ext.description.is_empty(), |this| {
             this.child(
                 div()
-                    .mt(px(14.))
+                    .mt(px(space::XL))
                     .text_size(px(crate::primitives::tokens::type_size::body()))
                     .line_height(px(crate::primitives::tokens::line_height::body()))
                     .text_color(p.text_secondary)

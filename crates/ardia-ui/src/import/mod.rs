@@ -2008,7 +2008,7 @@ impl Render for ImportWindowView {
                     .items_center()
                     .px(px(space::XXL))
                     .gap(px(space::M))
-                    .border_t(px(1.))
+                    .border_t(px(crate::primitives::tokens::border::DIVIDER))
                     .border_color(p.divider)
                     .children(footer),
             )

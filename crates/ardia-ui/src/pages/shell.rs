@@ -33,10 +33,9 @@ pub fn search_field(
 
 pub const PAGE_WIDTH: f32 = 880.0;
 pub const PAGE_TOOLBAR_HEIGHT: f32 = 64.0;
-pub const PAGE_TOOLBAR_PAD_X: f32 = 24.0;
+pub const PAGE_TOOLBAR_PAD_X: f32 = ardia_theme::tokens::space::XXXL;
 pub const PAGE_TOOLBAR_GAP: f32 = ardia_theme::tokens::space::XL;
 pub const PAGE_SIDE_WIDTH: f32 = 200.0;
-pub const PAGE_TITLE_SIZE: f32 = 22.0;
 pub const PAGE_TITLE_NUDGE: f32 = -2.0;
 
 pub fn page_header(
@@ -58,7 +57,7 @@ pub fn page_header(
                 .whitespace_nowrap()
                 .relative()
                 .top(px(PAGE_TITLE_NUDGE))
-                .text_size(px(PAGE_TITLE_SIZE))
+                .text_size(px(crate::primitives::tokens::type_size::display()))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(p.text)
                 .child(crate::i18n::t(title)),

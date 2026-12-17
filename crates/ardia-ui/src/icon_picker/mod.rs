@@ -32,7 +32,7 @@ pub mod tokens {
     pub const ANCHOR_GAP: f32 = ardia_theme::tokens::space::S;
     pub const WINDOW_MARGIN: f32 = ardia_theme::tokens::space::M;
     pub const SIDEBAR_GAP: f32 = ardia_theme::tokens::space::S;
-    pub const HAIRLINE: f32 = 0.5;
+    pub const HAIRLINE: f32 = crate::primitives::tokens::HAIRLINE;
     pub const WIDTH: f32 = COLUMNS as f32 * CELL + PAD * 2.0 + HAIRLINE * 2.0;
     pub const GRID_WIDTH: f32 = COLUMNS as f32 * CELL;
     pub const GRID_HEIGHT: f32 = ROWS as f32 * CELL;

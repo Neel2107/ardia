@@ -1167,7 +1167,6 @@ pub const PANE_INSET: f32 = ardia_theme::tokens::space::XS;
 pub const PANE_GAP: f32 = ardia_theme::tokens::space::XS;
 pub const GROUP_RING_WIDTH: f32 = 1.5;
 pub const GROUP_GLYPH: f32 = 13.0;
-pub const GROUP_LIFT: (f32, f32, f32) = (0.16, 1.0, 6.0);
 
 fn agent_row_mark(c: &Chrome, tab: &TabId) -> AnyElement {
     agent_mark(c, tab, row_look::chrome_radius())
@@ -1187,17 +1186,12 @@ pub(crate) fn agent_mark(c: &Chrome, tab: &TabId, radius: f32) -> AnyElement {
 
 pub fn group_drop_surface(c: &Chrome, corner: f32) -> gpui::Div {
     let tokens = row_look::tokens_of(c);
-    let (alpha, y, blur) = GROUP_LIFT;
     div()
         .rounded(px(corner))
         .border(px(GROUP_RING_WIDTH))
         .border_color(tokens.drop_mark)
         .bg(tokens.folder_drop_fill)
-        .shadow(vec![crate::primitives::controls::shadow(
-            gpui::Hsla::black().opacity(alpha),
-            y,
-            blur,
-        )])
+        .shadow(crate::primitives::controls::contact_shadows(&c.p))
 }
 
 pub fn group_drop_ring(c: &Chrome, shown: f32) -> AnyElement {

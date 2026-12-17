@@ -42,6 +42,20 @@ pub fn contact_shadows(p: &Palette) -> Vec<BoxShadow> {
     crate::primitives::tokens::shadows(&shadow::CONTACT, p.dark)
 }
 
+pub fn floating_plate(side: f32, p: &Palette) -> gpui::Div {
+    div()
+        .flex_none()
+        .size(px(side))
+        .rounded_full()
+        .bg(p.popover_fill)
+        .border(px(crate::primitives::tokens::HAIRLINE))
+        .border_color(p.popover_border)
+        .shadow(contact_shadows(p))
+        .flex()
+        .items_center()
+        .justify_center()
+}
+
 pub struct EmptyDrag;
 
 impl Render for EmptyDrag {

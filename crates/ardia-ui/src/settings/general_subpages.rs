@@ -1226,7 +1226,7 @@ pub fn crash_details_page(view: &SettingsWindowView) -> AnyElement {
             .items_with(sent.revision, sent.items.len(), |ix| sent.items[ix].clone())
             .render(|ix, _| match sent.rows[ix] {
                 SentPiece::Title(title) => wrapped(
-                    div().mt(px(14.)).child(
+                    div().mt(px(space::XL)).child(
                         div()
                             .mb(px(space::S))
                             .px(px(space::XXS))
@@ -1259,7 +1259,7 @@ pub fn crash_details_page(view: &SettingsWindowView) -> AnyElement {
     );
     out.push(
         div()
-            .mt(px(14.))
+            .mt(px(space::XL))
             .text_size(px(crate::primitives::tokens::type_size::caption()))
             .line_height(px(crate::primitives::tokens::line_height::caption()))
             .text_color(p.text_tertiary)
