@@ -913,7 +913,7 @@ fn browser_row(view: &ImportWindowView, browser: &ImportBrowser) -> gpui::AnyEle
     let selected = view.source.as_deref() == Some(browser.id.as_str());
     let detail = browser.detail();
     let key = browser.id.clone();
-    PushButton::card(
+    PushButton::card_row(
         SharedString::from(format!("import-source:{}", browser.id)),
         browser.name.clone(),
         selected,
@@ -921,7 +921,6 @@ fn browser_row(view: &ImportWindowView, browser: &ImportBrowser) -> gpui::AnyEle
     )
     .debug_selector(move || format!("import-source:{key}"))
     .h(px(BROWSER_ROW))
-    .px(px(space::L))
     .flex()
     .items_center()
     .gap(px(space::L))
@@ -1147,45 +1146,45 @@ fn select_row(
 ) -> gpui::AnyElement {
     let p = view.look.p;
     let selector = key.clone();
-    let (min_height, pad_x, pad_y) = crate::primitives::list::row_padding(false);
-    crate::primitives::controls::Checkbox::row(SharedString::from(key.clone()), title.clone(), on)
-        .debug_selector(move || selector)
-        .min_h(px(min_height))
-        .px(px(pad_x))
-        .py(px(pad_y))
-        .items_center()
-        .gap(px(space::L))
-        .on_click(view.emit.click(toggle))
-        .child({
-            let boxed = format!("{key}-box");
-            div().debug_selector(move || boxed).child(Checkbox::new(
-                SharedString::from(format!("{key}-box")),
-                on,
-                "",
-                &p,
-            ))
-        })
-        .child(leading)
-        .child(
-            div()
-                .flex_1()
-                .flex()
-                .flex_col()
-                .child(
+    crate::primitives::controls::Checkbox::list_row(
+        SharedString::from(key.clone()),
+        title.clone(),
+        on,
+    )
+    .debug_selector(move || selector)
+    .items_center()
+    .gap(px(space::L))
+    .on_click(view.emit.click(toggle))
+    .child({
+        let boxed = format!("{key}-box");
+        div().debug_selector(move || boxed).child(Checkbox::new(
+            SharedString::from(format!("{key}-box")),
+            on,
+            "",
+            &p,
+        ))
+    })
+    .child(leading)
+    .child(
+        div()
+            .flex_1()
+            .flex()
+            .flex_col()
+            .child(
+                div()
+                    .text_size(px(TypeSize::Body.points()))
+                    .child(SharedString::from(title)),
+            )
+            .when_some(subtitle, |this, subtitle| {
+                this.child(
                     div()
-                        .text_size(px(TypeSize::Body.points()))
-                        .child(SharedString::from(title)),
+                        .text_size(px(TypeSize::Caption.points()))
+                        .text_color(p.text_secondary)
+                        .child(SharedString::from(subtitle)),
                 )
-                .when_some(subtitle, |this, subtitle| {
-                    this.child(
-                        div()
-                            .text_size(px(TypeSize::Caption.points()))
-                            .text_color(p.text_secondary)
-                            .child(SharedString::from(subtitle)),
-                    )
-                }),
-        )
-        .into_any_element()
+            }),
+    )
+    .into_any_element()
 }
 
 fn space_icon(space: &crate::host_data::ImportSpace, p: &crate::look::Palette) -> gpui::AnyElement {
@@ -1508,10 +1507,9 @@ fn category_row(stage: &ImportStage, p: &crate::look::Palette) -> gpui::AnyEleme
     let pending = stage.state == StageState::Waiting;
     let active = stage.state == StageState::Running;
     let key = stage.key.clone();
-    PushButton::card_face(div(), active, p)
+    PushButton::card_row_face(div(), active, p)
         .debug_selector(move || format!("import-stage:{key}"))
         .h(px(CATEGORY_ROW))
-        .px(px(space::L))
         .flex()
         .items_center()
         .gap(px(space::L))
