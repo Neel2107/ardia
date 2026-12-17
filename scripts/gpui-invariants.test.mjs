@@ -2175,6 +2175,9 @@ const spacingCall = String.raw`\.(?:gap(?:_x|_y)?|p[xytblr]?|m[xytblr]?)`;
 const rawSpacing = new RegExp(String.raw`${spacingCall}\(\s*(?:gpui::)?(?:px|rems)\(\s*(${designNumber})\s*\)\s*\)|${spacingCall}_(?!0\(\))\d+(?:p5)?\(\)`, "g");
 const badgeCorner = /\.rounded(?:_\w+)?\(\s*(?:gpui::)?px\(\s*(?:(?:crate|ardia_theme|tokens|primitives|::)\s*::\s*)*(?:\w+\s*::\s*)*radius\s*::\s*badge\(\)\s*\)\s*\)/g;
 const stateFillCall = /\.(?:hover|active|group_hover|group_active)\s*\(/g;
+const washCall = /\.(?:opacity|with_alpha)\s*\(|(?<![.\w])(?:white|black)\s*\(/g;
+const washNumber = String.raw`-?\d[\d_]*(?:\.\d*)?(?:_?f(?:32|64))?`;
+const washLiteral = new RegExp(String.raw`^(?:(${washNumber})|if\s[^{}]+\{\s*(${washNumber})\s*\}\s*else\s*\{\s*(${washNumber})\s*\})$`);
 const clickableChain = /\.(?:on_click|on_mouse_down|on_mouse_up|cursor_pointer|a11y_button)\s*\(|\.a11y(?:_raw)?\s*\(\s*Role::(?:Button|MenuItem|Tab|Link|Checkbox|Switch)\b/;
 
 const designRules = {
@@ -2182,7 +2185,26 @@ const designRules = {
   "badge-radius-on-control": "a clickable element with radius::badge(); a pressable control gets its corner from PushButton, IconButton, PillButton, ListRow or radius::control(), radius::badge() is for static badges",
   "hand-state-fill": "a hand-written hover or press fill (.hover/.active/.group_hover with .bg); use ListRow, IconButton (.fills), PushButton, PillButton, or hover_fill_layer(p.row_hover, ..) so the fill, motion and press state stay shared",
   "raw-spacing": "a raw padding, margin or gap; use px(spacing(space::XXS..HUGE)) from crate::primitives::tokens or the primitive's own padding",
+  "literal-wash": "a literal alpha (.opacity(0.4), .with_alpha(0.3), white(0.1)); use DISABLED_OPACITY or the opacity scale in crate::primitives::tokens, or a semantic wash role on Palette, so washes stay shared across light, dark and High Contrast",
 };
+
+function washSpans(code) {
+  const spans = [];
+  for (const match of code.matchAll(/\.(?:with_animation|when)\s*\(/g)) {
+    const open = match.index + match[0].length - 1;
+    const close = closingParen(code, open);
+    const args = code.slice(open + 1, close);
+    if (match[0].includes("when") && !/^[^,]*\bhidden\b/.test(args)) continue;
+    spans.push([open, close]);
+  }
+  return spans;
+}
+
+function literalWash(code, open) {
+  const literal = washLiteral.exec(code.slice(open + 1, closingParen(code, open)).trim());
+  if (!literal) return false;
+  return literal.slice(1).some((value) => value !== undefined && ![0, 1].includes(Number(value.replace(/_?f(?:32|64)$|_/g, ""))));
+}
 
 function chainAround(code, start, end) {
   let from = start - 1;
@@ -2236,7 +2258,7 @@ function closingParen(code, open) {
 function designFindings(source) {
   const code = maskLiterals(production(source));
   const line = (at) => code.slice(0, at).split("\n").length;
-  const found = { "raw-radius": [], "badge-radius-on-control": [], "hand-state-fill": [], "raw-spacing": [] };
+  const found = { "raw-radius": [], "badge-radius-on-control": [], "hand-state-fill": [], "raw-spacing": [], "literal-wash": [] };
   for (const match of code.matchAll(rawRadius)) found["raw-radius"].push(line(match.index));
   for (const match of code.matchAll(rawSpacing)) {
     if (match[1] === undefined || Number(match[1].replace(/_?f(?:32|64)$|_/g, "")) !== 0) found["raw-spacing"].push(line(match.index));
@@ -2248,6 +2270,12 @@ function designFindings(source) {
   for (const match of code.matchAll(stateFillCall)) {
     const open = match.index + match[0].length - 1;
     if (/\.bg\s*\(/.test(code.slice(open, closingParen(code, open) + 1))) found["hand-state-fill"].push(line(match.index));
+  }
+  const animated = washSpans(code);
+  for (const match of code.matchAll(washCall)) {
+    const open = match.index + match[0].length - 1;
+    if (animated.some(([from, to]) => from < match.index && match.index < to)) continue;
+    if (literalWash(code, open)) found["literal-wash"].push(line(match.index));
   }
   return found;
 }
@@ -2306,6 +2334,10 @@ test("the design ratchet catches hand-built controls and ignores tokens, primiti
     "        .hover(|s| s.bg(ink.hover)).active(|s| s.opacity(0.5)).group_hover(\"g\", |s| s.bg(x))",
     "        .rounded(px(radius::control()))",
     "        .on_click(|_, _, _| {})",
+    "        .border_color(c.p.accent.opacity(0.45)).bg(white(0.1)).opacity(1.0).opacity(0.)",
+    "        .bg(SPECULAR.with_alpha(if dark { 0.06 } else { 0.24 })).opacity(0.2 * fade).bg(Hsla::white())",
+    "        .with_animation(\"a\", anim, |d, t| d.opacity(0.4)).when(self.hidden, |t| t.opacity(0.3))",
+    "        .when(open, |t| t.opacity(0.5))",
     "}",
     "#[cfg(test)]",
     "mod tests {",
@@ -2317,15 +2349,19 @@ test("the design ratchet catches hand-built controls and ignores tokens, primiti
   assert.deepEqual(found["raw-spacing"], [5, 5, 5]);
   assert.deepEqual(found["hand-state-fill"], [6, 6]);
   assert.deepEqual(found["badge-radius-on-control"], [2]);
+  assert.deepEqual(found["literal-wash"], [6, 9, 9, 10, 12]);
   const files = { "a.rs": sample, "b.rs": "fn ok() { div().rounded(px(radius::control())); }" };
   const current = designCounts(Object.keys(files), (path) => files[path]);
   assert.deepEqual(current.counts["raw-radius"], { "a.rs": 3 });
-  const grown = designDrift(current, { "raw-radius": { "a.rs": 2 }, "raw-spacing": { "a.rs": 3 }, "hand-state-fill": { "a.rs": 2 }, "badge-radius-on-control": { "a.rs": 1 } });
+  const grown = designDrift(current, { "raw-radius": { "a.rs": 2 }, "raw-spacing": { "a.rs": 3 }, "hand-state-fill": { "a.rs": 2 }, "badge-radius-on-control": { "a.rs": 1 }, "literal-wash": { "a.rs": 5 } });
   assert.equal(grown.length, 1);
   assert.match(grown[0], /raw-radius: a\.rs has 3, the baseline allows 2 \(lines 4, 4, 4\): .*radius::control\(\)/);
-  const shrunk = designDrift(current, { "raw-radius": { "a.rs": 4 }, "raw-spacing": { "a.rs": 3 }, "hand-state-fill": { "a.rs": 2, "gone.rs": 1 }, "badge-radius-on-control": { "a.rs": 1 } });
+  const shrunk = designDrift(current, { "raw-radius": { "a.rs": 4 }, "raw-spacing": { "a.rs": 3 }, "hand-state-fill": { "a.rs": 2, "gone.rs": 1 }, "badge-radius-on-control": { "a.rs": 1 }, "literal-wash": { "a.rs": 5 } });
   assert.deepEqual(shrunk.map((problem) => problem.split(" dropped")[0]), ["raw-radius: a.rs", "hand-state-fill: gone.rs"]);
   assert.match(shrunk[0], /--update-design-baseline/);
+  const washed = designDrift(current, { "raw-radius": { "a.rs": 3 }, "raw-spacing": { "a.rs": 3 }, "hand-state-fill": { "a.rs": 2 }, "badge-radius-on-control": { "a.rs": 1 }, "literal-wash": { "a.rs": 4 } });
+  assert.equal(washed.length, 1);
+  assert.match(washed[0], /literal-wash: a\.rs has 5, the baseline allows 4 \(lines 6, 9, 9, 10, 12\): .*opacity scale/);
 });
 
 if (process.argv.includes("--update-design-baseline")) {

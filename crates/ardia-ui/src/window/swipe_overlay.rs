@@ -82,12 +82,8 @@ pub struct SwipeEffects {
     pub list_open: Option<bool>,
 }
 
-pub const CONFIRMED_WASH_ALPHA: f32 = 0.4;
-
 pub fn confirmed_wash() -> Hsla {
-    crate::primitives::theme_bridge::hsla(
-        ardia_theme::tokens::SPECULAR.with_alpha(CONFIRMED_WASH_ALPHA),
-    )
+    crate::primitives::theme_bridge::hsla(ardia_theme::tokens::SWIPE_CONFIRMED_WASH)
 }
 
 fn rubber_band(value: f32, limit: f32, dimension: f32) -> f32 {
@@ -1006,7 +1002,7 @@ mod tests {
 
     #[test]
     fn swipe_uses_tooltip_ink_on_the_shared_control_surface() {
-        assert!((confirmed_wash().a - CONFIRMED_WASH_ALPHA).abs() < 1e-4);
+        assert!((confirmed_wash().a - ardia_theme::tokens::SWIPE_CONFIRMED_WASH.a).abs() < 1e-4);
         assert_eq!(SHADOW_BLUR, ardia_theme::tokens::shadow::POPOVER.radius);
         assert_eq!(
             SHADOW_OFFSET_Y,

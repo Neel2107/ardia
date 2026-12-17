@@ -6,6 +6,12 @@ const rules = new Set([
   "no-raw-rounded-literal",
   "no-raw-typography",
   "no-local-control",
+  "no-hex-literal",
+  "no-raw-alpha-const",
+  "no-literal-shadow",
+  "no-local-easing",
+  "no-raw-duration",
+  "no-instant-now-in-ui",
 ]);
 
 function changedLines(cwd = process.cwd(), base = process.env.ARDIA_DESIGN_BASE, env = process.env) {

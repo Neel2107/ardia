@@ -830,6 +830,8 @@ pub fn site_toolbar_roles(site_color: RgbaColor) -> SiteToolbarRoles {
     }
 }
 
+pub const SWIPE_CONFIRMED_WASH: RgbaColor = SPECULAR.with_alpha(0.4);
+
 pub const COMMAND_BAR_POWER_UP_ALPHA_DARK: f32 = 0.56;
 pub const COMMAND_BAR_POWER_UP_ALPHA_LIGHT: f32 = 0.3;
 pub const CARET_DARK: RgbaColor = RgbaColor::WHITE;
