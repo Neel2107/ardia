@@ -121,10 +121,13 @@ fn chrome_hidden(browser: &Browser, cx: &mut TestAppContext) -> bool {
 
 fn check(browser: &Browser, cx: &mut TestAppContext, label: &str) {
     browser.update(cx, |view, _, _| view.snap_dock(view.dock.target()));
-    browser.redraw(cx);
-    browser.settle_rows(cx);
-    browser.land_downloads(cx);
-    let at_rest = browser.bounds(cx, "update-button");
+    let at_rest = {
+        let _clock = SteppedClock::start();
+        crate::sidebar::motion_clock::advance(crate::primitives::tokens::duration::LONG);
+        browser.redraw(cx);
+        browser.settle_rows(cx);
+        browser.bounds(cx, "update-button")
+    };
     let button = match at_rest {
         Some(button) => button,
         None => {

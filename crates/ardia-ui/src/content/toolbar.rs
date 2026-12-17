@@ -25,6 +25,8 @@ use crate::primitives::theme_bridge::hsla;
 use crate::window::chrome::Chrome;
 use crate::window::layout::Rect;
 
+mod edge_motion;
+mod incognito;
 mod little_extensions;
 mod pane;
 mod trailing;
@@ -32,6 +34,11 @@ mod trailing;
 use crate::chrome_slots::{self, SlotId};
 use trailing::{leading_width, slot_needed, trailing, trailing_row};
 
+pub use incognito::{
+    IncognitoCuePlacement, floating_incognito_overlay, incognito_cue_placement,
+    inline_incognito_pill, pane_owns_incognito, shows_incognito_badge,
+    shows_incognito_badge_for_active, toolbar_incognito_owner,
+};
 pub(crate) use little_extensions::LittleExtensions;
 use pane::pane_buttons;
 pub use pane::{
@@ -49,149 +56,6 @@ pub const LOCK_GAP: f32 = ardia_theme::tokens::space::XS;
 pub const EXTENSION_GLYPH: f32 = 14.0;
 pub const FIELD_MIN_WIDTH: f32 = 160.0;
 pub const DIVIDER: f32 = crate::primitives::tokens::border::DIVIDER;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum IncognitoCuePlacement {
-    None,
-    SidebarHeader,
-    SidebarAddressField,
-    TabStrip,
-    ToolbarLeadingPane,
-    CustomBar,
-    FloatingOverlay,
-}
-
-const ON_SCREEN_EPS: f32 = 0.5;
-
-fn rect_on_screen(rect: Option<Rect>, width: f32) -> bool {
-    rect.is_some_and(|rect| rect.x >= -ON_SCREEN_EPS && rect.right() <= width + ON_SCREEN_EPS)
-}
-
-pub fn incognito_cue_placement(c: &Chrome) -> IncognitoCuePlacement {
-    if c.window.kind != ardia_state::windows::WindowKind::Incognito || c.layout.page_full_screen {
-        return IncognitoCuePlacement::None;
-    }
-    if c.layout.strip.is_some() {
-        return IncognitoCuePlacement::TabStrip;
-    }
-    let has_toolbar_row = c.layout.toolbar_row > 0.0;
-    let docked_sidebar =
-        c.layout.sidebar_uncovered() && rect_on_screen(c.layout.sidebar, c.layout.width);
-    let peek_sidebar = rect_on_screen(c.layout.peek, c.layout.width);
-    let sidebar_shows_field = c.layout.sidebar_field || crate::sidebar::footer::bottom_field(c);
-    let sidebar_header_can_show =
-        c.layout.sidebar_shows_address() || !ardia_theme::theme_look::hides("profile");
-    let sidebar_can_show = sidebar_shows_field || sidebar_header_can_show;
-    let use_sidebar = sidebar_can_show
-        && (docked_sidebar
-            || (peek_sidebar && (!has_toolbar_row || c.layout.sidebar_shows_address())));
-    if use_sidebar && sidebar_shows_field {
-        return IncognitoCuePlacement::SidebarAddressField;
-    }
-    if use_sidebar {
-        return IncognitoCuePlacement::SidebarHeader;
-    }
-    if c.layout.custom_bar {
-        return IncognitoCuePlacement::CustomBar;
-    }
-    if has_toolbar_row {
-        return IncognitoCuePlacement::ToolbarLeadingPane;
-    }
-    IncognitoCuePlacement::FloatingOverlay
-}
-
-pub fn inline_incognito_pill(c: &Chrome, ink: ToolbarInk) -> AnyElement {
-    div()
-        .id("url-incognito")
-        .a11y(crate::primitives::a11y::Role::Group, "Incognito")
-        .debug_selector(|| "url-incognito".into())
-        .flex_none()
-        .flex()
-        .mr(px(space::XS))
-        .tooltip(crate::primitives::controls::tooltip(
-            "Incognito".into(),
-            c.p,
-        ))
-        .child(incognito_badge(c, ink.secondary))
-        .into_any_element()
-}
-
-fn incognito_badge(c: &Chrome, ink: Hsla) -> crate::primitives::controls::Badge {
-    crate::primitives::controls::Badge::new(crate::i18n::t("Incognito"), c.p)
-        .size(crate::primitives::controls::BadgeSize::L)
-        .tone(crate::primitives::controls::BadgeTone::Custom {
-            fill: c.p.toolbar_hover,
-            ink,
-        })
-        .icon(Icon::Incognito)
-}
-
-pub fn floating_incognito_overlay(c: &Chrome, card: Rect) -> Option<AnyElement> {
-    if incognito_cue_placement(c) != IncognitoCuePlacement::FloatingOverlay {
-        return None;
-    }
-    let trailing_edge = crate::window::caption_buttons::bar_trailing_edge(
-        c.layout,
-        crate::window::caption_buttons::platform(),
-        card.w,
-        10.0,
-    );
-    let right_inset = (c.layout.width - card.right()).max(0.0) + trailing_edge;
-    Some(
-        div()
-            .id("arc-hidden-incognito")
-            .a11y(crate::primitives::a11y::Role::Group, "Incognito")
-            .debug_selector(|| "arc-hidden-incognito".into())
-            .absolute()
-            .top(px(card.y + c.layout.toolbar + 8.0))
-            .right(px(right_inset))
-            .flex()
-            .tooltip(crate::primitives::controls::tooltip(
-                "Incognito".into(),
-                c.p,
-            ))
-            .child(crate::content::web_slot::page_hole(
-                incognito_badge(c, c.p.text_secondary).corner(),
-            ))
-            .child(incognito_badge(c, c.p.text_secondary))
-            .into_any_element(),
-    )
-}
-
-pub fn toolbar_incognito_owner(c: &Chrome) -> Option<TabId> {
-    let active = c.active?;
-    let Some(split) = c.state.split_of(active.id.as_str()) else {
-        return Some(active.id.clone());
-    };
-    let page = c.layout.page();
-    let mut panes = crate::content::split_view::visible_pane_rects(c, split, page);
-    panes.sort_by(|(_, a), (_, b)| a.y.total_cmp(&b.y).then_with(|| a.x.total_cmp(&b.x)));
-    panes
-        .iter()
-        .find_map(|(id, _)| {
-            let tab = c.state.tab(id.as_str())?;
-            (!is_new_tab_page(Some(tab.as_ref()))).then(|| id.clone())
-        })
-        .or_else(|| panes.first().map(|(id, _)| id.clone()))
-}
-
-pub fn pane_owns_incognito(c: &Chrome, tab: Option<&Tab>, leading: bool) -> bool {
-    if incognito_cue_placement(c) != IncognitoCuePlacement::ToolbarLeadingPane {
-        return false;
-    }
-    match (tab, toolbar_incognito_owner(c)) {
-        (Some(tab), Some(owner)) => owner == tab.id,
-        _ => leading,
-    }
-}
-
-pub fn shows_incognito_badge(c: &Chrome, owns_incognito: bool) -> bool {
-    owns_incognito && incognito_cue_placement(c) == IncognitoCuePlacement::ToolbarLeadingPane
-}
-
-pub fn shows_incognito_badge_for_active(c: &Chrome) -> bool {
-    pane_owns_incognito(c, c.active.map(|t| t.as_ref()), true)
-}
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ToolbarAction {
@@ -905,7 +769,7 @@ fn address(
     feed: &ToolbarFeed,
     plan: &mut ToolbarPlan,
     in_split: bool,
-    leading: bool,
+    incognito: f32,
     focus: Option<Msg>,
     blank: bool,
 ) -> (AnyElement, PaneOverflow) {
@@ -934,7 +798,7 @@ fn address(
     let mut shown = field_buttons(&inputs);
     let developer = crate::content::developer_bar::developer_mode_shown(c.state, &tab.url);
     let capture = c.host.media_access(&tab.id);
-    let show_incognito = shows_incognito_badge(c, leading);
+    let show_incognito = incognito > 0.0;
     let badges = PaneBadges::new(tab, show_incognito);
     let mut tools = developer;
     let mut show_capture = capture.any();
@@ -1075,7 +939,11 @@ fn address(
             color: field_load_color_on(c, ink.fill.unwrap_or(c.p.card)),
             radius: row.field_radius,
         })
-        .children(badges.elements(c, tab, *ink, row.field, LOCK_LEFT))
+        .children(edge_motion::collapsing_badges(
+            badges.elements(c, tab, *ink, row.field, LOCK_LEFT),
+            incognito,
+            shown.lock,
+        ))
         .child(
             div()
                 .flex_1()
@@ -1083,11 +951,7 @@ fn address(
                 .h_full()
                 .flex()
                 .items_center()
-                .pl(px(if show_incognito || shown.lock {
-                    LOCK_GAP
-                } else {
-                    FIELD_TEXT_LEFT
-                }))
+                .pl(px(edge_motion::text_left(incognito, shown.lock)))
                 .child(text),
         )
         .child(
@@ -1821,17 +1685,32 @@ fn stock_pane_bar(
         crate::sidebar::update_button::slot(c, crate::sidebar::update_button::Fit::Icon),
     )
     .filter(|fit| {
-        !tabs_shown
-            && leading
+        leading
             && !folded
             && (!pane.in_split
                 || plan.field_width - crate::sidebar::update_button::slot(c, *fit)
                     >= badges.field_min(row) + row.field_button)
     });
-    let update = update_fit.and_then(|fit| crate::sidebar::update_button::update_button(c, fit));
-    let update_left = update_fit.filter(|_| update.is_some()).map(|fit| {
-        plan.field_width -= crate::sidebar::update_button::slot(c, fit);
-        plan.field_left + plan.field_width + crate::sidebar::update_button::GAP
+    let targets = edge_motion::EdgeTargets {
+        reserve: plan.trailing.field_right,
+        update: update_fit.is_some() && !(tabs_shown && c.state.sidebar_shown(window_id)),
+        incognito: shows_incognito_badge(c, pane.owns_incognito),
+    };
+    let edge = match leading {
+        true => edge_motion::field_edge(c, tab.map(|t| &t.id), targets),
+        false => edge_motion::FieldEdge::at_rest(targets),
+    };
+    if !pane.in_split {
+        plan.field_width = (plan.field_width + targets.reserve - edge.reserve).max(0.0);
+    }
+    let update = update_fit
+        .filter(|_| edge.update > 0.0)
+        .and_then(|fit| crate::sidebar::update_button::update_button_shown(c, fit, edge.update));
+    let update_room = update_fit.filter(|_| update.is_some()).map(|fit| {
+        let slot = crate::sidebar::update_button::slot(c, fit) * edge.update;
+        plan.field_width -= slot;
+        let left = plan.field_left + plan.field_width + crate::sidebar::update_button::GAP;
+        (left, slot - crate::sidebar::update_button::GAP)
     });
     let key = pane
         .tab
@@ -1855,7 +1734,7 @@ fn stock_pane_bar(
             feed,
             &mut plan,
             pane.in_split,
-            pane.owns_incognito,
+            edge.incognito,
             focus.clone(),
             extension_new_tab,
         );
@@ -1950,13 +1829,11 @@ fn stock_pane_bar(
         controls.children(reload)
     };
     controls = trailing::leading(c, tab, &plan, controls, navigation);
-    if show_field
-        && (tab.is_none() || is_new_tab_page(tab))
-        && shows_incognito_badge(c, pane.owns_incognito)
-    {
+    if show_field && (tab.is_none() || is_new_tab_page(tab)) && edge.incognito > 0.0 {
         controls = controls.child(
             div()
                 .id("url-incognito")
+                .opacity(edge.incognito)
                 .a11y(crate::primitives::a11y::Role::Group, "Incognito")
                 .debug_selector(|| "url-incognito".into())
                 .absolute()
@@ -2007,11 +1884,17 @@ fn stock_pane_bar(
             },
         ));
     }
-    if let (Some(button), Some(left)) = (update, update_left) {
+    if edge.moving {
+        controls = controls.child(crate::sidebar::tab_row::frame_pump());
+    }
+    if let (Some(button), Some((left, room))) = (update, update_room) {
         controls = controls.child(
             div()
+                .debug_selector(|| "toolbar-update".into())
                 .absolute()
                 .left(px(left))
+                .w(px(room.max(0.0)))
+                .overflow_hidden()
                 .on_mouse_down(MouseButton::Right, window_menu::control_press)
                 .top(px(row.center - crate::sidebar::update_button::HEIGHT / 2.0))
                 .child(button),
