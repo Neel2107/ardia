@@ -6,6 +6,25 @@ use gpui::{App, ClickEvent, Div, Stateful, Window, div, prelude::*};
 
 const CARD_SELECTED_TINT: f32 = 0x26 as f32 / 255.0;
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CommandOptionLook {
+    pub fill: gpui::Hsla,
+    pub hover: gpui::Hsla,
+    pub inset: f32,
+    pub gap: f32,
+}
+
+impl CommandOptionLook {
+    pub fn of(p: &Palette) -> Self {
+        Self {
+            fill: p.command_selected,
+            hover: p.command_hover,
+            inset: space::L,
+            gap: space::ML,
+        }
+    }
+}
+
 pub(crate) fn inline_action(
     id: impl Into<gpui::ElementId>,
     label: impl Into<gpui::SharedString>,
@@ -167,15 +186,20 @@ impl crate::primitives::list::ListRow {
         selected: bool,
         p: &Palette,
     ) -> Stateful<Div> {
-        let hover = if selected {
-            p.command_selected
-        } else {
-            p.command_hover
-        };
-        Self::option_surface(id, label, selected, p.command_selected, hover)
+        Self::command_option_with(id, label, selected, CommandOptionLook::of(p))
+    }
+
+    pub fn command_option_with(
+        id: impl Into<gpui::ElementId>,
+        label: impl Into<gpui::SharedString>,
+        selected: bool,
+        look: CommandOptionLook,
+    ) -> Stateful<Div> {
+        let hover = if selected { look.fill } else { look.hover };
+        Self::option_surface(id, label, selected, look.fill, hover)
             .rounded(px(radius::control()))
-            .px(px(space::L))
-            .gap(px(space::ML))
+            .px(px(look.inset))
+            .gap(px(look.gap))
             .cursor_pointer()
     }
 
@@ -497,5 +521,40 @@ impl super::MenuRow {
                             .active(move |s| s.bg(pressed))
                     })
             })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::primitives::list::ListRow;
+
+    fn palette() -> Palette {
+        let state = crate::mock::fresh_state();
+        crate::look::Look::new(&state, "missing", gpui::WindowAppearance::Dark).p
+    }
+
+    #[test]
+    fn a_command_option_takes_its_look_fill_and_insets() {
+        let p = palette();
+        let stock = CommandOptionLook::of(&p);
+        assert_eq!(
+            (stock.fill, stock.hover, stock.inset, stock.gap),
+            (p.command_selected, p.command_hover, space::L, space::ML)
+        );
+        let look = CommandOptionLook {
+            fill: p.accent,
+            inset: 13.0,
+            gap: 11.0,
+            ..stock
+        };
+        let mut selected = ListRow::command_option_with("row", "Row", true, look);
+        let style = selected.style();
+        assert_eq!(style.background, Some(p.accent.into()));
+        assert_eq!(style.padding.left, Some(px(13.0).into()));
+        assert_eq!(style.padding.right, Some(px(13.0).into()));
+        assert_eq!(style.gap.width, Some(px(11.0).into()));
+        let mut resting = ListRow::command_option_with("row", "Row", false, look);
+        assert_eq!(resting.style().background, None);
     }
 }

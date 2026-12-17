@@ -40,6 +40,7 @@ pub const PANEL_CLOSE_GLYPH: f32 = PUSH_GLYPH;
 pub const PANEL_CLOSE_GLYPH_BOX: f32 = 14.0;
 pub const TOOLBAR_CHIP_PADDING: f32 = space::M;
 pub const TOOLBAR_CHIP_GAP: f32 = space::S;
+pub const TOOLBAR_DROP_RING: f32 = 1.5;
 
 fn fill_layer(color: Hsla, corner: f32) -> Div {
     div()
@@ -263,6 +264,18 @@ impl IconButton {
             .min_w(px(height))
             .gap(px(TOOLBAR_CHIP_GAP))
             .when(titled, |this| this.px(px(TOOLBAR_CHIP_PADDING)))
+    }
+
+    pub(crate) fn toolbar_chip_drop_target(
+        chip: Stateful<Div>,
+        dropping: bool,
+        (fill, ring): (Hsla, Hsla),
+    ) -> Stateful<Div> {
+        chip.when(dropping, |this| {
+            this.bg(fill)
+                .border(px(TOOLBAR_DROP_RING))
+                .border_color(ring)
+        })
     }
 
     pub fn new(id: impl Into<ElementId>, icon: Icon, p: &Palette) -> Self {
@@ -1951,5 +1964,31 @@ mod tests {
                 p.form_accent
             )
         );
+    }
+
+    #[test]
+    fn a_toolbar_chip_drop_target_rings_only_while_dropping() {
+        let p = palettes()[0];
+        let chip = || {
+            IconButton::toolbar_chip_on(
+                gpui::div(),
+                "chip",
+                26.0,
+                true,
+                false,
+                (p.toolbar_hover, p.toolbar_pressed),
+            )
+        };
+        let mut dropping =
+            IconButton::toolbar_chip_drop_target(chip(), true, (p.toolbar_hover, p.accent));
+        let style = dropping.style();
+        assert_eq!(style.background, Some(p.toolbar_hover.into()));
+        assert_eq!(style.border_color, Some(p.accent));
+        assert_eq!(style.border_widths.left, Some(px(TOOLBAR_DROP_RING).into()));
+        let mut resting =
+            IconButton::toolbar_chip_drop_target(chip(), false, (p.toolbar_hover, p.accent));
+        let style = resting.style();
+        assert_eq!(style.background, None);
+        assert_eq!(style.border_widths.left, None);
     }
 }
