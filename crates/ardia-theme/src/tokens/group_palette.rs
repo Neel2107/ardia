@@ -10,6 +10,10 @@ pub const PURPLE: RgbaColor = RgbaColor::hex(0x9B6CF0);
 pub const CYAN: RgbaColor = RgbaColor::hex(0x35B8C6);
 pub const ORANGE: RgbaColor = RgbaColor::hex(0xEE8434);
 
+pub const FOLDER_NEUTRAL_LIGHT: RgbaColor = RgbaColor::hex(0x6E6E73);
+pub const FOLDER_FACE_DARK: RgbaColor = RgbaColor::hex(0x211E29);
+pub const FOLDER_INSIDE_DARK: RgbaColor = RgbaColor::hex(0x15121E);
+
 pub const ALL: [(&str, RgbaColor); 9] = [
     ("grey", GREY),
     ("blue", BLUE),

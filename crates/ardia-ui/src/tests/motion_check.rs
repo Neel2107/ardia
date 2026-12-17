@@ -46,7 +46,7 @@ pub const LIST_SLIDE: Timing = Timing {
 };
 
 pub const GROUP_FOLD: Timing = Timing {
-    ms: group_list::motion::FOLD_MS,
+    ms: group_list::motion::FOLD.as_millis() as u64,
     curve: group_list::motion::FOLD_CURVE,
 };
 

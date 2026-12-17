@@ -18,6 +18,7 @@ use crate::primitives::favicon::{
 };
 use crate::primitives::icons::{Icon, icon};
 use crate::primitives::text_input::{InputEvent, InputStyle, TextInput};
+use crate::primitives::tokens::typography::TextRole;
 use crate::scale::{points, px};
 
 pub const WIDTH: f32 = 264.0;
@@ -28,22 +29,6 @@ pub const SEARCH_GAP: f32 = ardia_theme::tokens::space::S;
 pub const SEARCH_TEXT_INSET: f32 = ardia_theme::tokens::space::XXS;
 pub fn search_font() -> f32 {
     ardia_theme::tokens::TypeSize::Title.points()
-}
-
-pub fn title_size() -> f32 {
-    ardia_theme::tokens::TypeSize::Body.points()
-}
-
-pub fn title_line() -> f32 {
-    ardia_theme::tokens::TypeSize::Body.line_height()
-}
-
-pub fn detail_size() -> f32 {
-    ardia_theme::tokens::TypeSize::Caption.points()
-}
-
-pub fn detail_line() -> f32 {
-    ardia_theme::tokens::TypeSize::Caption.line_height()
 }
 
 pub const TEXT_PAD: f32 = ardia_theme::tokens::space::S;
@@ -562,17 +547,15 @@ impl Render for GroupPanel {
                                 .flex()
                                 .flex_col()
                                 .child(
-                                    div()
-                                        .text_size(px(title_size()))
-                                        .line_height(px(title_line()))
+                                    TextRole::Body
+                                        .apply(div())
                                         .text_color(p.text)
                                         .truncate()
                                         .child(row.title.clone()),
                                 )
                                 .child(
-                                    div()
-                                        .text_size(px(detail_size()))
-                                        .line_height(px(detail_line()))
+                                    TextRole::Caption
+                                        .apply(div())
                                         .text_color(p.text_secondary)
                                         .truncate()
                                         .child(ago(self.now, row.used_at)),
@@ -595,8 +578,10 @@ mod tests {
         );
         assert_eq!(search_font(), 15.0);
         assert_eq!(SEARCH_TEXT_INSET, 2.0);
-        assert_eq!((title_size(), title_line()), (13.0, 16.0));
-        assert_eq!((detail_size(), detail_line()), (11.0, 14.0));
+        assert_eq!(TextRole::Body.metrics().0, 13.0);
+        assert_eq!(TextRole::Body.metrics().1, 16.0);
+        assert_eq!(TextRole::Caption.metrics().0, 11.0);
+        assert_eq!(TextRole::Caption.metrics().1, 14.0);
         assert_eq!(TEXT_PAD, 6.0);
     }
 

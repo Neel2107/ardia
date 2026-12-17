@@ -11,7 +11,7 @@ use ardia_state::settings::LiveFolderIcon;
 use ardia_state::tabs::Tab;
 use ardia_state::{Action, GroupId, TabId};
 use ardia_theme::layout::sidebar;
-use ardia_theme::motion::{CubicBezier, ease_out_cubic};
+use ardia_theme::motion::{CubicBezier, duration, ease_out_cubic};
 use gpui::{
     AnyElement, App, FontWeight, Global, Hsla, IntoElement, MouseButton, ParentElement, Pixels,
     Point, RenderOnce, SharedString, Styled, Window, div, prelude::*,
@@ -59,8 +59,9 @@ pub const STACK_INDENT: f32 = space::ML;
 pub const UNREAD_DOT_LEFT: f32 = 2.0;
 pub const SLOT: f32 = icon_button::S.box_size;
 pub const SPINNER_PERIOD_MS: u64 = 900;
-pub const LIVE_FOLD_MS: u64 = 400;
-pub const ICON_POP_MS: u64 = 250;
+pub const LIVE_FOLD: Duration = duration::LONG;
+pub const ICON_POP: Duration = duration::SLOW;
+const LIVE_FOLD_FINISH_GUARD: Duration = Duration::from_millis(20);
 pub const CAPTION_LINE: f32 = ardia_theme::tokens::TypeSize::Caption.base_line_height();
 
 #[derive(Clone, Debug, PartialEq)]
@@ -204,12 +205,12 @@ impl RenderOnce for CompletingRow {
             .first_seen
             .entry(self.key)
             .or_insert_with(motion_clock::now);
-        let delay = Duration::from_millis(rows::COMPLETION_MS - 420);
+        let delay = rows::COMPLETION_WINDOW.saturating_sub(LIVE_FOLD + LIVE_FOLD_FINISH_GUARD);
         let elapsed = motion_clock::since(start);
         let fold = if elapsed <= delay {
             1.0
         } else {
-            let t = (elapsed - delay).as_secs_f64() / (LIVE_FOLD_MS as f64 / 1000.0);
+            let t = (elapsed - delay).as_secs_f64() / LIVE_FOLD.as_secs_f64();
             1.0 - ease_out_cubic(t) as f32
         };
         if fold > 0.0 {
@@ -237,7 +238,7 @@ impl RenderOnce for PoppingIcon {
             .first_seen
             .entry((format!("pop:{}", self.key.0), self.key.1))
             .or_insert_with(motion_clock::now);
-        let t = motion_clock::since(start).as_secs_f64() / (ICON_POP_MS as f64 / 1000.0);
+        let t = motion_clock::since(start).as_secs_f64() / ICON_POP.as_secs_f64();
         if t < 1.0 {
             window.request_animation_frame();
         }
@@ -640,11 +641,20 @@ fn section_title(c: &Chrome, title: &str) -> AnyElement {
         .into_any_element()
 }
 
-fn list_row(c: &Chrome, id: String, height: f32, clickable: bool) -> gpui::Stateful<gpui::Div> {
+fn list_row(
+    c: &Chrome,
+    id: String,
+    height: f32,
+    trailing: f32,
+    clickable: bool,
+) -> gpui::Stateful<gpui::Div> {
     crate::sidebar::tab_row::paint_row(
-        TabControl::frame(SharedString::from(id), height, row_look::chrome_radius())
-            .flex_none()
-            .pl(px(sidebar::ROW_CONTENT_LEFT)),
+        TabControl::content_inset(
+            TabControl::frame(SharedString::from(id), height, row_look::chrome_radius()),
+            sidebar::ROW_CONTENT_LEFT,
+            trailing,
+        )
+        .flex_none(),
         row_look::row_fill(c, false, false),
         Vec::new(),
         clickable,
@@ -665,9 +675,9 @@ fn note_row(x: &Ctx, note: &Note) -> AnyElement {
         c,
         format!("live-note:{}", x.folder.id),
         NOTE_HEIGHT,
+        sidebar::ROW_TRAILING,
         press.is_some(),
     )
-    .pr(px(sidebar::ROW_TRAILING))
     .gap(px(space::S))
     .when_some(press, |this, press| this.on_click(send(x.sink, press)))
     .map(|this| match note {
@@ -711,6 +721,7 @@ fn more_row(x: &Ctx, section: rows::Section, count: usize) -> AnyElement {
         c,
         format!("live-more:{}:{}", x.folder.id, section.key()),
         MORE_HEIGHT,
+        0.0,
         true,
     )
     .on_click(send(
@@ -773,6 +784,7 @@ fn stack_block(x: &Ctx, id: &str, repo: &str, items: &[Item]) -> (AnyElement, f3
         c,
         format!("live-stack:{}", key.as_str()),
         STACK_HEIGHT,
+        space::M,
         true,
     )
     .a11y_button(if collapsed {
@@ -781,7 +793,6 @@ fn stack_block(x: &Ctx, id: &str, repo: &str, items: &[Item]) -> (AnyElement, f3
         "Collapse pull request stack"
     })
     .aria_expanded(!collapsed)
-    .pr(px(space::M))
     .on_click(send(
         x.sink,
         LiveCommand::ToggleStack {
@@ -986,19 +997,21 @@ fn header(x: &Ctx) -> AnyElement {
             );
         }
     };
-    let header = TabControl::action(
-        row_id("live-header", &folder.id),
-        folder.name.clone(),
-        sidebar::row_height(),
-        GROUP_INNER_RADIUS,
+    let header = TabControl::content_inset(
+        TabControl::action(
+            row_id("live-header", &folder.id),
+            folder.name.clone(),
+            sidebar::row_height(),
+            GROUP_INNER_RADIUS,
+        ),
+        sidebar::ROW_CONTENT_LEFT,
+        sidebar::ROW_TRAILING,
     );
     header
         .aria_expanded(!collapsed)
         .debug_selector(|| "live-folder-header".into())
         .relative()
         .flex_none()
-        .pl(px(sidebar::ROW_CONTENT_LEFT))
-        .pr(px(sidebar::ROW_TRAILING))
         .on_hover({
             let redraw = crate::window::panes::redraw_part();
             crate::sidebar::scroll_hold::held_hover(

@@ -2,14 +2,10 @@ no-hex-literal crates/ardia-ui/src/onboarding/mock.rs 32 S4 moves the onboarding
 no-hex-literal crates/ardia-ui/src/onboarding/mock/journal.rs 4 S4 moves the onboarding illustration colours into ardia_theme tokens/illustration.rs
 no-hex-literal crates/ardia-ui/src/onboarding/mock/preview_frame.rs 2 S4 moves the onboarding illustration colours into ardia_theme tokens/illustration.rs
 no-hex-literal crates/ardia-ui/src/onboarding/preview/desktop/surface.rs 3 S4 moves the onboarding illustration colours into ardia_theme tokens/illustration.rs
-no-hex-literal crates/ardia-ui/src/sidebar/group_list/folder_art.rs 16 S2 moves these colours into ardia_theme tokens (ColorRoles, group palette, card brands) added by S0
-no-hex-literal crates/ardia-ui/src/sidebar/tab_switcher/deck.rs 16 S1 moves these colours into ardia_theme tokens (ColorRoles, group palette, card brands) added by S0
 no-hex-literal crates/ardia-ui/src/site/parts.rs 8 S8b moves these colours into ardia_theme tokens (ColorRoles, group palette, card brands) added by S0
 no-raw-color-literal crates/ardia-ui/src/onboarding/mock.rs 2 S4 moves the onboarding illustration colours into ardia_theme tokens/illustration.rs
 no-raw-color-literal crates/ardia-ui/src/onboarding/mock/journal.rs 1 S4 moves the onboarding illustration colours into ardia_theme tokens/illustration.rs
 no-raw-color-literal crates/ardia-ui/src/onboarding/mock/preview_frame.rs 1 S4 moves the onboarding illustration colours into ardia_theme tokens/illustration.rs
-no-raw-color-literal crates/ardia-ui/src/sidebar/group_list/folder_art.rs 1 S2 moves these colours into ardia_theme tokens (ColorRoles, group palette) added by S0
-no-raw-color-literal crates/ardia-ui/src/sidebar/tab_switcher/deck.rs 1 S1 moves these colours into ardia_theme tokens (ColorRoles, group palette) added by S0
 no-literal-shadow crates/ardia-ui/src/ntp/extras.rs 4 S7 moves these onto shadows(&shadow::LEVEL, dark) or a named level such as shadow::INSET_RING from S0
 no-literal-shadow crates/ardia-ui/src/onboarding/mock.rs 3 S4 moves the onboarding illustration shadows onto named shadow levels
 no-literal-shadow crates/ardia-ui/src/onboarding/parts.rs 4 S4 moves the onboarding illustration shadows onto named shadow levels
@@ -18,7 +14,6 @@ no-literal-shadow crates/ardia-ui/src/onboarding/preview/desktop.rs 2 S4 moves t
 no-literal-shadow crates/ardia-ui/src/onboarding/preview/desktop/surface.rs 2 S4 moves the onboarding illustration shadows onto named shadow levels
 no-literal-shadow crates/ardia-ui/src/sidebar/pinned_grid.rs 2 S3b moves these onto shadows(&shadow::LEVEL, dark) or a named level such as shadow::INSET_RING from S0
 no-literal-shadow crates/ardia-ui/src/sidebar/pinned_split.rs 2 S3b moves these onto shadows(&shadow::LEVEL, dark) or a named level such as shadow::INSET_RING from S0
-no-literal-shadow crates/ardia-ui/src/sidebar/tab_switcher/deck.rs 6 S1 moves these onto shadows(&shadow::LEVEL, dark) or a named level such as shadow::INSET_RING from S0
 no-local-easing crates/ardia-ui/src/content/load_fill.rs 2 S6 moves these onto the ardia_theme::motion curves and bezier constants added by S0
 no-local-easing crates/ardia-ui/src/content/peek_motion.rs 1 S6 moves these onto the ardia_theme::motion curves and bezier constants added by S0
 no-local-easing crates/ardia-ui/src/onboarding/intro_window.rs 3 S4 moves these onto the ardia_theme::motion curves and bezier constants added by S0
@@ -27,7 +22,6 @@ no-local-easing crates/ardia-ui/src/onboarding/mod.rs 2 S4 moves these onto the 
 no-local-easing crates/ardia-ui/src/onboarding/overlay_motion.rs 2 S4 moves these onto the ardia_theme::motion curves and bezier constants added by S0
 no-local-easing crates/ardia-ui/src/onboarding/tour.rs 2 S4 moves these onto the ardia_theme::motion curves and bezier constants added by S0
 no-local-easing crates/ardia-ui/src/popovers/toast_motion.rs 3 S8a moves these onto the ardia_theme::motion curves and bezier constants added by S0
-no-local-easing crates/ardia-ui/src/sidebar/group_list/motion.rs 1 S2 moves these onto the ardia_theme::motion curves and bezier constants added by S0
 no-raw-alpha-const crates/ardia-ui/src/bookmarks_bar/fit.rs 1 S8a moves these onto the opacity scale and wash roles added by S0
 no-raw-alpha-const crates/ardia-ui/src/content/drag_card.rs 1 S6 moves these onto the opacity scale and wash roles added by S0
 no-raw-alpha-const crates/ardia-ui/src/content/split_view.rs 2 S6 moves these onto the opacity scale and wash roles added by S0
@@ -61,7 +55,6 @@ no-raw-duration crates/ardia-ui/src/import/mod.rs 1 S8b moves these onto the ard
 no-raw-duration crates/ardia-ui/src/little_ardia/gestures.rs 1 S6 moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/little_ardia/mod.rs 1 S6 moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/live/card.rs 1 S7 moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/live/mod.rs 1 S7 moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/live/views.rs 2 S7 moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/media/marquee.rs 1 S7 moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/media/mini_player.rs 2 S7 moves these onto the ardia_theme::motion::duration scale added by S0
@@ -95,13 +88,8 @@ no-raw-duration crates/ardia-ui/src/sidebar/drag_profiles.rs 1 S3b moves these o
 no-raw-duration crates/ardia-ui/src/sidebar/drag.rs 8 S3b moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/sidebar/edge_peek.rs 1 S3b moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/sidebar/footer.rs 2 S3b moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/sidebar/group_list.rs 3 S2 moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/sidebar/group_list/folder_art.rs 1 S2 moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/sidebar/group_list/motion.rs 2 S2 moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/sidebar/hover_card.rs 2 S3b moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/sidebar/list_motion.rs 4 S3b moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/sidebar/live_folders.rs 2 S2 moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/sidebar/live_folders/rows.rs 1 S2 moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/sidebar/mod.rs 3 S3b moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/sidebar/selected_pill.rs 2 S3b moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/sidebar/strip_counts.rs 1 S3b moves these onto the ardia_theme::motion::duration scale added by S0
@@ -110,8 +98,7 @@ no-raw-duration crates/ardia-ui/src/sidebar/strip_hover.rs 2 S3b moves these ont
 no-raw-duration crates/ardia-ui/src/sidebar/strip_motion.rs 3 S3b moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/sidebar/tab_badge_motion.rs 2 S3b moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/sidebar/tab_strip.rs 3 S3b moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/sidebar/tab_switcher.rs 2 S1 moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/sidebar/tab_switcher/motion.rs 1 S1 moves these onto the ardia_theme::motion::duration scale added by S0
+no-raw-duration crates/ardia-ui/src/sidebar/tab_switcher.rs 1 S1 moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/sidebar/update_button.rs 1 S3b moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/site/model.rs 3 S8b moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/window/browser_window.rs 3 S6 moves these onto the ardia_theme::motion::duration scale added by S0

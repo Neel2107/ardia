@@ -17,13 +17,14 @@ use ardia_state::tabs::Tab;
 use ardia_state::windows::BrowserWindow;
 use ardia_state::{Action, BrowserState, Millis, TabId};
 use gpui::{
-    AnyElement, App, Bounds, Element, ElementId, FontWeight, GlobalElementId, Hsla,
-    InspectorElementId, IntoElement, LayoutId, MouseButton, MouseMoveEvent, ParentElement, Pixels,
-    ScrollEvent, SharedString, Styled, Window, div, prelude::*,
+    AnyElement, App, Bounds, Element, ElementId, GlobalElementId, Hsla, InspectorElementId,
+    IntoElement, LayoutId, MouseButton, MouseMoveEvent, ParentElement, Pixels, ScrollEvent,
+    SharedString, Styled, Window, div, prelude::*,
 };
 
 use crate::msg::{Emit, Msg};
 use crate::primitives::icons::{Icon, icon};
+use crate::primitives::tokens::typography::TextRole;
 use crate::window::chrome::Chrome;
 
 pub const COMMIT_ID: &str = "tabSwitcherCommit";
@@ -52,9 +53,6 @@ pub const ICON_GLOBE: f32 = 12.0;
 pub const PANE_GAP: f32 = ardia_theme::tokens::space::XXS;
 pub const PANE_RADIUS: f32 = ardia_theme::tokens::radius::BADGE;
 pub const PANE_LABEL_GAP: f32 = ardia_theme::tokens::space::ML;
-pub fn title_size() -> f32 {
-    crate::primitives::tokens::type_size::small()
-}
 pub const LIST_WIDTH: f32 = 380.0;
 pub const LIST_ROW: f32 = 40.0;
 pub const LIST_MAX_ROWS: usize = 8;
@@ -65,7 +63,7 @@ pub const LIST_LINE_GAP: f32 = 1.0;
 pub const STALE_AFTER_MS: Millis = 12 * 60 * 60 * 1000;
 pub const PICTURE_LOOK_AHEAD: usize = 2;
 pub const MAX_ASKED_CARDS: usize = MAX_CARDS + 1 + 2 * PICTURE_LOOK_AHEAD;
-const SCRUB_GESTURE_IDLE: Duration = Duration::from_millis(240);
+const SCRUB_GESTURE_QUIET: Duration = Duration::from_millis(240);
 
 pub fn keys_held(binding: Modifiers, control: bool, command: bool, option: bool) -> bool {
     (binding.control && control) || (binding.command && command) || (binding.option && option)
@@ -1436,7 +1434,7 @@ pub(crate) fn wheel(
                 } else {
                     let stale = open
                         .scrub_at
-                        .is_some_and(|at| now.saturating_duration_since(at) >= SCRUB_GESTURE_IDLE);
+                        .is_some_and(|at| now.saturating_duration_since(at) >= SCRUB_GESTURE_QUIET);
                     if stale {
                         open.scrub_focus = None;
                     }
@@ -1524,12 +1522,8 @@ pub(crate) fn pane_label(c: &Chrome, tab: &Tab, ink: Hsla, colors: &SwitcherColo
         .gap(px(LABEL_GAP))
         .child(tab_glyph(c, tab, ICON_LABEL, colors.on_panel))
         .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .truncate()
-                .text_size(px(title_size()))
-                .font_weight(FontWeight::SEMIBOLD)
+            TextRole::SupportingStrong
+                .apply(div().flex_1().min_w_0().truncate())
                 .text_color(ink)
                 .child(SharedString::from(crate::window::chrome::display_title(
                     tab,
@@ -1567,24 +1561,21 @@ fn list_pane(
                 .flex_col()
                 .gap(px(LIST_LINE_GAP))
                 .child(
-                    div()
-                        .truncate()
-                        .text_size(px(title_size()))
-                        .font_weight(if focused {
-                            FontWeight::SEMIBOLD
-                        } else {
-                            FontWeight::MEDIUM
-                        })
-                        .text_color(ink)
-                        .child(SharedString::from(crate::window::chrome::display_title(
-                            tab,
-                        ))),
+                    if focused {
+                        TextRole::SupportingStrong
+                    } else {
+                        TextRole::SupportingEmphasis
+                    }
+                    .apply(div().truncate())
+                    .text_color(ink)
+                    .child(SharedString::from(
+                        crate::window::chrome::display_title(tab),
+                    )),
                 )
                 .when(!site.is_empty(), |this| {
                     this.child(
-                        div()
-                            .truncate()
-                            .text_size(px(crate::primitives::tokens::type_size::caption()))
+                        TextRole::Caption
+                            .apply(div().truncate())
                             .text_color(colors.on_panel)
                             .child(SharedString::from(site)),
                     )
