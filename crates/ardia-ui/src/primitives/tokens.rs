@@ -164,6 +164,10 @@ pub fn shadows(level: &ShadowLevel, dark: bool) -> Vec<BoxShadow> {
     vec![box_shadow(level, dark)]
 }
 
+pub fn layered_shadows(levels: &[ShadowLevel], dark: bool) -> Vec<BoxShadow> {
+    levels.iter().map(|level| box_shadow(level, dark)).collect()
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Curve {
     Linear,

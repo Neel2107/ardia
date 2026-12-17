@@ -106,8 +106,6 @@ pub fn glass_shown(settings: &Settings, available: bool) -> bool {
     available && settings.liquid_glass_enabled()
 }
 pub const CARD_SHADOW_SHARE: f32 = 0.8;
-pub const TOOLTIP_SHADOW_DARK: f32 = 0.15;
-pub const TOOLTIP_SHADOW_LIGHT: f32 = 0.08;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Palette {
@@ -170,6 +168,7 @@ pub struct Palette {
     pub panel: Hsla,
     pub panel_border: Hsla,
     pub card_shadow: Hsla,
+    pub panel_shadow: Hsla,
     pub form_accent_pressed: Hsla,
     pub hud_close_fill: Hsla,
     pub hud_close_hover: Hsla,
@@ -209,7 +208,6 @@ pub struct Palette {
     pub shadow: Hsla,
     pub profile_name: Hsla,
     pub popover_shadow: Hsla,
-    pub tooltip_shadow: Hsla,
     pub glass_panel_tint: Hsla,
     pub glass: bool,
     pub theme_panel: Hsla,
@@ -300,6 +298,7 @@ impl Palette {
             card_shadow: c(RgbaColor::black(
                 roles.panel_shadow_opacity * CARD_SHADOW_SHARE,
             )),
+            panel_shadow: c(RgbaColor::black(roles.panel_shadow_opacity)),
             form_accent_pressed: c(roles.form_accent_pressed),
             hud_close_fill: c(roles.hud_close_fill),
             hud_close_hover: c(roles.hud_close_hover),
@@ -353,11 +352,6 @@ impl Palette {
                     crate::window::layout::Rect::new(0.0, 0.0, nominal[0], nominal[1]),
                 )
             },
-            tooltip_shadow: c(RgbaColor::black(if roles.dark {
-                TOOLTIP_SHADOW_DARK
-            } else {
-                TOOLTIP_SHADOW_LIGHT
-            })),
         }
     }
 }

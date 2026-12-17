@@ -15,9 +15,8 @@ use crate::HostCommand;
 use crate::icon_picker::symbols::{SymbolWeight, symbol};
 use crate::media::marquee::marquee;
 use crate::media::mini_player::{
-    animating, artwork, end_seek, media_tokens, mute_title, muted, next_elapsed_tick_ms,
-    next_remaining_tick_ms, now_ms, pip_control, seek_dragging, tabular_label, ticker, time_bar,
-    toggle_mute,
+    animating, artwork, end_seek, mute_title, muted, next_elapsed_tick_ms, next_remaining_tick_ms,
+    now_ms, pip_control, seek_dragging, tabular_label, ticker, time_bar, toggle_mute,
 };
 use crate::media::session::{MediaAction, Session, format_time, transport_icons};
 use crate::media::volume::{
@@ -682,14 +681,13 @@ fn session_artist(tab: &Tab, session: &Session) -> String {
 }
 
 fn art_tile(c: &Chrome, tab: &Tab, session: &Session, side: f32, corner: f32) -> AnyElement {
-    let tokens = media_tokens(c);
     let glyph = (side * 0.58).round();
     div()
         .flex_none()
         .size(px(side))
         .rounded(px(corner))
         .overflow_hidden()
-        .bg(tokens.art_placeholder)
+        .bg(c.p.control)
         .flex()
         .items_center()
         .justify_center()
@@ -1009,7 +1007,6 @@ fn controls(
     r: Reveal,
     enabled: bool,
 ) -> AnyElement {
-    let tokens = media_tokens(c);
     let icons = transport_icons(&session.now);
     let call = session.now.is_call(c.host.media_access(&tab.id));
     let playing = session.now.is_playing();
@@ -1031,7 +1028,7 @@ fn controls(
             format!("{key}:seek"),
             &tab.id,
             session,
-            tokens,
+            c.p,
             true,
         )))
         .child(
@@ -1123,7 +1120,6 @@ fn volume_pill(
         page_volume: session.now.volume,
         silenced: muted(c, tab),
         enabled,
-        tokens: media_tokens(c),
         look: PillLook {
             side: BUTTON,
             glyph: icon_button::M.glyph,
@@ -1159,7 +1155,6 @@ fn row(
     step: &Stepped,
     motion_key: Option<&str>,
 ) -> AnyElement {
-    let tokens = media_tokens(c);
     let title = session_title(tab, session);
     let artist = session_artist(tab, session);
     let reset = format!("{title}|{artist}");
@@ -1196,7 +1191,7 @@ fn row(
                 .size(px(ART))
                 .rounded(px(radius::badge()))
                 .overflow_hidden()
-                .bg(tokens.art_placeholder)
+                .bg(c.p.control)
                 .flex()
                 .items_center()
                 .justify_center()
@@ -1309,7 +1304,6 @@ fn shows_time_left(c: &Chrome, tab: &TabId, session: &Session) -> bool {
 }
 
 fn time_left(c: &Chrome, key: &str, tab: &TabId, session: &Session, enabled: bool) -> AnyElement {
-    let tokens = media_tokens(c);
     let left = format_time(session.now.duration.unwrap_or(0.0) - session.now.position_at(now_ms()));
     let id = gpui::ElementId::from(SharedString::from(format!("{key}:left")));
     let run = act(c, tab, MediaAction::Toggle);
@@ -1325,7 +1319,7 @@ fn time_left(c: &Chrome, key: &str, tab: &TabId, session: &Session, enabled: boo
         .child(tabular_label(
             format!("-{left}"),
             TypeSize::Caption,
-            tokens.secondary,
+            c.p.text_secondary,
         ));
     keyboard_switch(c, id, element, enabled, radius::toolbar(), None)
 }

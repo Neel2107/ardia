@@ -82,19 +82,12 @@ pub struct SwipeEffects {
     pub list_open: Option<bool>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct SwipeColors {
-    pub chevron: Hsla,
-    pub confirmed_wash: Hsla,
-}
+pub const CONFIRMED_WASH_ALPHA: f32 = 0.4;
 
-pub fn swipe_colors(dark: bool) -> SwipeColors {
-    use crate::primitives::theme_bridge::hsla;
-    let p = ardia_theme::tokens::roles(dark);
-    SwipeColors {
-        chevron: hsla(p.tooltip_text),
-        confirmed_wash: hsla(ardia_theme::RgbaColor::WHITE.with_alpha(0.4)),
-    }
+pub fn confirmed_wash() -> Hsla {
+    crate::primitives::theme_bridge::hsla(
+        ardia_theme::tokens::SPECULAR.with_alpha(CONFIRMED_WASH_ALPHA),
+    )
 }
 
 fn rubber_band(value: f32, limit: f32, dimension: f32) -> f32 {
@@ -566,7 +559,6 @@ impl SwipeOverlay {
         now: Instant,
     ) -> Option<AnyElement> {
         let shown = self.shown.as_ref()?;
-        let colors = swipe_colors(c.look.dark);
         let back = shown.direction != HistoryDirection::Forward;
         let glyph = match (back, back_closes) {
             (true, true) => Icon::XMark,
@@ -602,7 +594,7 @@ impl SwipeOverlay {
                         .absolute()
                         .inset_0()
                         .rounded(px(corner))
-                        .bg(colors.confirmed_wash)
+                        .bg(confirmed_wash())
                         .opacity(confirm),
                 )
             })
@@ -613,7 +605,7 @@ impl SwipeOverlay {
                         .flex()
                         .items_center()
                         .justify_center()
-                        .child(icon(glyph, icon_side, colors.chevron).weight(SymbolWeight::Bold)),
+                        .child(icon(glyph, icon_side, p.tooltip_text).weight(SymbolWeight::Bold)),
                 ),
             )
             .when_some(shown.list.as_ref(), |this, items| {
@@ -1014,14 +1006,7 @@ mod tests {
 
     #[test]
     fn swipe_uses_tooltip_ink_on_the_shared_control_surface() {
-        for dark in [true, false] {
-            assert_eq!(
-                swipe_colors(dark).chevron,
-                crate::primitives::theme_bridge::hsla(
-                    ardia_theme::tokens::roles(dark).tooltip_text
-                )
-            );
-        }
+        assert!((confirmed_wash().a - CONFIRMED_WASH_ALPHA).abs() < 1e-4);
         assert_eq!(SHADOW_BLUR, ardia_theme::tokens::shadow::POPOVER.radius);
         assert_eq!(
             SHADOW_OFFSET_Y,

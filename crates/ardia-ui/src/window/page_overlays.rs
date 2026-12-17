@@ -18,7 +18,7 @@ use crate::msg::{Emit, Msg};
 use crate::pages::links::{OpenMode, open_mode_for, open_url};
 use crate::primitives::a11y::{Accessible, Role};
 use crate::primitives::controls::{
-    ButtonKind, MenuRow, PillButton, PushButton, popover, separator, shadow, tooltip,
+    ButtonKind, MenuRow, PillButton, PushButton, popover, separator, tooltip,
 };
 use crate::primitives::favicon::{favicon_of, render_favicon};
 use crate::primitives::icons::{Icon, icon};
@@ -243,17 +243,12 @@ pub struct WindowColors {
     pub status_fill: Hsla,
     pub status_border: Hsla,
     pub status_text: Hsla,
-    pub notice_hover: Hsla,
-    pub crashed_background: Hsla,
     pub frozen_wash: Hsla,
-    pub status_shadow: Hsla,
 }
 
 pub fn window_colors(dark: bool) -> WindowColors {
     use crate::primitives::theme_bridge::hsla;
-    use ardia_theme::tokens::{DESIGN_CANVAS_SHADE, roles};
-    let p = roles(dark);
-    let canvas = hsla(p.panel);
+    let p = ardia_theme::tokens::roles(dark);
     WindowColors {
         status_fill: hsla(p.popover_fill.with_alpha(if dark { 0.96 } else { 0.97 })),
         status_border: hsla(p.tooltip_text.with_alpha(0.12)),
@@ -261,14 +256,7 @@ pub fn window_colors(dark: bool) -> WindowColors {
             p.tooltip_text
                 .with_alpha(if dark { 217.0 } else { 199.0 } / 255.0),
         ),
-        notice_hover: hsla(p.row_hover),
-        crashed_background: if dark {
-            canvas.blend(hsla(DESIGN_CANVAS_SHADE))
-        } else {
-            canvas
-        },
         frozen_wash: hsla(p.on_primary.with_alpha(if dark { 0.25 } else { 0.4 })),
-        status_shadow: hsla(p.scrim.with_alpha(if dark { 0.3 } else { 0.1 })),
     }
 }
 
@@ -285,6 +273,10 @@ pub fn hud_radius(shape: HudShape, height: f32) -> f32 {
     }
 }
 
+pub fn hud_shadows(dark: bool) -> Vec<gpui::BoxShadow> {
+    crate::primitives::tokens::shadows(&ardia_theme::tokens::shadow::HUD, dark)
+}
+
 pub fn hud_plate(shape: HudShape, height: f32, dark: bool) -> gpui::Div {
     let colors = window_colors(dark);
     div()
@@ -292,7 +284,7 @@ pub fn hud_plate(shape: HudShape, height: f32, dark: bool) -> gpui::Div {
         .bg(colors.status_fill)
         .border(px(HAIRLINE))
         .border_color(colors.status_border)
-        .shadow(vec![shadow(colors.status_shadow, 2.0, 12.0)])
+        .shadow(hud_shadows(dark))
 }
 
 pub fn hud(shape: HudShape, height: f32, dark: bool) -> gpui::Div {
@@ -1253,11 +1245,10 @@ fn pane_corners(div: gpui::Div, c: &Chrome) -> gpui::Div {
 
 fn crashed_page(c: &Chrome, page: Rect, tab: &TabId) -> AnyElement {
     let p = c.p;
-    let colors = window_colors(c.look.dark);
     pane_corners(
         div()
             .place_at(page)
-            .bg(colors.crashed_background)
+            .bg(p.canvas())
             .flex()
             .flex_col()
             .items_center()
@@ -2476,10 +2467,6 @@ mod tests {
             let roles = ardia_theme::tokens::roles(dark);
             let colors = window_colors(dark);
             assert_eq!(
-                colors.notice_hover,
-                crate::primitives::theme_bridge::hsla(roles.row_hover)
-            );
-            assert_eq!(
                 colors.status_fill,
                 crate::primitives::theme_bridge::hsla(
                     roles.popover_fill.with_alpha(colors.status_fill.a)
@@ -2493,6 +2480,15 @@ mod tests {
         let light = window_colors(false);
         assert!((light.status_fill.a - 0.97).abs() < 1e-4);
         assert!((light.status_text.a - 0xC7 as f32 / 255.0).abs() < 1e-4);
+        let hud = hud_shadows(true);
+        assert_eq!(hud.len(), 1);
+        assert_eq!(
+            hud[0].blur_radius,
+            px(ardia_theme::tokens::shadow::HUD.radius)
+        );
+        assert_eq!(hud[0].offset.y, px(2.0));
+        assert!((hud[0].color.a - 0.3).abs() < 1e-4);
+        assert!((hud_shadows(false)[0].color.a - 0.1).abs() < 1e-4);
         assert_eq!(hud_radius(HudShape::Capsule, 28.0), 14.0);
         assert_eq!(hud_radius(HudShape::Tile, 22.0), radius::control());
     }

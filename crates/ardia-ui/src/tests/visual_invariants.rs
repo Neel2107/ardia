@@ -1370,3 +1370,44 @@ fn hover_sweeps_trigger_zero_repeated_image_decodes_and_bounded_primitives(
     browser.update(cx, |_, window, _| window.remove_window());
     cx.run_until_parked();
 }
+
+#[test]
+fn tab_switcher_inks_keep_text_contrast_on_both_panels() {
+    for dark in [false, true] {
+        let colors = crate::sidebar::tab_switcher::switcher_colors(dark);
+        let roles = ardia_theme::tokens::roles(dark);
+        for panel in [roles.panel, roles.popover_fill.over(roles.panel)] {
+            for (label, ink) in [("title", colors.title), ("on_panel", colors.on_panel)] {
+                if let Err(err) = check_wcag_contrast(
+                    &format!("tab switcher {label} dark={dark}"),
+                    hsla_to_rgba(ink),
+                    panel,
+                    4.5,
+                ) {
+                    panic!("{err}");
+                }
+            }
+            let focused = hsla_to_rgba(colors.focus_fill).over(panel);
+            if let Err(err) = check_wcag_contrast(
+                &format!("tab switcher focused title dark={dark}"),
+                hsla_to_rgba(colors.title),
+                focused,
+                4.5,
+            ) {
+                panic!("{err}");
+            }
+        }
+        for page in [RgbaColor::WHITE, RgbaColor::BLACK] {
+            let ink = if page.is_light() {
+                colors.on_page
+            } else {
+                colors.on_dark
+            };
+            if let Err(err) =
+                check_wcag_contrast("tab switcher page glyph", hsla_to_rgba(ink), page, 3.0)
+            {
+                panic!("{err}");
+            }
+        }
+    }
+}

@@ -425,7 +425,7 @@ pub fn peek_overlay(
                     .bg(p.popover_fill)
                     .border(px(0.5))
                     .border_color(p.popover_border)
-                    .shadow(vec![shadow(p.shadow.opacity(0.5), 1., 4.)])
+                    .shadow(crate::primitives::controls::contact_shadows(&p))
                     .child(shaped_small_button(c, button, SMALL_BAR_BUTTON / 2.0))
                     .when(scrim_shown && page_above, |this| {
                         this.child(crate::content::web_slot::page_hole(SMALL_BAR_BUTTON / 2.0))

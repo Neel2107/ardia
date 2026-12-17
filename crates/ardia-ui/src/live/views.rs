@@ -226,7 +226,6 @@ pub fn calendar_preview(
     view: &CalendarView,
     now: i64,
 ) -> AnyElement {
-    let colors = live_colors(p);
     let connected = view.access.connected();
     let header = div()
         .flex()
@@ -359,7 +358,7 @@ pub fn calendar_preview(
                                     .child(
                                         div()
                                             .font_weight(FontWeight::MEDIUM)
-                                            .text_color(if running { colors.now } else { p.text_secondary })
+                                            .text_color(if running { p.destructive } else { p.text_secondary })
                                             .child(format!(" · {}", if running { "Now".to_owned() } else { relative_time(e.start, now) })),
                                     ),
                             ),
@@ -425,7 +424,7 @@ pub fn next_meeting_text(
 fn next_meeting_colors(p: &Palette, text: &str) -> (Hsla, Hsla) {
     if text == "Now" {
         (
-            live_colors(p).now,
+            p.destructive,
             crate::primitives::theme_bridge::hsla(ardia_theme::tokens::DARK.on_accent),
         )
     } else {
@@ -481,14 +480,13 @@ pub fn meeting_time_label(
     let end = meeting.end.filter(|_| meeting.ended_at.is_none());
     let countdown = meeting_countdown(end, now);
     let label = countdown.label?;
-    let colors = live_colors(p);
     Some(
         div()
             .mr(px(space::XS))
             .text_size(px(crate::primitives::tokens::type_size::caption()))
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(if countdown.urgent {
-                colors.now
+                p.destructive
             } else {
                 p.text_secondary
             })
@@ -543,7 +541,6 @@ pub fn meeting_alert(
     now: i64,
 ) -> Option<AnyElement> {
     let event = view.alert.clone()?;
-    let colors = live_colors(p);
     let running = event.start <= now;
     let calendar_name = view
         .calendars
@@ -664,7 +661,7 @@ pub fn meeting_alert(
                             .text_size(px(crate::primitives::tokens::type_size::caption()))
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(if running {
-                                colors.now
+                                p.destructive
                             } else {
                                 p.text_secondary
                             })
@@ -955,7 +952,7 @@ mod tests {
         ] {
             let p = crate::look::Look::new(&state, "w", appearance).p;
             assert_eq!(next_meeting_colors(&p, "48m"), (expected, p.on_go));
-            assert_eq!(next_meeting_colors(&p, "Now").0, live_colors(&p).now);
+            assert_eq!(next_meeting_colors(&p, "Now").0, p.destructive);
         }
     }
 

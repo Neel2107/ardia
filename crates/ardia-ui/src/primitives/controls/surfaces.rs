@@ -39,6 +39,14 @@ pub fn panel_shadows(p: &Palette) -> Vec<BoxShadow> {
     vec![level_shadow(p.popover_shadow, &shadow::POPOVER)]
 }
 
+pub fn card_shadows(p: &Palette) -> Vec<BoxShadow> {
+    vec![level_shadow(p.card_shadow, &shadow::POPOVER)]
+}
+
+pub fn contact_shadows(p: &Palette) -> Vec<BoxShadow> {
+    crate::primitives::tokens::shadows(&shadow::CONTACT, p.dark)
+}
+
 pub struct EmptyDrag;
 
 impl Render for EmptyDrag {
@@ -559,8 +567,6 @@ pub const TOOLTIP_RING: f32 = 0.5;
 pub fn tooltip_text() -> f32 {
     crate::primitives::tokens::type_size::small()
 }
-pub const TOOLTIP_SHADOW_Y: f32 = 1.;
-pub const TOOLTIP_SHADOW_RADIUS: f32 = 4.;
 
 pub fn tooltip_above_plate_raw(text: impl Into<SharedString>, p: &Palette) -> gpui::Div {
     let radius = ardia_theme::tokens::radius::badge();
@@ -569,11 +575,7 @@ pub fn tooltip_above_plate_raw(text: impl Into<SharedString>, p: &Palette) -> gp
         .rounded(px(radius + TOOLTIP_RING))
         .border(px(TOOLTIP_RING))
         .border_color(p.tooltip_ring)
-        .shadow(vec![shadow(
-            p.tooltip_shadow,
-            TOOLTIP_SHADOW_Y,
-            TOOLTIP_SHADOW_RADIUS,
-        )])
+        .shadow(contact_shadows(p))
         .child(
             div()
                 .px(px(TOOLTIP_PAD_X))
@@ -607,7 +609,7 @@ pub fn card_surface<E: Styled>(element: E, tone: CardTone, p: &Palette) -> E {
         .bg(fill)
         .border(px(0.5))
         .border_color(p.panel_border)
-        .shadow(vec![level_shadow(p.card_shadow, &shadow::POPOVER)])
+        .shadow(card_shadows(p))
 }
 
 pub enum HoverCardLayout {

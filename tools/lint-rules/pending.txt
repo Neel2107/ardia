@@ -93,3 +93,18 @@ silent-platform-answer crates/ardia-app/src/library_actions.rs text prompts (pro
 silent-platform-answer crates/ardia-app/src/settings_services.rs Add Extension from a Link is a text prompt with no Windows or Linux dialog yet (#8231)
 no-pointer-address-map-key crates/ardia-webkit/src/page.rs the plain-Escape set moves off raw web view addresses to an id the view owns (#8631)
 no-pointer-address-map-key crates/ardia-webkit/src/notification_workers.rs worker delegates move off raw data store addresses to an id the store owns (#8631)
+no-restyle-primitive crates/ardia-ui/src/sidebar/group_list/panel.rs group rows restyle ListRow::new and wait for a ListRow density variant (flagged before the rule widened)
+no-restyle-primitive crates/ardia-ui/src/sidebar/selected_pill.rs the selected pill pads controls::surface and waits for a pill surface variant (flagged before the rule widened)
+no-restyle-primitive crates/ardia-ui/src/media/share.rs share rows restyle ListRow::new and wait for a ListRow density variant (flagged before the rule widened)
+no-restyle-primitive crates/ardia-ui/src/ntp/personalize.rs color swatches dim on press and layout cards pad PushButton::card; both wait for swatch and card variants
+no-restyle-primitive crates/ardia-ui/src/site/parts.rs the More Site Controls button paints its tile on a styled toolbar_surface_on base; the site-controls batch owns it
+no-restyle-primitive crates/ardia-ui/src/settings/panes.rs the update link sets its own caption size and the picture cards style choice_ring; both move with the settings batch
+no-restyle-primitive crates/ardia-ui/src/window/dock_rails.rs panel picker rows pad and round ListRow::option and wait for a compact option variant
+no-restyle-primitive crates/ardia-ui/src/shell_widgets.rs shell select rows pad and recolor ListRow::option and wait for a compact option variant
+no-restyle-primitive crates/ardia-ui/src/little_search.rs result rows pad and round ListRow::option_surface and wait for a command option variant
+no-restyle-primitive crates/ardia-ui/src/theme_editor.rs the theme slider pads Slider::custom_track to keep its thumb inside the measured track
+no-restyle-primitive crates/ardia-ui/src/media/volume.rs the volume slider fades Slider::custom_track with the pill reveal and waits for a revealed slider variant
+no-restyle-primitive crates/ardia-ui/src/import/mod.rs import cards and checkbox rows pad card_face, card and Checkbox::row and wait for card and row padding variants
+no-restyle-primitive crates/ardia-ui/src/bookmarks_bar/menus.rs folder menu rows pad, fade and ring MenuRow::interactive and wait for a bookmark row variant
+no-restyle-primitive crates/ardia-ui/src/import/steps.rs the import link sets its own text style on PushButton::link and waits for a link size variant
+no-restyle-primitive crates/ardia-ui/src/pages/downloads.rs the Downloads row link styles PushButton::link; the Downloads rows batch owns it

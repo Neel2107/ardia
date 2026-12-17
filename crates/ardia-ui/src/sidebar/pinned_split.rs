@@ -189,7 +189,7 @@ pub fn split_frame(
         .when_some(selection, |this, look| {
             let glow = if look.inner.is_some() {
                 vec![shadow(
-                    tokens.tile_glow.opacity(if p.dark { 0.15 } else { 0.12 }),
+                    p.mark.opacity(if p.dark { 0.15 } else { 0.12 }),
                     0.5,
                     3.,
                 )]
