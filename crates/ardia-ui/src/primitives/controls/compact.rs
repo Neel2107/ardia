@@ -308,6 +308,18 @@ impl super::PushButton {
             .child(label)
     }
 
+    pub(crate) fn subtle_link(
+        id: impl Into<gpui::ElementId>,
+        label: impl Into<gpui::SharedString>,
+        p: &Palette,
+        press: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Stateful<Div> {
+        Self::link(id, label, press)
+            .text_size(px(TypeSize::Small.points()))
+            .line_height(px(TypeSize::Small.line_height()))
+            .text_color(p.text_tertiary)
+    }
+
     pub(crate) fn field_target(
         id: impl Into<gpui::ElementId>,
         label: impl Into<gpui::SharedString>,

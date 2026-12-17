@@ -756,18 +756,19 @@ fn download_card(ctx: &Ctx, download: &Download) -> AnyElement {
                 .flex_col()
                 .gap(px(CARD_TEXT_GAP))
                 .child(
-                    filename
-                        .truncate()
+                    div()
                         .text_size(px(crate::primitives::tokens::type_size::body()))
                         .line_height(px(crate::primitives::tokens::line_height::body()))
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(if exists { p.text } else { p.text_secondary })
-                        .when(!exists, |this| this.line_through()),
+                        .when(!exists, |this| this.line_through())
+                        .child(filename.truncate()),
                 )
                 .child(
-                    PushButton::link(
+                    PushButton::subtle_link(
                         SharedString::from(format!("download-source:{id}")),
                         SharedString::from(host_label(&download.url)),
+                        &p,
                         move |_, _, _| {
                             open_url(
                                 &opened.host,
@@ -778,10 +779,7 @@ fn download_card(ctx: &Ctx, download: &Download) -> AnyElement {
                             )
                         },
                     )
-                    .truncate()
-                    .text_size(px(crate::primitives::tokens::type_size::small()))
-                    .line_height(px(crate::primitives::tokens::line_height::small()))
-                    .text_color(p.text_tertiary),
+                    .truncate(),
                 )
                 .when(downloading && !blocked, |this| {
                     this.child(div().mt(px(PROGRESS_TOP)).h(px(PROGRESS_HEIGHT)).child(
