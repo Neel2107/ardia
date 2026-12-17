@@ -1830,8 +1830,6 @@ mod tests {
 
     #[test]
     fn every_preset_but_plum_tints_the_go_button_with_its_own_hue() {
-        let hue =
-            |c: RgbaColor| color::rgb_to_hsl(f64::from(c.r), f64::from(c.g), f64::from(c.b)).0;
         for dark in [true, false] {
             let stock = tokens::roles(dark).go_button;
             for color in ProfileColor::ALL {
