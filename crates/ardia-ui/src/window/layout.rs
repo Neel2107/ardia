@@ -1,5 +1,6 @@
 mod docked_sidebar;
 mod traffic_lights;
+pub use traffic_lights::STRIP_LANDING_FADE;
 
 pub use docked_sidebar::FloatMorph;
 

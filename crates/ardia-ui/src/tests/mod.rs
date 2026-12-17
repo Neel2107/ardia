@@ -177,6 +177,7 @@ mod strip_groups;
 mod strip_leading_edge;
 mod strip_modes;
 mod strip_reflow;
+mod strip_peek_downloads;
 mod strip_reveal;
 mod strip_telemetry;
 pub(crate) mod support;

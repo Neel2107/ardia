@@ -26,12 +26,14 @@ pub(super) fn placement(
 
 const LIGHT_GLYPH_HALF: f32 = 6.0;
 
+pub const STRIP_LANDING_FADE: f32 = 6.0;
+
 fn uncovered_share(cover: f32, center: f32) -> f32 {
     ((cover - (center - LIGHT_GLYPH_HALF)) / (2.0 * LIGHT_GLYPH_HALF)).clamp(0.0, 1.0)
 }
 
 impl ChromeLayout {
-    fn strip_hidden(&self) -> bool {
+    pub fn strip_hidden(&self) -> bool {
         self.layout == EffectiveLayout::TopStrip
             && self.strip.is_none()
             && !self.window_frame.full_screen
@@ -80,7 +82,7 @@ impl ChromeLayout {
     }
 
     pub fn strip_alpha(&self, cover: f32) -> f32 {
-        uncovered_share(cover, ardia_theme::layout::lights::TOP_STRIP_CENTER[1])
+        ((cover - self.frame.inset) / STRIP_LANDING_FADE).clamp(0.0, 1.0)
     }
 
     pub fn lights_in_toolbar(&self) -> bool {

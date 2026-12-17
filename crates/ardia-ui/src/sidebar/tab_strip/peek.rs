@@ -196,6 +196,27 @@ pub struct PeekReveal {
     pub sliding: bool,
 }
 
+pub fn hold_peek(
+    window: &WindowId,
+    held: bool,
+    pointer: gpui::Point<gpui::Pixels>,
+    layout: &ChromeLayout,
+    now: std::time::Instant,
+) {
+    let inside = over_peek(pointer, peek_reach(layout), layout.width);
+    with_peek(window, |p| {
+        if !p.out {
+            return;
+        }
+        if held {
+            p.leave_at = None;
+            p.leave_by_drag = false;
+        } else if !inside {
+            p.leave(now);
+        }
+    });
+}
+
 pub fn peek_reveal(
     window: &WindowId,
     shown: bool,
@@ -326,12 +347,12 @@ pub fn cover_page(
     [Some(under), Some(over)]
 }
 
-fn peek_reach(c: &Chrome) -> Rect {
+fn peek_reach(layout: &ChromeLayout) -> Rect {
     Rect::new(
         0.0,
         0.0,
-        c.layout.width,
-        ardia_theme::layout::tab_strip::CARD_TOP + c.layout.toolbar,
+        layout.width,
+        ardia_theme::layout::tab_strip::CARD_TOP + layout.toolbar,
     )
 }
 
@@ -342,7 +363,7 @@ pub fn strip_peek(
     cover: f32,
 ) -> AnyElement {
     let window_width = c.layout.width;
-    let reach = peek_reach(c);
+    let reach = peek_reach(c.layout);
     let enter_window = c.window.id.clone();
     let auto_hide_tabs = c.state.settings.auto_hide_tabs;
     let exit_window = c.window.id.clone();

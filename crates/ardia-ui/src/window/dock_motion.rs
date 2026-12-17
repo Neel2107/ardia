@@ -4,7 +4,7 @@ use ardia_state::model::EffectiveLayout;
 use ardia_theme::motion::Spring;
 
 use crate::content::auto_hide::{PageGlide, ToolbarHeight};
-use crate::sidebar::tab_strip::{PeekReveal, PeekSurface, cover_page, peek_reveal};
+use crate::sidebar::tab_strip::{PeekReveal, PeekSurface, cover_page, hold_peek, peek_reveal};
 use crate::window::browser_window::BrowserWindowView;
 use crate::window::layout::ChromeLayout;
 use crate::window::motion::{DockMove, PEEK_MOVE};
@@ -71,9 +71,15 @@ impl BrowserWindowView {
     pub(super) fn strip_peek_reveal(
         &self,
         shown: bool,
+        layout: &ChromeLayout,
+        window: &gpui::Window,
         cx: &gpui::App,
         now: Instant,
     ) -> PeekReveal {
+        if shown {
+            let held = self.peek_holders().downloads;
+            hold_peek(&self.window_id, held, window.mouse_position(), layout, now);
+        }
         peek_reveal(&self.window_id, shown, self.reduce_motion(cx), now)
     }
 

@@ -6,6 +6,7 @@ use gpui::TestAppContext;
 use super::support::{Browser, InWindow, SteppedClock, id_selector};
 use crate::sidebar::motion_clock;
 use crate::window::layout::ChromeLayout;
+use crate::window::layout::STRIP_LANDING_FADE;
 
 const FRAME: Duration = Duration::from_micros(8_333);
 const SETTLE_FRAMES: usize = 40;
@@ -86,6 +87,7 @@ fn the_top_strip_holds_still_while_the_card_uncovers_and_covers_it(cx: &mut Test
             .collect();
         let mut tops = Vec::new();
         let mut alphas = Vec::new();
+        let mut inks = Vec::new();
         for (at, step) in steps.iter().enumerate() {
             if step.layout.strip.is_some() {
                 assert_eq!(
@@ -104,18 +106,25 @@ fn the_top_strip_holds_still_while_the_card_uncovers_and_covers_it(cx: &mut Test
                     covered.then(|| gpui::px(step.layout.card.y)),
                     "hiding={hiding} frame {at}: the strip shows through the card instead of ending at its edge"
                 );
-                let row_covered =
-                    step.layout.card.y <= ardia_theme::layout::lights::TOP_STRIP_CENTER[1] - 6.0;
-                if row_covered {
-                    assert_eq!(
-                        step.strip_ink, 0.0,
-                        "hiding={hiding} frame {at}: the tops of the tabs peek out above the card"
+                let above_rest = step.layout.card.y - step.layout.frame.inset;
+                if covered && above_rest >= STRIP_LANDING_FADE {
+                    inks.push(step.strip_ink);
+                }
+                if above_rest <= 1.0 {
+                    assert!(
+                        step.strip_ink <= 0.2,
+                        "hiding={hiding} frame {at}: the tops of the tabs peek out above the landed card at {}",
+                        step.strip_ink
                     );
                 }
             }
             tops.push(step.layout.card.y);
             alphas.push(step.layout.lights_alpha(step.layout.strip_cover(0.0)));
         }
+        assert!(
+            inks.len() > 1 && inks.iter().all(|ink| (ink - inks[0]).abs() < 1e-3),
+            "hiding={hiding}: the card covers the tabs from below instead of fading them: {inks:?}"
+        );
         if hiding {
             tops.reverse();
             alphas.reverse();

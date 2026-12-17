@@ -512,7 +512,7 @@ pub enum ButtonSpot {
 
 impl ButtonSpot {
     pub fn of(layout: &crate::window::layout::ChromeLayout, footer: bool) -> ButtonSpot {
-        if layout.strip.is_some() {
+        if layout.strip.is_some() || layout.strip_hidden() {
             ButtonSpot::Strip
         } else if footer {
             ButtonSpot::Footer
@@ -544,7 +544,10 @@ pub(crate) fn button_rect_in(
 ) -> Option<Rect> {
     use crate::sidebar::header::{DOWNLOADS_SIZE, HEADER_RIGHT, footer_downloads_inset};
     let size = DOWNLOADS_SIZE;
-    if let Some(strip) = layout.strip {
+    let peeked = layout
+        .strip_hidden()
+        .then(|| crate::window::layout::strip_rect(layout.width));
+    if let Some(strip) = layout.strip.or(peeked) {
         let x = strip.x + strip.w - 8.0 - size;
         return Some(Rect::new(
             x,
