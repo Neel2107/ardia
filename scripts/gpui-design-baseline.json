@@ -24,7 +24,6 @@
     "crates/ardia-ui/src/onboarding/preview/desktop/surface.rs": 3,
     "crates/ardia-ui/src/popovers/downloads.rs": 1,
     "crates/ardia-ui/src/report/pill.rs": 1,
-    "crates/ardia-ui/src/settings/panes.rs": 2,
     "crates/ardia-ui/src/sidebar/mod.rs": 1,
     "crates/ardia-ui/src/sidebar/tab_switcher/deck.rs": 1,
     "crates/ardia-ui/src/window/dock_rails.rs": 1

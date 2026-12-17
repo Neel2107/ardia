@@ -1754,7 +1754,7 @@ fn amount_slider(
                 .on_click(view.emit.click(msg))
         }))
         .child(
-            div().w(px(160.)).px(px(7.)).child(
+            crate::primitives::controls::slider_well(id).child(
                 Slider::new(SharedString::from(format!("slider:{id}")), fraction, &p)
                     .keyboard(title_of(view, row), label.clone())
                     .on_change(move |fraction, window, cx| emit.send(change(fraction), window, cx)),
@@ -4035,18 +4035,18 @@ fn sidebar_text_size(view: &SettingsWindowView, row: &'static Row) -> AnyElement
         .child(
             div()
                 .debug_selector(|| "slider:sidebarTextSize".into())
-                .w(px(120.))
-                .px(px(7.))
                 .child(
-                    Slider::new("slider:sidebarTextSize", size.fraction(), &p)
-                        .steps(steps)
-                        .keyboard("Sidebar text size", format!("{} pt", size.pt()))
-                        .on_change(move |fraction, window, cx| {
-                            let next = SidebarTextSize::at_fraction(fraction);
-                            if next != size {
-                                emit.send(set_sidebar_text_size(next), window, cx);
-                            }
-                        }),
+                    crate::primitives::controls::slider_well("sidebarTextSize").child(
+                        Slider::new("slider:sidebarTextSize", size.fraction(), &p)
+                            .steps(steps)
+                            .keyboard("Sidebar text size", format!("{} pt", size.pt()))
+                            .on_change(move |fraction, window, cx| {
+                                let next = SidebarTextSize::at_fraction(fraction);
+                                if next != size {
+                                    emit.send(set_sidebar_text_size(next), window, cx);
+                                }
+                            }),
+                    ),
                 ),
         )
         .child(popup_sized(

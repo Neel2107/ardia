@@ -368,6 +368,17 @@ pub fn slider_key(keystroke: &gpui::Keystroke, value: f32, steps: Option<u32>) -
     }
 }
 
+pub const SLIDER_WIDTH: f32 = 160.;
+pub const SLIDER_THUMB_ROOM: f32 = 7.;
+
+pub fn slider_well(key: &'static str) -> gpui::Div {
+    div()
+        .debug_selector(move || format!("slider-well:{key}"))
+        .flex_none()
+        .w(px(SLIDER_WIDTH))
+        .px(px(SLIDER_THUMB_ROOM))
+}
+
 #[derive(IntoElement)]
 pub struct Slider {
     id: ElementId,

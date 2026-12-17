@@ -310,7 +310,8 @@ impl Gallery {
                 let slider = if i == 0 { slider } else { slider.steps(10) };
                 row()
                     .child(div().min_w(px(pop_up_metrics::MIN_WIDTH)).child(label))
-                    .child(div().flex_1().min_w_0().child(slider))
+                    .child(crate::primitives::controls::slider_well(label).child(slider))
+                    .child(div().flex_1())
                     .child(
                         div()
                             .w(px(space::HUGE + space::L))
