@@ -84,8 +84,6 @@ smol-timer crates/ardia-app/src/sync_engine/actions/platform/linux_reauth.rs bou
 silent-platform-answer crates/ardia-app/src/settings_services.rs Add Extension from a Link is a text prompt with no Windows or Linux dialog yet (#8231)
 no-pointer-address-map-key crates/ardia-webkit/src/page.rs the plain-Escape set moves off raw web view addresses to an id the view owns (#8631)
 no-pointer-address-map-key crates/ardia-webkit/src/notification_workers.rs worker delegates move off raw data store addresses to an id the store owns (#8631)
-no-restyle-primitive crates/ardia-ui/src/sidebar/group_list/panel.rs group rows restyle ListRow::new and wait for a ListRow density variant (flagged before the rule widened)
-no-restyle-primitive crates/ardia-ui/src/media/share.rs share rows restyle ListRow::new and wait for a ListRow density variant (flagged before the rule widened)
 no-restyle-primitive crates/ardia-ui/src/ntp/personalize.rs color swatches dim on press and layout cards pad PushButton::card; both wait for swatch and card variants
 no-restyle-primitive crates/ardia-ui/src/settings/panes.rs the update link sets its own caption size and the picture cards style choice_ring; both move with the settings batch
 no-restyle-primitive crates/ardia-ui/src/window/dock_rails.rs panel picker rows pad and round ListRow::option and wait for a compact option variant

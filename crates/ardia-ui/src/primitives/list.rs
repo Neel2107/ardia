@@ -3,6 +3,7 @@ use std::time::Instant;
 
 use crate::scale::px;
 use crate::sidebar::motion_clock;
+use ardia_theme::layout::panel;
 use gpui::{
     AnyElement, App, ClickEvent, ElementId, FontWeight, Hsla, Interactivity, IntoElement,
     MouseButton, MouseDownEvent, ParentElement, RenderOnce, SharedString, StyleRefinement, Styled,
@@ -29,6 +30,16 @@ pub fn wrapped_step(at: Option<usize>, count: usize, delta: i32) -> Option<usize
         None if delta > 0 => Some(0),
         None => Some(count as usize - 1),
     }
+}
+
+pub const CARD_SELECTED_RING: f32 = 2.0;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ListRowDensity {
+    #[default]
+    Regular,
+    Panel,
+    Card,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -127,6 +138,7 @@ pub struct ListRow {
     interactive: bool,
     label: Option<SharedString>,
     tone: SelectedTone,
+    density: ListRowDensity,
     expanded: Option<bool>,
     corners: RowCorners,
     p: Palette,
@@ -174,6 +186,7 @@ impl ListRow {
             interactive: true,
             label: None,
             tone: SelectedTone::Row,
+            density: ListRowDensity::Regular,
             expanded: None,
             corners: RowCorners::uniform(radius::control()),
             p: *p,
@@ -221,6 +234,18 @@ impl ListRow {
                 .when(last, |row| row.rounded_b(px(radius::card())));
         }
         self
+    }
+
+    pub fn density(mut self, density: ListRowDensity) -> Self {
+        self.density = density;
+        match density {
+            ListRowDensity::Regular => self,
+            ListRowDensity::Panel => self
+                .corner(panel::row_radius())
+                .px(px(panel::ROW_PADDING))
+                .gap(px(panel::ICON_GAP)),
+            ListRowDensity::Card => self.p(px(space::M)),
+        }
     }
 
     pub fn padding(mut self, horizontal: f32, vertical: f32) -> Self {
@@ -335,6 +360,11 @@ impl RenderOnce for ListRow {
             })
             .when_some(list_row_fill(selected, self.tone, &p), |this, fill| {
                 this.bg(fill)
+            })
+            .when(self.density == ListRowDensity::Card && selected, |this| {
+                this.p(px(space::M - CARD_SELECTED_RING))
+                    .border(px(CARD_SELECTED_RING))
+                    .border_color(p.form_accent)
             })
             .on_hover(move |hovered, window, cx| {
                 hover_state.update(cx, |motion, cx| {

@@ -27,7 +27,6 @@ pub use keys::picker_key;
 pub const WIDTH: f32 = 600.0;
 pub const THUMB_WIDTH: f64 = 320.0;
 pub const ASPECT: f32 = 10.0 / 16.0;
-pub const SELECTED_RING: f32 = 2.0;
 pub const LIST_MAX_HEIGHT: f32 = 360.0;
 pub const SHARE_BAR_HEIGHT: f32 = 38.0;
 pub const SHARE_BAR_SLIDE_MS: f32 = 150.0;
@@ -304,7 +303,6 @@ fn source_card(
     thumb: Option<Arc<gpui::Image>>,
     selected: bool,
 ) -> AnyElement {
-    let ring = if selected { SELECTED_RING } else { 0.0 };
     let preview_width = width - 2.0 * space::M;
     let preview_height = preview_width * ASPECT;
     let (border, fill) = preview_tokens(c);
@@ -344,13 +342,11 @@ fn source_card(
         let id = card.id.clone();
         move || format!("share-card:{id}")
     })
+    .density(crate::primitives::list::ListRowDensity::Card)
     .w(px(width))
-    .p(px(space::M - ring))
     .flex_col()
     .items_stretch()
     .gap_0()
-    .border(px(ring))
-    .border_color(c.p.form_accent)
     .child(
         div()
             .w(px(preview_width))
