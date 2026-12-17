@@ -1,6 +1,8 @@
 use std::time::{Duration, Instant};
 
-use ardia_theme::motion::{CubicBezier, PEEK_IN_MS, ease_in_out_cubic, ease_out_cubic};
+use ardia_theme::motion::{
+    CubicBezier, PEEK_IN_MS, RETARGET_MIN_MS, ease_in_out_cubic, ease_out_cubic,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Curve {
@@ -15,6 +17,7 @@ pub enum Curve {
 pub const DOCK_SLIDE_MS: u64 = 200;
 pub const PEEK_IN: Duration = Duration::from_millis(PEEK_IN_MS);
 pub const PEEK_MOVE: (Duration, Curve) = (PEEK_IN, Curve::EaseOut);
+pub const RETARGET_MIN: Duration = Duration::from_millis(RETARGET_MIN_MS);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DockMove {
@@ -107,6 +110,12 @@ impl Motion {
             return;
         }
         let from = self.value(now);
+        let duration = ardia_theme::plugin_style::transition(duration);
+        let (duration, curve) = if self.running(now) {
+            self.retarget(from, to, duration)
+        } else {
+            (duration, curve)
+        };
         *self = Motion {
             from,
             to,
@@ -114,6 +123,18 @@ impl Motion {
             duration,
             curve,
         };
+    }
+
+    fn retarget(&self, from: f32, to: f32, duration: Duration) -> (Duration, Curve) {
+        let leg = (self.to - self.from).abs();
+        let share = if leg > f32::EPSILON {
+            ((to - from).abs() / leg).min(1.0)
+        } else {
+            1.0
+        };
+        let scaled = duration.mul_f32(share);
+        let floor = RETARGET_MIN.min(duration);
+        (scaled.max(floor), Curve::EaseOut)
     }
 
     pub fn snap(&mut self, value: f32) {
@@ -174,6 +195,35 @@ mod tests {
         assert_eq!(dock_move(true, true, false, false), DockMove::Slide);
         assert!((Curve::DockSlide.apply(0.5) - 0.5).abs() < 1e-4);
         assert!(Curve::DockSlide.apply(0.25) < 0.25);
+    }
+
+    #[test]
+    fn a_turn_mid_flight_heads_back_at_once_and_takes_time_in_proportion_to_the_way_back() {
+        let start = Instant::now();
+        let slide = Duration::from_millis(DOCK_SLIDE_MS);
+        let mut dock = Motion::rest(1.0);
+        dock.go(0.0, slide, Curve::DockSlide, start);
+        let turn = start + Duration::from_millis(96);
+        let at = dock.value(turn);
+        dock.go(1.0, slide, Curve::DockSlide, turn);
+        assert!((dock.value(turn) - at).abs() < 1e-5);
+        let back = dock.ends_at().expect("moving") - turn;
+        let way_back = 1.0 - at;
+        assert!(back <= slide.mul_f32(way_back) + Duration::from_millis(1));
+        let steps: Vec<f32> = (0..=4)
+            .map(|frame| dock.value(turn + Duration::from_millis(frame * 8)))
+            .collect();
+        let first = steps[1] - steps[0];
+        assert!(
+            steps
+                .windows(2)
+                .all(|pair| pair[1] - pair[0] <= first + 1e-5)
+        );
+        let mut late = Motion::rest(1.0);
+        late.go(0.0, slide, Curve::DockSlide, start);
+        let early_turn = start + Duration::from_millis(8);
+        late.go(1.0, slide, Curve::DockSlide, early_turn);
+        assert_eq!(late.ends_at(), Some(early_turn + RETARGET_MIN));
     }
 
     #[test]

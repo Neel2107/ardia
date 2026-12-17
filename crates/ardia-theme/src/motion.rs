@@ -12,6 +12,7 @@ pub const SCROLL_EDGE_FADE_MS: u64 = 100;
 pub const PROFILE_SETTLE_MS: u64 = 250;
 pub const SPINNER_PERIOD_MS: u64 = 940;
 pub const CALENDAR_REFRESH_PERIOD_MS: u64 = 1880;
+pub const RETARGET_MIN_MS: u64 = 60;
 
 pub const fn millis(ms: u64) -> Duration {
     Duration::from_millis(ms)

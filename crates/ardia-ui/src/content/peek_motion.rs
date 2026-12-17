@@ -427,12 +427,11 @@ impl PeekMotion {
         self.clock = now;
     }
 
-    pub fn set_geometry(&mut self, next: StageGeometry, now: f64) {
+    pub fn set_geometry(&mut self, next: StageGeometry, now: f64, gliding: bool) {
         if !next.valid() || self.geometry == Some(next) {
             return;
         }
-        let previous = self.geometry.replace(next);
-        let Some(previous) = previous else {
+        let Some(previous) = self.geometry.replace(next).filter(|_| !gliding) else {
             return;
         };
         if next.same_placement(&previous) {
@@ -792,6 +791,7 @@ pub struct DriveInput<'a> {
     pub ready: bool,
     pub reduce: bool,
     pub stage: Option<StageInput>,
+    pub stage_gliding: bool,
 }
 
 impl PeekDriver {
@@ -836,7 +836,6 @@ impl PeekDriver {
                 self.tab = None;
                 self.unshown = None;
                 self.to_tab = false;
-                self.frame = None;
                 self.pinching = false;
                 self.motion = PeekMotion {
                     reduce: input.reduce,
@@ -856,7 +855,8 @@ impl PeekDriver {
         }
         if let Some(mut stage) = input.stage {
             stage.at_tab_size = self.to_tab;
-            self.motion.set_geometry(stage_geometry(stage), t);
+            self.motion
+                .set_geometry(stage_geometry(stage), t, input.stage_gliding);
         }
         if input.ready {
             self.motion.mark_ready(t);
@@ -1001,7 +1001,7 @@ mod tests {
     fn a_peek_waits_then_zooms_from_the_link_and_settles_open() {
         let mut m = PeekMotion::default();
         m.begin(0.0, true);
-        m.set_geometry(stage(), 0.0);
+        m.set_geometry(stage(), 0.0, false);
         assert_eq!(m.frame(0.0).card_alpha, 0.0);
         m.advance(0.1);
         assert_eq!(m.phase(), PeekPhase::Waiting);
@@ -1026,7 +1026,7 @@ mod tests {
     fn closing_shrinks_back_to_the_link_and_reports_closed_once() {
         let mut m = PeekMotion::default();
         m.begin(0.0, false);
-        m.set_geometry(stage(), 0.0);
+        m.set_geometry(stage(), 0.0, false);
         m.mark_ready(0.0);
         assert_eq!(m.phase(), PeekPhase::Open);
         assert!(m.close(1.0));
@@ -1044,7 +1044,7 @@ mod tests {
         let g = stage();
         let mut m = PeekMotion::default();
         m.begin(0.0, false);
-        m.set_geometry(g, 0.0);
+        m.set_geometry(g, 0.0, false);
         m.mark_ready(0.0);
         assert!(m.promote(1.0));
         run_until(&mut m, 1.0, 3.0);
@@ -1059,7 +1059,7 @@ mod tests {
         let g = stage();
         let mut m = PeekMotion::default();
         m.begin(0.0, false);
-        m.set_geometry(g, 0.0);
+        m.set_geometry(g, 0.0, false);
         m.mark_ready(0.0);
         assert!(m.gesture_began(1.0));
         m.gesture_changed(-0.2, 1.05);
@@ -1082,7 +1082,7 @@ mod tests {
             ..PeekMotion::default()
         };
         m.begin(0.0, true);
-        m.set_geometry(stage(), 0.0);
+        m.set_geometry(stage(), 0.0, false);
         m.mark_ready(0.0);
         assert_eq!(m.entrance(), PeekEntrance::Fade);
         let half = m.frame(0.075);
@@ -1099,7 +1099,7 @@ mod tests {
     fn closing_while_waiting_finishes_at_once() {
         let mut m = PeekMotion::default();
         m.begin(0.0, true);
-        m.set_geometry(stage(), 0.0);
+        m.set_geometry(stage(), 0.0, false);
         assert!(m.close(0.05));
         assert_eq!(m.take_outcome(), Some(PeekOutcome::Closed));
     }
@@ -1131,6 +1131,7 @@ mod tests {
                     from: None,
                     at_tab_size: false,
                 }),
+                stage_gliding: false,
             }
         }
         d.drive(input(None, Some(&peek)), now);
@@ -1154,6 +1155,7 @@ mod tests {
                 ready: false,
                 reduce: false,
                 stage: None,
+                stage_gliding: false,
             }
         }
         d.drive(input(Some(&peek)), now);

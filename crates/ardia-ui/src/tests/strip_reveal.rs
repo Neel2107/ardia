@@ -335,18 +335,22 @@ fn page_full_screen_closes_a_peeked_strip_instead_of_bringing_it_back(cx: &mut T
 }
 
 #[gpui::test]
-fn showing_tabs_from_a_peeked_strip_lands_the_strip_at_once_instead_of_popping_the_card(
-    cx: &mut TestAppContext,
-) {
+fn showing_tabs_from_a_peeked_strip_docks_the_card_instead_of_popping_it(cx: &mut TestAppContext) {
     use ardia_state::settings::SettingsPatch;
 
+    let _clock = super::support::SteppedClock::start();
     let browser = auto_hidden_top_strip_with_open_peek(cx);
     browser.patch(cx, SettingsPatch::new().set("autoHideTabs", false));
-    let (dock, running) = browser.update(cx, |view, _, _| {
-        let now = crate::sidebar::motion_clock::now();
-        (view.dock.value(now), view.dock.running(now))
+    let running = browser.update(cx, |view, _, _| {
+        view.dock.running(crate::sidebar::motion_clock::now())
     });
-    assert_eq!((dock, running), (1.0, false));
+    assert!(running, "the peeked strip docks in a motion");
+    browser.redraw(cx);
+    assert!(
+        browser.bounds(cx, "strip-peek").is_some(),
+        "the peeked card stays drawn while it docks"
+    );
+    crate::sidebar::motion_clock::advance(crate::window::motion::PEEK_IN);
     browser.redraw(cx);
     assert!(browser.bounds(cx, "strip-peek").is_none());
     let strip = browser.drawn(cx, "tab-strip");

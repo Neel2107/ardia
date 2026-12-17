@@ -347,6 +347,7 @@ fn middle_click_closes_a_tab_only_when_released_on_the_same_tab(cx: &mut TestApp
 
 #[gpui::test]
 fn escape_cancels_sidebar_resize_and_cross_window_strip_drag(cx: &mut TestAppContext) {
+    let _clock = super::support::SteppedClock::start();
     let browser = Browser::open(cx);
     let tab = browser.new_tab(cx, "https://a.test/");
     browser.redraw(cx);
@@ -370,6 +371,7 @@ fn escape_cancels_sidebar_resize_and_cross_window_strip_drag(cx: &mut TestAppCon
     browser.keys(cx, "escape");
     visual.simulate_mouse_up(dragged, MouseButton::Left, Modifiers::none());
     visual.run_until_parked();
+    crate::sidebar::motion_clock::advance(crate::window::motion::PEEK_IN);
     browser.redraw(cx);
     assert_eq!(
         browser.state().settings.sidebar_width,

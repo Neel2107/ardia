@@ -1,4 +1,4 @@
-mod dock_morph;
+pub(crate) mod dock_morph;
 mod traffic_lights;
 
 use crate::content::held_viewport::HeldPageSpans;
@@ -88,6 +88,7 @@ pub struct ChromeLayout {
     pub controls: Option<[f32; 2]>,
     pub caption_corner: Option<[f32; 2]>,
     pub peek: Option<Rect>,
+    pub strip_peek: Option<Rect>,
     pub docking: Option<f32>,
     pub edge_band: f32,
     pub resize: Option<Rect>,
@@ -251,7 +252,8 @@ impl ChromeLayout {
     }
 
     pub fn strip_peek_at(&self, slide: f32) -> Rect {
-        strip_peek_rect(self.frame, self.width, slide)
+        self.strip_peek
+            .unwrap_or_else(|| strip_peek_rect(self.frame, self.width, slide))
     }
 
     pub fn shows_strip_peek(&self, page_full_screen: bool) -> bool {
@@ -404,14 +406,13 @@ fn docked_layout(input: LayoutInput) -> ChromeLayout {
             sidebar::first_row_top(false, lights_y)
         };
     if input.layout == EffectiveLayout::TopStrip || !input.has_sidebar {
-        let strip_dock = if input.layout == EffectiveLayout::TopStrip && input.has_sidebar {
-            ease(input.dock)
-        } else {
-            0.0
-        };
+        let strip_shown = input.layout == EffectiveLayout::TopStrip && input.has_sidebar;
+        let strip_dock = if strip_shown { ease(input.dock) } else { 0.0 };
+        let (strip_peek, docking) =
+            dock_morph::strip_card(&input, frame, width, strip_dock, strip_shown);
         let top = strip_card_top(inset, strip_dock);
         let card = Rect::new(inset, top, width - 2.0 * inset, height - top - inset);
-        let strip = (strip_dock > 0.0).then(|| strip_rect(width, strip_dock));
+        let strip = (strip_dock > 0.0 && docking.is_none()).then(|| strip_rect(width, strip_dock));
         let strip_spot = strip.map(|rect| {
             [
                 lights::TOP_STRIP_CENTER[0],
@@ -459,7 +460,8 @@ fn docked_layout(input: LayoutInput) -> ChromeLayout {
             })
             .flatten(),
             peek: None,
-            docking: None,
+            strip_peek,
+            docking,
             edge_band: frame.edge_watch_band(),
             resize: None,
         };
@@ -582,6 +584,7 @@ fn docked_layout(input: LayoutInput) -> ChromeLayout {
         .then(|| caption_corner(card, row, input.full_screen))
         .flatten(),
         peek: peek_rect,
+        strip_peek: None,
         docking,
         edge_band: frame.edge_watch_band(),
         resize,

@@ -52,6 +52,7 @@ impl BrowserWindowView {
                 ready,
                 reduce: cx.reduce_motion(),
                 stage,
+                stage_gliding: self.chrome_gliding(motion_clock::now()),
             },
             motion_clock::now(),
         );

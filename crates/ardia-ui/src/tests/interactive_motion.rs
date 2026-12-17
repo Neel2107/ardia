@@ -518,9 +518,7 @@ fn dock_slide_rechecks_the_hold_when_the_shown_tab_changes_or_the_slide_turns_ba
     let mut outgoing = vec![width(cx), step(cx), step(cx)];
     toggle(cx);
     outgoing.push(width(cx));
-    for _ in 0..2 {
-        outgoing.push(step(cx));
-    }
+    outgoing.push(step(cx));
     assert!(
         outgoing.iter().all(|w| *w == undocked),
         "a slide turned back mid-way changed the slow page's width before it landed: {outgoing:?}"
@@ -756,7 +754,11 @@ fn the_arc_sidebar_shows_as_fast_as_it_hides_and_turns_back_mid_slide(cx: &mut T
                 "{layout:?}: the show doesn't mirror the hide's ease-out: {hide_progress} vs {show_progress}"
             );
         } else {
-            assert!(hide_done < hidden && show_done > docked, "{layout:?}");
+            assert!(hide_done < hidden, "{layout:?}");
+            assert_eq!(
+                show_done, docked,
+                "{layout:?}: turning back half way takes half the slide"
+            );
         }
         motion_clock::advance(Duration::from_millis(400));
         assert_eq!(width(cx), docked);

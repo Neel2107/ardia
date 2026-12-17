@@ -62,6 +62,7 @@ use crate::window::panes::{CardSpec, PaneSlot, SidebarSpec, TabStripSpec};
 use crate::window::profile_pager::{PagerOutcome, ProfilePager, neighbour_backdrop};
 use crate::window::retiring_page::{RETIRING_SUFFIX, retiring_slot, retiring_swap, shows_retiring};
 
+mod chrome_glide;
 mod menu_focus;
 mod overlay_catcher;
 mod switch_redraw;
@@ -157,6 +158,7 @@ pub struct BrowserWindowView {
     slide_frames: Option<crate::window::slide_frames::SlideFrames>,
     pub(crate) peek: Motion,
     docks_from_peek: f32,
+    sidebar_settle: Option<Motion>,
     pub(crate) peek_motion: crate::content::peek_motion::PeekDriver,
     pub(crate) capture: crate::window::capture::CaptureUi,
     pub(crate) sidebar_edge: crate::window::sidebar_peek::SidebarEdge,
@@ -567,6 +569,7 @@ impl BrowserWindowView {
             slide_frames: None,
             peek: Motion::rest(0.0),
             docks_from_peek: 0.0,
+            sidebar_settle: None,
             peek_motion: Default::default(),
             capture: crate::window::capture::CaptureUi::new(cx.focus_handle()),
             sidebar_edge,
@@ -1167,16 +1170,12 @@ impl BrowserWindowView {
             crate::sidebar::row_look::clear_hovered(self.window_id.as_str());
             let layout = self.state.effective_layout(self.window_id.as_str());
             let arc = layout == EffectiveLayout::ArcSidebar;
-            let lands_from_strip_peek = shown
-                && layout == EffectiveLayout::TopStrip
-                && crate::sidebar::tab_strip::with_peek(&self.window_id, |peek| peek.out);
-            let peek_shown = self.peek.value(now);
-            let movement = dock_move(
-                shown,
-                !self.reduce_motion(cx) && !lands_from_strip_peek,
-                arc,
-                peek_shown > 0.0,
-            );
+            let peek_shown = if layout == EffectiveLayout::TopStrip {
+                crate::sidebar::tab_strip::with_peek(&self.window_id, |peek| peek.value(now))
+            } else {
+                self.peek.value(now)
+            };
+            let movement = dock_move(shown, !self.reduce_motion(cx), arc, peek_shown > 0.0);
             self.docks_from_peek = if movement == DockMove::FromPeek {
                 peek_shown
             } else {
@@ -1217,6 +1216,9 @@ impl BrowserWindowView {
                 );
             }
             self.dock.go(target, duration, curve, now);
+            if let (Some(slide), Some(end)) = (self.dock_slide.as_mut(), self.dock.ends_at()) {
+                slide.duration = end.saturating_duration_since(now);
+            }
             self.sidebar_dock_changed(shown);
             if shown {
                 self.peek.snap(0.0);
@@ -1838,6 +1840,7 @@ impl BrowserWindowView {
                 let limit = ardia_theme::layout::sidebar_width_limit(Some(crate::scale::points(
                     window.viewport_size().width,
                 )));
+                self.sidebar_settle = None;
                 self.ui.sidebar_drag = Some(crate::sidebar::resize::rubber_band(
                     width,
                     ardia_theme::layout::SIDEBAR_MIN_WIDTH,
@@ -1848,7 +1851,8 @@ impl BrowserWindowView {
             Msg::SidebarResized => {
                 if let Some(width) = self.ui.sidebar_drag.take() {
                     ardia_telemetry::counts::count("sidebar_resizes");
-                    self.resize_sidebar(width, window, cx);
+                    let landed = self.resize_sidebar(width, window, cx);
+                    self.settle_sidebar_width(width, landed, cx);
                     cx.notify();
                 }
             }
@@ -3079,7 +3083,12 @@ impl BrowserWindowView {
             return;
         }
         if crate::sidebar::resize::cancel(self.window_id.as_str(), window, cx) {
-            self.ui.sidebar_drag = None;
+            if let Some(width) = self.ui.sidebar_drag.take() {
+                let saved = self
+                    .state
+                    .sidebar_width(Some(crate::scale::points(window.viewport_size().width)));
+                self.settle_sidebar_width(width, saved, cx);
+            }
             cx.notify();
             return;
         }
@@ -3270,7 +3279,7 @@ impl BrowserWindowView {
             && self.state.effective_layout(self.window_id.as_str()) != EffectiveLayout::TopStrip
     }
 
-    fn resize_sidebar(&mut self, width: f32, window: &mut Window, cx: &mut Context<Self>) {
+    fn resize_sidebar(&mut self, width: f32, window: &mut Window, cx: &mut Context<Self>) -> f32 {
         let limit = ardia_theme::layout::sidebar_width_limit(Some(crate::scale::points(
             window.viewport_size().width,
         )));
@@ -3278,7 +3287,7 @@ impl BrowserWindowView {
             .clamp(ardia_theme::layout::SIDEBAR_MIN_WIDTH, limit)
             .round();
         if (self.state.settings.sidebar_width - f64::from(width)).abs() < 0.5 {
-            return;
+            return width;
         }
         self.dispatch(
             Action::UpdateSettings {
@@ -3289,6 +3298,7 @@ impl BrowserWindowView {
             window,
             cx,
         );
+        width
     }
 
     fn drop_tab(
@@ -4455,12 +4465,14 @@ impl BrowserWindowView {
         now: Instant,
         menu_bar_shown: bool,
     ) -> ChromeLayout {
+        let settling = self.settling_sidebar_width(now);
         let (width, height) = crate::scale::logical_size(window.viewport_size());
         let id = self.window_id.as_str();
         let layout = self.state.effective_layout(id);
         let sidebar_width = self
             .ui
             .sidebar_drag
+            .or(settling)
             .unwrap_or_else(|| self.state.sidebar_width(Some(width)));
         let corner = crate::window::layout::window_corner_in(self.host.window_corner(window));
         let computed = chrome_layout(LayoutInput {
@@ -5540,6 +5552,8 @@ impl BrowserWindowView {
         let strip_peek = layout.shows_strip_peek(page_full);
         if !strip_peek {
             crate::sidebar::tab_strip::reset_peek(&self.window_id);
+        } else if layout.strip_peek.is_some() {
+            crate::sidebar::tab_strip::with_peek(&self.window_id, |peek| peek.show(now));
         }
         let developer_bar =
             crate::content::developer_bar::shows(&state, &self.window_id, &layout, page_full);
@@ -5732,6 +5746,7 @@ impl BrowserWindowView {
             || toolbar_gliding
             || self.dock.running(now)
             || self.peek.running(now)
+            || self.sidebar_settle.is_some()
             || crate::sidebar::pager::settling(self.window_id.as_str())
         {
             window.request_interactive_frame();
@@ -6332,16 +6347,14 @@ impl BrowserWindowView {
             cx,
         );
         let strip_peek_controls = if strip_peek {
+            let (first, card) = chrome_glide::strip_peek_controls(&layout, frame);
             crate::window::caption_buttons::strip_peek_window_controls(
                 &chrome,
-                tab_strip::peek_controls_first(frame),
+                first,
                 control_platform,
                 maximized,
                 frame,
-                {
-                    let rest = layout.resting_strip_peek();
-                    [rest.x, rest.y]
-                },
+                card,
                 window,
                 cx,
             )
@@ -6592,6 +6605,19 @@ impl BrowserWindowView {
                     },
                 ))
             })
+            .when_some(
+                layout.docking_strip().filter(|_| !root_replaced),
+                |this, (rect, dock)| {
+                    this.child(div().absolute().inset_0().opacity(dock).child(
+                        crate::window::panes::draw_tab_strip(
+                            &chrome,
+                            &crate::window::panes::TabStripSpec { rect },
+                            window,
+                            cx,
+                        ),
+                    ))
+                },
+            )
             .children(corner_captions)
             .when(downloads_open || downloads_appear > 0.0, |this| {
                 this.child(

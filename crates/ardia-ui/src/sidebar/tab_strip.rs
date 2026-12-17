@@ -4490,7 +4490,8 @@ pub struct StripPeekSurface {
 pub fn strip_peek(c: &Chrome, controls: Vec<AnyElement>, surface: StripPeekSurface) -> AnyElement {
     let window_width = c.layout.width;
     let rest = c.layout.resting_strip_peek();
-    let radius = c.layout.frame.peek.radius;
+    let lift = 1.0 - c.layout.docking.unwrap_or(0.0);
+    let radius = c.layout.frame.peek.radius * lift;
     let controls_room = peek_controls_room(controls.len(), c.layout.window_frame);
     let now = crate::sidebar::motion_clock::now();
     let (slide, running, sliding) = with_peek(&c.window.id, |p| {
@@ -4599,7 +4600,7 @@ pub fn strip_peek(c: &Chrome, controls: Vec<AnyElement>, surface: StripPeekSurfa
                         window: [c.layout.width, c.layout.height],
                         rect,
                         radius,
-                        lift: 1.0,
+                        lift,
                         keep_active: surface.keep_active,
                         painted: surface.painted,
                     },
@@ -4609,6 +4610,7 @@ pub fn strip_peek(c: &Chrome, controls: Vec<AnyElement>, surface: StripPeekSurfa
                         .right_0()
                         .top(px(PEEK_PAD - ITEM_TOP))
                         .h(px(STRIP_HEIGHT))
+                        .opacity(lift)
                         .child(strip_body(
                             c,
                             StripFrame {

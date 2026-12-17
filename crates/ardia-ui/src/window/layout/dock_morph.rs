@@ -1,18 +1,53 @@
-use super::{LayoutInput, Rect};
+use super::{ChromeLayout, LayoutInput, Rect, strip_peek_rect, strip_rect};
+use ardia_theme::layout::PageFrame;
+
+impl ChromeLayout {
+    pub fn docking_strip(&self) -> Option<(Rect, f32)> {
+        self.strip_peek
+            .and(self.docking)
+            .map(|dock| (strip_rect(self.width, 1.0), dock))
+    }
+}
 
 pub(super) fn docking(input: &LayoutInput, dock: f32) -> Option<f32> {
     (input.docks_from_peek > 0.0 && dock < 1.0).then_some(dock)
 }
 
+fn mix(from: f32, to: f32, dock: f32) -> f32 {
+    from + (to - from) * dock.clamp(0.0, 1.0)
+}
+
 pub(super) fn toward(floating: Rect, docked: Rect, dock: f32) -> Rect {
-    let t = dock.clamp(0.0, 1.0);
-    let mix = |from: f32, to: f32| from + (to - from) * t;
     Rect::new(
-        mix(floating.x, docked.x),
-        mix(floating.y, docked.y),
-        mix(floating.w, docked.w),
-        mix(floating.h, docked.h),
+        mix(floating.x, docked.x, dock),
+        mix(floating.y, docked.y, dock),
+        mix(floating.w, docked.w, dock),
+        mix(floating.h, docked.h, dock),
     )
+}
+
+pub(super) fn strip_card(
+    input: &LayoutInput,
+    frame: PageFrame,
+    width: f32,
+    dock: f32,
+    shown: bool,
+) -> (Option<Rect>, Option<f32>) {
+    let Some(dock) = docking(input, dock).filter(|_| shown) else {
+        return (None, None);
+    };
+    let floating = strip_peek_rect(frame, width, input.docks_from_peek);
+    (
+        Some(toward(floating, strip_rect(width, 1.0), dock)),
+        Some(dock),
+    )
+}
+
+pub(crate) fn mix_point(floating: [f32; 2], docked: [f32; 2], dock: f32) -> [f32; 2] {
+    [
+        mix(floating[0], docked[0], dock),
+        mix(floating[1], docked[1], dock),
+    ]
 }
 
 #[cfg(test)]
