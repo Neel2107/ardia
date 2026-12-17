@@ -3486,6 +3486,12 @@ fn moving_focus_rebuilds_only_the_views_that_read_it() {
     draw(&mut cx);
     assert_eq!(builds(), (1, 1));
 
+    let other = cx.update(|cx| cx.focus_handle());
+    cx.update_window(window.into(), |_, window, cx| window.focus(&other, cx))
+        .unwrap();
+    draw(&mut cx);
+    assert_eq!(builds(), (1, 1), "the reader's handle is still blurred");
+
     let refreshing = cx
         .update_window(window.into(), |_, window, cx| {
             window.focus(&handle, cx);

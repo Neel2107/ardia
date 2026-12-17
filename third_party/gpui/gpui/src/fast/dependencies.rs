@@ -248,6 +248,8 @@ pub(crate) mod ambient {
 #[derive(Clone)]
 pub(crate) struct AmbientReads {
     globals: Rc<RefCell<Vec<TypeId>>>,
+    states: Rc<RefCell<Vec<(StateVersion, u64)>>>,
+    focus: RefCell<slotmap::SecondaryMap<crate::FocusId, StateVersion>>,
     recordings: Rc<Cell<usize>>,
 }
 
@@ -258,6 +260,24 @@ impl AmbientReads {
     pub(crate) fn note<T: 'static>(&self) {
         if self.recordings.get() > 0 {
             self.globals.borrow_mut().push(TypeId::of::<T>());
+        }
+    }
+
+    pub(crate) fn note_focus(&self, id: crate::FocusId) {
+        if self.recordings.get() == 0 {
+            return;
+        }
+        if let Some(entry) = self.focus.borrow_mut().entry(id) {
+            let version = entry.or_default();
+            self.states
+                .borrow_mut()
+                .push((version.clone(), version.get()));
+        }
+    }
+
+    pub(crate) fn focus_changed(&self, id: crate::FocusId) {
+        if let Some(version) = self.focus.borrow().get(id) {
+            version.bump();
         }
     }
 }
@@ -396,6 +416,8 @@ impl App {
     pub(crate) fn ambient_reads(&self) -> AmbientReads {
         AmbientReads {
             globals: self.dependencies.global_read_log.clone(),
+            states: self.dependencies.state_read_log.clone(),
+            focus: RefCell::default(),
             recordings: self.entities.access_log.recordings.clone(),
         }
     }

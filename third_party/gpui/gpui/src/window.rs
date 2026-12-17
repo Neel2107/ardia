@@ -616,7 +616,7 @@ pub(crate) struct FocusRef {
 impl FocusId {
     /// Obtains whether the element associated with this handle is currently focused.
     pub fn is_focused(&self, window: &Window) -> bool {
-        crate::fast::dependencies::read_focus(window);
+        window.retained_state.ambient_reads.note_focus(*self);
         window.focus == Some(*self)
     }
 
@@ -4387,7 +4387,10 @@ impl Window {
         }
 
         self.end_composition_before_focusing_native_view(handle.id, cx);
-        self.focus = Some(handle.id);
+        if let Some(previous) = self.focus.replace(handle.id) {
+            self.retained_state.ambient_reads.focus_changed(previous);
+        }
+        self.retained_state.ambient_reads.focus_changed(handle.id);
         self.sync_native_view_focus();
         self.focus_generation = self.focus_generation.wrapping_add(1);
         self.clear_pending_keystrokes(cx);
@@ -4404,10 +4407,10 @@ impl Window {
             return;
         }
 
-        if self.focus.is_some() {
+        if let Some(previous) = self.focus.take() {
+            self.retained_state.ambient_reads.focus_changed(previous);
             self.focus_generation = self.focus_generation.wrapping_add(1);
         }
-        self.focus = None;
         self.sync_native_view_focus();
         cx.ambient_changed::<crate::fast::dependencies::ambient::Focus>();
         self.request_redraw();
