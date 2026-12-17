@@ -198,7 +198,9 @@ impl ShellView {
     }
 
     fn render_failure(&self, failure: &ViewFailure, cx: &mut Context<Self>) -> AnyElement {
-        let roles = failure_roles(&self.runtime.palette());
+        let palette = self.runtime.palette();
+        let roles = failure_roles(&palette);
+        let inks = FailureInks::new(&palette, roles);
         let error = &failure.error;
         let mut details = error.message.clone();
         if let Some(stack) = error
@@ -237,23 +239,23 @@ impl ShellView {
                     .gap(px(space::M))
                     .p(px(space::L))
                     .rounded(px(radius::control()))
-                    .bg(color(roles.panel))
+                    .bg(inks.surface)
                     .border_1()
-                    .border_color(color(roles.destructive))
-                    .text_color(color(roles.text_primary))
+                    .border_color(inks.danger)
+                    .text_color(inks.foreground)
                     .overflow_y_scroll()
                     .max_h_full()
                     .child(
                         div()
                             .text_size(px(TypeSize::Body.points()))
                             .font_weight(gpui::FontWeight::SEMIBOLD)
-                            .text_color(color(roles.destructive))
+                            .text_color(inks.danger)
                             .child(SharedString::new_static(error.kind.title())),
                     )
                     .child(
                         div()
                             .text_size(px(TypeSize::Small.points()))
-                            .text_color(color(roles.text_secondary))
+                            .text_color(inks.muted)
                             .child(SharedString::new_static(hint)),
                     )
                     .child(
@@ -262,7 +264,7 @@ impl ShellView {
                             .p(px(space::M))
                             .rounded(px(radius::badge()))
                             .border_1()
-                            .border_color(color(roles.divider))
+                            .border_color(inks.border)
                             .child(SharedString::from(details)),
                     )
                     .child(
@@ -282,6 +284,27 @@ impl ShellView {
 fn failure_roles(palette: &ThemePalette) -> &'static ColorRoles {
     let dark = palette.get("surface").is_none_or(|surface| surface.l < 0.5);
     tokens::roles(dark)
+}
+
+struct FailureInks {
+    surface: Hsla,
+    danger: Hsla,
+    foreground: Hsla,
+    muted: Hsla,
+    border: Hsla,
+}
+
+impl FailureInks {
+    fn new(palette: &ThemePalette, roles: &ColorRoles) -> Self {
+        let pick = |name: &str, role: RgbaColor| palette.get(name).unwrap_or_else(|| color(role));
+        Self {
+            surface: pick("surface", roles.panel),
+            danger: pick("danger", roles.destructive),
+            foreground: pick("foreground", roles.text_primary),
+            muted: pick("muted", roles.text_secondary),
+            border: pick("border", roles.divider),
+        }
+    }
 }
 
 fn color(role: RgbaColor) -> Hsla {
@@ -349,5 +372,17 @@ mod tests {
         assert!(failure_roles(&ThemePalette::dark()).dark);
         assert!(!failure_roles(&ThemePalette::light()).dark);
         assert!(failure_roles(&ThemePalette::empty()).dark);
+    }
+
+    #[test]
+    fn the_failure_panel_keeps_the_host_themes_colours_and_falls_back_to_stock_roles() {
+        let host = ThemePalette::dark();
+        let roles = failure_roles(&host);
+        let inks = FailureInks::new(&host, roles);
+        assert_eq!(Some(inks.surface), host.get("surface"));
+        assert_eq!(Some(inks.danger), host.get("danger"));
+        let bare = FailureInks::new(&ThemePalette::empty(), roles);
+        assert_eq!(bare.surface, color(roles.panel));
+        assert_eq!(bare.danger, color(roles.destructive));
     }
 }
