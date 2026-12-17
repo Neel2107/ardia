@@ -43,6 +43,8 @@ pub const VEIL_BLUR: f32 = 16.0;
 pub const PEEK_BLUR: f32 = 14.0;
 const TUNNEL: f32 = 24.0;
 const TUNNEL_GAP: f32 = 4.0;
+const TUNNEL_DEPTH: f32 = 0.7;
+const BLUR_LEAD: f32 = 0.75;
 const STAGGER: f32 = 0.016;
 const OPEN_AFTER: Duration = Duration::from_millis(50);
 const CLOSE_AFTER: Duration = Duration::from_millis(160);
@@ -129,10 +131,12 @@ pub fn tunneled(slot: Slot, floor: f32, opens: Opens) -> Slot {
         Opens::Corner => slot.y - half - floor,
     };
     let x = ((room - TUNNEL_GAP) / TUNNEL).clamp(0.0, 1.0);
-    let opacity = slot.opacity * x * x * (3.0 - 2.0 * x);
+    let sink = x * x * (3.0 - 2.0 * x);
+    let opacity = slot.opacity * sink;
     Slot {
         opacity,
         haze: 1.0 - opacity,
+        scale: slot.scale * (TUNNEL_DEPTH + (1.0 - TUNNEL_DEPTH) * sink),
         ..slot
     }
 }
@@ -760,7 +764,7 @@ pub fn wheel(
                     scale: 1.0 + swell[i],
                     pivot,
                 },
-                PEEK_BLUR * haze,
+                PEEK_BLUR * haze.powf(BLUR_LEAD),
             ));
         if !open || s.opacity < REACHABLE {
             return tile.into_any_element();
