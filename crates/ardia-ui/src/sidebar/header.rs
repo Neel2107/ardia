@@ -2,6 +2,7 @@ use crate::primitives::theme_bridge::hsla;
 use ardia_theme::tokens::SHADE;
 use std::sync::Arc;
 
+use crate::popovers::{downloads::ButtonSpot, drawn_anchor};
 use crate::scale::px;
 use crate::window::place_at::PlaceAt;
 use ardia_state::shortcuts::Platform;
@@ -111,7 +112,7 @@ fn header_actions_crowded(c: &Chrome) -> bool {
         return false;
     }
     let update = crate::sidebar::update_button::width(c, crate::sidebar::update_button::Fit::Icon);
-    let downloads = if has_downloads(c) {
+    let downloads = if reserve_downloads_space(c) {
         DOWNLOADS_SIZE
     } else {
         0.0
@@ -135,6 +136,14 @@ pub fn has_downloads(c: &Chrome) -> bool {
         && !crate::pages::downloads::shown_downloads(c.state, &c.window.id)
             .items
             .is_empty()
+}
+
+pub(super) fn reserve_downloads_space(c: &Chrome) -> bool {
+    if !crate::sidebar::footer::dots_shown(c) {
+        return has_downloads(c);
+    }
+    !ardia_theme::theme_look::hides("downloads")
+        && c.state.downloads.items().iter().any(|d| !d.is_private())
 }
 
 fn caption_row(c: &Chrome) -> f32 {
@@ -166,6 +175,11 @@ fn window_frame(c: &Chrome) -> crate::window::caption_buttons::WindowFrame {
 pub(crate) fn mac_lights_end() -> f32 {
     use crate::window::caption_buttons::{LIGHT, LIGHT_PITCH};
     lights::X + (2.0 * LIGHT_PITCH + LIGHT / 2.0 + 6.0) / crate::scale::current()
+}
+
+pub(crate) fn mac_lights_lead() -> f32 {
+    use crate::window::caption_buttons::LIGHT;
+    (LIGHT / 2.0 + 6.0) / crate::scale::current()
 }
 
 fn mac_toggle_x() -> f32 {
@@ -412,7 +426,7 @@ fn indicator_plate(c: &Chrome, id: &'static str, incognito: bool) -> gpui::State
     let tip = "Switch between profiles";
     IconButton::toolbar_surface(id, tip, INDICATOR_HEIGHT, INDICATOR_RADIUS, false, c.p)
         .w(gpui::auto())
-        .child(crate::popovers::drawn_anchor::probe(
+        .child(drawn_anchor::probe(
             &c.window.id,
             PROFILE_BUTTON_ANCHOR,
             false,
@@ -523,7 +537,7 @@ fn toggle_downloads_panel(
     emit.send(Msg::command("downloads"), window, cx);
 }
 
-pub fn downloads_button(c: &Chrome, spot: crate::popovers::downloads::ButtonSpot) -> AnyElement {
+pub fn downloads_button(c: &Chrome, spot: ButtonSpot) -> AnyElement {
     let p = *c.p;
     let progress = c.state.downloads.active_progress();
     let open = c.window.chrome.downloads_open
@@ -587,11 +601,7 @@ pub fn downloads_button(c: &Chrome, spot: crate::popovers::downloads::ButtonSpot
             toggle_downloads_panel(&emit, &window_id, open, true, window, cx);
         }
     })
-    .child(crate::popovers::drawn_anchor::probe(
-        &c.window.id,
-        spot.anchor(),
-        open,
-    ))
+    .child(drawn_anchor::probe(&c.window.id, spot.anchor(), open))
     .child(icon(
         Icon::ArrowDownCircle,
         DOWNLOADS_GLYPH,
@@ -1004,10 +1014,7 @@ pub fn header(c: &Chrome) -> AnyElement {
             )
         })
         .when(downloads_here, |this| {
-            this.child(downloads_button(
-                c,
-                crate::popovers::downloads::ButtonSpot::Header,
-            ))
+            this.child(downloads_button(c, ButtonSpot::Header))
         })
         .when(header_menu(c), |this| {
             this.child(

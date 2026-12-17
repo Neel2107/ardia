@@ -65,6 +65,7 @@ pub(super) fn tile_art(c: &Chrome, tab: &Tab, width: f32) -> TileArt {
                 theme,
                 glass_group: 0,
                 backdrop: backdrop.clone(),
+                transition: None,
             },
         )
         .child(glyph)

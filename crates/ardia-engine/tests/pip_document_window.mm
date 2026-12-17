@@ -1,5 +1,6 @@
 #import "../src/macos/bridge.h"
 #import "ArdiaPictureInPictureInternal.h"
+#import "ArdiaPiPWindowEdge.h"
 
 #import <objc/runtime.h>
 
@@ -28,6 +29,16 @@ static int gFailures;
 static void Expect(bool held, const char *what) {
   printf("%s %s\n", held ? "ok" : "FAILED", what);
   if (!held) gFailures++;
+}
+
+static void DrainMainQueue() {
+  __block bool drained = false;
+  dispatch_async(dispatch_get_main_queue(), ^{
+    drained = true;
+    CFRunLoopStop(CFRunLoopGetMain());
+  });
+  CFRunLoopRunInMode(kCFRunLoopDefaultMode, 5, false);
+  Expect(drained, "the main queue reached the popup settlement barrier");
 }
 
 @interface ACMainWindowStandIn : NSWindow
@@ -87,10 +98,7 @@ static void CheckLittleLinkWindow() {
   NSWindow *next = popout();
   Expect(![next _isNonactivatingPanel] && (next.collectionBehavior & NSWindowCollectionBehaviorFullScreenPrimary),
          "the next window does not inherit the popup behavior");
-  auto settle = ^{
-    [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
-  };
-  settle();
+  DrainMainQueue();
   NSWindow *little = popout();
   little.level = NSFloatingWindowLevel;
   ardia_host::ChromeAppWindowFrom(little);
@@ -99,12 +107,26 @@ static void CheckLittleLinkWindow() {
   Expect(![floated _isNonactivatingPanel] && (floated.collectionBehavior & NSWindowCollectionBehaviorFullScreenPrimary),
          "a popup on an ordinary desktop keeps its Space behavior");
   floated.level = NSNormalWindowLevel;
-  settle();
+  DrainMainQueue();
   Expect(floated.level == NSFloatingWindowLevel, "a level Chrome sets while opening the popup does not put it behind");
+  ardia_host::ChromeAppWindowFrom(preview);
+  NSWindow *first = popout();
+  __block NSWindow *second = nil;
+  dispatch_async(dispatch_get_main_queue(), ^{
+    second.level = NSNormalWindowLevel;
+  });
+  ardia_host::ChromeAppWindowFrom(little);
+  second = popout();
+  Expect(second.level == NSFloatingWindowLevel, "the second popup immediately inherits its own opener's level");
+  DrainMainQueue();
+  Expect(second.level == NSFloatingWindowLevel, "the first popup's callback leaves the second free to reapply its floating level");
   NSWindow *later = popout();
   Expect(later.level == NSNormalWindowLevel, "a window opened afterwards stays at the normal level");
   [little close];
   Expect(floated.level == NSNormalWindowLevel, "the popup stops floating once its opener closes");
+  Expect(second.level == NSNormalWindowLevel, "the second popup stops floating when its own opener closes");
+  [second close];
+  [first close];
   [later close];
   [floated close];
   [next close];
@@ -142,6 +164,60 @@ static NSWindow *DocumentWindow() {
   gChromeWindow = window;
   [window orderFront:nil];
   return window;
+}
+
+static BOOL SendScroll(NSWindow *window, CGScrollPhase phase) {
+  CGEventRef scroll = CGEventCreateScrollWheelEvent2(nullptr, kCGScrollEventUnitPixel, 2, 0, 0, 0);
+  CGEventSetLocation(scroll, CGPointMake(NSMidX(window.frame), NSMaxY(NSScreen.screens.firstObject.frame) - NSMidY(window.frame)));
+  CGEventSetIntegerValueField(scroll, kCGScrollWheelEventIsContinuous, 1);
+  CGEventSetIntegerValueField(scroll, kCGScrollWheelEventScrollPhase, phase);
+  NSEvent *event = [NSEvent eventWithCGEvent:scroll];
+  CFRelease(scroll);
+  return [ArdiaPiPController handleSwipe:event];
+}
+
+static void CheckFingersRestingOnVideo() {
+  NSWindow *window = [[NSClassFromString(@"NativeWidgetMacFramelessNSWindow") alloc] initWithContentRect:NSMakeRect(40, 40, 320, 180)
+                                                                                              styleMask:NSWindowStyleMaskBorderless | NSWindowStyleMaskResizable
+                                                                                                backing:NSBackingStoreBuffered
+                                                                                                  defer:NO];
+  window.releasedWhenClosed = NO;
+  window.alphaValue = 0;
+  window.hasShadow = YES;
+  window.level = NSFloatingWindowLevel;
+  window.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces;
+  gChromeWindow = window;
+  [window orderFront:nil];
+  ArdiaCoreTab *tab = (ArdiaCoreTab *)[ACFakeTab new];
+  ardia_pip::TabChangedPictureInPicture(tab, @{@"active" : @YES, @"kind" : @"video"});
+  Expect([ArdiaPiPZoom zooms:window], "a video window that nobody has moved can be pinched");
+  const NSInteger before = ardia_pip::gActivations;
+  Expect(!SendScroll(window, kCGScrollPhaseMayBegin), "fingers resting on the video are not a move");
+  Expect(ardia_pip::gActivations == before + 1, "fingers resting on the video bring it forward, so the pinch that follows reaches it");
+  SendScroll(window, kCGScrollPhaseCancelled);
+  ardia_pip::TabChangedPictureInPicture(tab, @{@"active" : @NO, @"kind" : @"video", @"closedBy" : @"user"});
+  [window close];
+}
+
+static void CheckResizingKeepsWindowEdge() {
+  NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 320, 180)
+                                               styleMask:NSWindowStyleMaskBorderless
+                                                 backing:NSBackingStoreBuffered
+                                                   defer:YES];
+  window.releasedWhenClosed = NO;
+  for (NSAppearanceName look in @[ NSAppearanceNameAqua, NSAppearanceNameDarkAqua ]) {
+    window.appearance = [NSAppearance appearanceNamed:look];
+    CALayer *card = [CALayer layer], *clip = [CALayer layer];
+    [card addSublayer:clip];
+    const ardia_pip::WindowEdge edge = ardia_pip::MakeWindowEdge(card, clip, window);
+    ardia_pip::PlaceWindowEdge(edge, CGSizeMake(640, 360), 20);
+    Expect([card.sublayers isEqualToArray:@[ edge.shadow, edge.outer, clip, edge.inner ]], "the border is drawn over the video and the shadow under it");
+    Expect(CGSizeEqualToSize(edge.inner.frame.size, CGSizeMake(640, 360)) && edge.inner.borderWidth > 0, "a resizing video keeps its border");
+    Expect(CGRectEqualToRect(CGPathGetBoundingBox(edge.shadow.shadowPath), CGRectMake(0, 0, 640, 360)) && edge.shadow.shadowOpacity > 0,
+           "a resizing video keeps its shadow");
+    Expect((edge.outer.borderWidth > 0) == [look isEqualToString:NSAppearanceNameDarkAqua], "only the dark window has a solid outer line");
+  }
+  [window close];
 }
 
 static BOOL EmittedDocumentEntry() {
@@ -190,6 +266,8 @@ int main() {
     ardia_pip::TabChangedPictureInPicture(videoTab, @{@"active" : @NO, @"kind" : @"video", @"closedBy" : @"user"});
 
     [window close];
+    CheckFingersRestingOnVideo();
+    CheckResizingKeepsWindowEdge();
     printf("%d failed\n", gFailures);
     return gFailures ? 1 : 0;
   }

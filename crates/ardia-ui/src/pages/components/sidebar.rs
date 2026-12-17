@@ -208,6 +208,7 @@ fn pinned_tiles(look: &Look, chosen: Option<usize>, cx: &Context<Gallery>) -> Di
                 theme,
                 glass_group: 0x67616c6c,
                 backdrop: None,
+                transition: None,
             };
             let width = pinned_grid::MIN_TILE;
             let tile =

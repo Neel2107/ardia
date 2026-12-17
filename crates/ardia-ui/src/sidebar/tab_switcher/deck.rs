@@ -12,10 +12,11 @@ use gpui::{
 use crate::primitives::controls::level_shadow;
 use crate::primitives::glass::{self, GlassState};
 use crate::primitives::glass_glow::gradient_rim;
-use crate::primitives::tokens::space;
 use crate::primitives::tokens::typography::TextRole;
+use crate::primitives::tokens::{line_height, space};
 use crate::scale::px;
 use crate::sidebar::tab_switcher::motion::{self, FrameSample, focus_proximity};
+use crate::sidebar::tab_switcher::profiles;
 use crate::sidebar::tab_switcher::{
     self, LABEL_INSET, PAD, PANE_GAP, PANE_LABEL_GAP, PANE_RADIUS, RING_FOCUSED, RING_REST,
     SwitcherColors, WINDOW_MARGIN,
@@ -87,6 +88,7 @@ pub struct DeckRenderArgs<'a> {
     pub active_id: Option<&'a TabId>,
     pub visible_ids: &'a [(usize, TabId)],
     pub index: usize,
+    pub names_profiles: bool,
     pub frame: FrameSample,
     pub panel_dark: bool,
     pub colors: &'a SwitcherColors,
@@ -327,16 +329,15 @@ fn render_deck_card(
             ))
     });
 
+    let profile = profiles::profile_to_name(c, panes[0], args.names_profiles);
+    let profile_badge = profile
+        .filter(|_| !is_center)
+        .map(|profile| profiles::card_badge(c, entry, profile, dark, d < 0.0));
     let veil_color = hsla(roles.veil).opacity(1.0 - pose.focus_weight);
 
     let card_id = SharedString::from(format!("switcher-card:{entry}"));
     let debug_id = card_id.clone();
-    let entry_tab = panes
-        .iter()
-        .copied()
-        .find(|tab| tab.id == *entry)
-        .unwrap_or(panes[0]);
-    let card_label = SharedString::from(crate::window::chrome::display_title(entry_tab));
+    let card_label = tab_switcher::entry_label(tab_switcher::entry_tab(panes, entry), profile);
     let key = Arc::clone(args.window_key);
     let emit = c.emit.clone();
 
@@ -450,6 +451,7 @@ fn render_deck_card(
                         )
                     })
                     .children(shoulder_badge)
+                    .children(profile_badge)
                     .child(
                         div()
                             .absolute()
@@ -508,6 +510,7 @@ fn render_capsule_pill(args: &DeckRenderArgs<'_>, viewport_width: f32) -> Option
     let c = args.chrome;
     let dark = args.panel_dark;
     let roles = switcher_roles(dark);
+    let profile = profiles::profile_to_name(c, active_tab, args.names_profiles);
     let pill_w = pill_width(viewport_width);
     let safe_focus = if args.frame.focus_pos.is_finite() {
         args.frame.focus_pos.clamp(0.0, (count - 1) as f32)
@@ -622,12 +625,25 @@ fn render_capsule_pill(args: &DeckRenderArgs<'_>, viewport_width: f32) -> Option
                         args.colors.on_panel,
                     )))
                     .child(
-                        TextRole::SupportingStrong
-                            .apply(div().flex_1().min_w_0().truncate())
-                            .text_color(args.colors.title)
-                            .child(SharedString::from(crate::window::chrome::display_title(
-                                active_tab,
-                            ))),
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .flex()
+                            .flex_col()
+                            .child(
+                                TextRole::SupportingStrong
+                                    .apply(div().truncate())
+                                    .when(profile.is_some(), |this| {
+                                        this.line_height(px(line_height::small()))
+                                    })
+                                    .text_color(args.colors.title)
+                                    .child(SharedString::from(
+                                        crate::window::chrome::display_title(active_tab),
+                                    )),
+                            )
+                            .children(
+                                profile.map(|profile| profiles::pill_profile(profile, args.colors)),
+                            ),
                     )
                     .children(dots)
                     .child(

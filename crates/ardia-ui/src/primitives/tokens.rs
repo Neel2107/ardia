@@ -51,11 +51,11 @@ pub mod type_size {
     }
 
     pub fn display() -> f32 {
-        22.0
+        ardia_theme::tokens::display_points()
     }
 
     pub fn hero() -> f32 {
-        26.0
+        ardia_theme::tokens::hero_points()
     }
 
     pub fn wordmark() -> f32 {
@@ -102,13 +102,20 @@ pub mod line_height {
 pub const HAIRLINE: f32 = hairline::PANEL;
 pub const THICK_HAIRLINE: f32 = HAIRLINE * 2.0;
 
-pub use ardia_theme::motion::{duration, ease};
+pub use ardia_theme::motion::ease;
+
+pub mod duration {
+    pub use ardia_theme::motion::duration::*;
+    pub use ardia_theme::motion::live::{base, fast, long, slow};
+}
 
 pub mod hover_fade {
     use std::time::Duration;
 
     pub const SHOW: Duration = super::duration::INSTANT;
     pub const HIDE: Duration = super::duration::MEDIUM;
+
+    pub use ardia_theme::motion::live::{hover_in as show, hover_out as hide};
 }
 
 pub mod press_scale {
@@ -117,6 +124,14 @@ pub mod press_scale {
 }
 
 pub const SNAPPY: Spring = Spring::new(0.2, 0.9);
+
+pub fn snappy() -> Spring {
+    ardia_theme::dev_tokens::spring_or(
+        ardia_theme::dev_tokens::TokenSlot::SpringSnappyResponse,
+        ardia_theme::dev_tokens::TokenSlot::SpringSnappyDamping,
+        SNAPPY,
+    )
+}
 
 pub mod empty_state {
     pub const ICON: f32 = 30.0;

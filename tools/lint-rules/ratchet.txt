@@ -1,5 +1,5 @@
 no-hex-literal crates/ardia-ui/src/site/parts.rs 8 S8b moves these colours into ardia_theme tokens (ColorRoles, group palette, card brands) added by S0
-no-literal-shadow crates/ardia-ui/src/sidebar/pinned_grid.rs 2 S3b moves these onto shadows(&shadow::LEVEL, dark) or a named level such as shadow::INSET_RING from S0
+no-literal-shadow crates/ardia-ui/src/sidebar/tile_transition/paint.rs 4 S3b moves these onto shadows(&shadow::LEVEL, dark) or a named level such as shadow::INSET_RING from S0
 no-literal-shadow crates/ardia-ui/src/sidebar/pinned_split.rs 2 S3b moves these onto shadows(&shadow::LEVEL, dark) or a named level such as shadow::INSET_RING from S0
 no-local-easing crates/ardia-ui/src/popovers/toast_motion.rs 3 S8a moves these onto the ardia_theme::motion curves and bezier constants added by S0
 no-raw-alpha-const crates/ardia-ui/src/bookmarks_bar/fit.rs 1 S8a moves these onto the opacity scale and wash roles added by S0

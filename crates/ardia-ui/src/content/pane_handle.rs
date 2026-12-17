@@ -268,7 +268,7 @@ fn pane_handle(
             .children(controls)
             .with_animation(
                 SharedString::from(format!("pane-handle-appear:{}", tab.id)),
-                Animation::new(hover_fade::SHOW),
+                Animation::new(hover_fade::show()),
                 |plate, appear| plate.opacity(appear),
             ),
         );
