@@ -149,6 +149,7 @@ fn pick(opened: &Opened, cx: &mut TestAppContext, selector: &str) -> inspection:
 
 #[gpui::test]
 fn picking_stock_tab_and_split_divider_needs_no_plugin(cx: &mut TestAppContext) {
+    let _clock = crate::common::SteppedClock::start();
     let opened = Opened::open(cx, |_| {});
     let tab = opened.active();
     opened.act(
