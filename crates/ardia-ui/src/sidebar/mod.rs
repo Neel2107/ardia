@@ -499,7 +499,7 @@ fn address_field(c: &Chrome) -> AnyElement {
                 if !has_accessories {
                     crate::window::hover_hold::clear_sidebar_field_actions(c.window.id.as_str());
                 }
-                this.when(!show_incognito, |this| this.pl(px(FIELD_EMPTY_LEFT)))
+                this.when(!show_incognito, |this| this.pl(px(FIELD_TEXT_ALONE)))
                     .when(!has_accessories, |this| this.pr(px(FIELD_CONTROL_INSET)))
                     .on_hover({
                         let emit = c.emit.clone();
@@ -507,11 +507,7 @@ fn address_field(c: &Chrome) -> AnyElement {
                     })
                     .child(
                         div()
-                            .when_else(
-                                show_incognito,
-                                |this| this.pl(px(FIELD_TEXT_GAP)),
-                                |this| this.ml(px(-2.0)),
-                            )
+                            .when(show_incognito, |this| this.pl(px(FIELD_TEXT_GAP)))
                             .flex_1()
                             .min_w_0()
                             .truncate()
