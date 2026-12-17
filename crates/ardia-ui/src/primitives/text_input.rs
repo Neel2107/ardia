@@ -484,6 +484,7 @@ struct TextInputOptions {
     passes_idle_history: bool,
     tab_to_next: bool,
     max_len: Option<usize>,
+    accepts: Option<fn(&str) -> bool>,
     substitutions: Substitutions,
 }
 
@@ -1410,6 +1411,19 @@ impl TextInput {
         self
     }
 
+    pub fn accepting(mut self, accepts: fn(&str) -> bool) -> Self {
+        self.options.accepts = Some(accepts);
+        self
+    }
+
+    fn refuses(&self, range: Range<usize>, insert: &str) -> bool {
+        self.options.accepts.is_some_and(|accepts| {
+            let mut next = self.text.clone();
+            next.replace_range(range, insert);
+            !accepts(&next)
+        })
+    }
+
     pub fn refused_long(&self) -> bool {
         self.refused_long
     }
@@ -1685,7 +1699,9 @@ impl TextInput {
         if start == end && insert.is_empty() {
             return false;
         }
-        if self.over_max_len(end - start, insert.len(), deleting, cx) {
+        if self.over_max_len(end - start, insert.len(), deleting, cx)
+            || self.refuses(start..end, &insert)
+        {
             return false;
         }
         if let Some(kind) = kind {
