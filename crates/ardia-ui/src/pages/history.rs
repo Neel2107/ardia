@@ -29,7 +29,7 @@ use crate::look::Palette;
 
 use crate::primitives::a11y::{Accessible, Role};
 use crate::primitives::controls::{
-    ButtonKind, Checkbox, IconButton, MenuRow, PopUp, PushButton, popover, separator,
+    ButtonKind, Checkbox, IconButton, MenuRow, PUSH_HEIGHT, PopUp, PushButton, popover, separator,
 };
 use crate::primitives::favicon::{Favicon, favicon_of, render_favicon, resolve_favicon};
 use crate::primitives::icons::Icon;
@@ -1275,7 +1275,7 @@ fn row_menu(ctx: &Ctx, menu: RowMenu) -> AnyElement {
                     x: at.x + px(MENU_WIDTH - 4.),
                     y: at.y + px(offset),
                 })
-                .snap_to_window_with_margin(px(8.))
+                .snap_to_window_with_margin(px(panel::POPOVER_MARGIN))
                 .child(
                     popover("history-submenu", p.glass, 200., &p)
                         .debug_selector(|| "history-submenu".into())
@@ -1327,7 +1327,7 @@ fn row_menu(ctx: &Ctx, menu: RowMenu) -> AnyElement {
             deferred(
                 anchored()
                     .position(at)
-                    .snap_to_window_with_margin(px(8.))
+                    .snap_to_window_with_margin(px(panel::POPOVER_MARGIN))
                     .child(
                         popover("history-menu", p.glass, MENU_WIDTH, &p)
                             .debug_selector(|| "history-menu".into())
@@ -1374,7 +1374,7 @@ fn clear_dialog(
             .into_any_element()
     };
     let range_rows = dialog.range_open.then(|| {
-        div().absolute().top(px(28.)).left_0().child(
+        div().absolute().top(px(PUSH_HEIGHT)).left_0().child(
             popover("clear-range-menu", p.glass, RANGE_MIN_WIDTH + 20., &p)
                 .occlude()
                 .children(ClearRange::ALL.iter().map(|range| {

@@ -776,9 +776,9 @@ fn download_card(ctx: &Ctx, download: &Download) -> AnyElement {
         .items_center()
         .gap(px(CARD_GAP))
         .p(px(CARD_PAD))
-        .rounded(px(panel::RADIUS))
+        .rounded(px(ardia_theme::tokens::radius::card()))
         .bg(p.group_box)
-        .border(px(0.5))
+        .border(px(crate::primitives::tokens::HAIRLINE))
         .border_color(p.group_stroke)
         .hover(move |style| style.bg(p.row_hover))
         .child(
@@ -991,7 +991,7 @@ fn download_menu_popover(ctx: &Ctx, download: &Download, at: Point<Pixels>) -> A
             deferred(
                 anchored()
                     .position(at)
-                    .snap_to_window_with_margin(px(8.))
+                    .snap_to_window_with_margin(px(panel::POPOVER_MARGIN))
                     .child(
                         popover("download-menu", p.glass, MENU_WIDTH, &p)
                             .debug_selector(|| "download-menu".into())
