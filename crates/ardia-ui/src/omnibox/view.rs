@@ -196,6 +196,30 @@ pub fn url_anchor(c: &Chrome) -> UrlAnchor {
     }
 }
 
+pub fn url_field_shape(c: &Chrome) -> Option<(Rect, f32)> {
+    let anchor = url_anchor(c);
+    let row = toolbar::row(c.state.settings.compact_toolbar);
+    (anchor.width > 0.0).then(|| {
+        (
+            Rect::new(
+                anchor.left,
+                anchor.top + toolbar::url_field_top(row),
+                anchor.width,
+                row.field,
+            ),
+            row.field_radius,
+        )
+    })
+}
+
+pub fn panel_radius(variant: Variant) -> f32 {
+    if variant == Variant::Dropdown {
+        DROPDOWN_RADIUS
+    } else {
+        HERO_RADIUS
+    }
+}
+
 pub fn sidebar_field_anchor(c: &Chrome) -> Option<UrlAnchor> {
     if ardia_theme::theme_look::hides("addressField")
         || ardia_theme::theme_look::address_field_bottom()
@@ -794,14 +818,9 @@ fn body(
     div().flex().flex_col().child(field_row).child(rows)
 }
 
-fn surface(c: &Chrome, variant: Variant) -> gpui::Div {
+fn surface(c: &Chrome, variant: Variant, radius: f32) -> gpui::Div {
     let p = c.p;
     let black = crate::primitives::theme_bridge::hsla(ardia_theme::RgbaColor::BLACK);
-    let radius = if variant == Variant::Dropdown {
-        DROPDOWN_RADIUS
-    } else {
-        HERO_RADIUS
-    };
     let base = div()
         .rounded(px(radius))
         .bg(p.ntp_bar)
@@ -825,7 +844,7 @@ pub fn hero_bar(c: &Chrome, bar: Rect, covered: bool) -> AnyElement {
     let shell = if covered {
         div().h(px(bar.h))
     } else {
-        surface(c, Variant::Hero)
+        surface(c, Variant::Hero, panel_radius(Variant::Hero))
     };
     shell
         .id("ntp-bar")
@@ -852,11 +871,7 @@ pub fn hero_bar(c: &Chrome, bar: Rect, covered: bool) -> AnyElement {
 pub fn command_panel(c: &Chrome, panel: &CommandPanel) -> AnyElement {
     let variant = panel.variant;
     let frame = panel_frame(c, variant, panel.list_shown());
-    let radius = if variant == Variant::Dropdown {
-        DROPDOWN_RADIUS
-    } else {
-        HERO_RADIUS
-    };
+    let radius = panel_radius(variant);
     let keys = c.emit.clone();
     let tab_emit = c.emit.clone();
     let leave_emit = c.emit.clone();
@@ -876,10 +891,14 @@ pub fn command_panel(c: &Chrome, panel: &CommandPanel) -> AnyElement {
         None => (frame.left, frame.top, frame.width),
     };
     let clip = pose.as_ref().and_then(|pose| pose.clip);
+    let outline = pose.as_ref().map_or(radius, |pose| pose.radius);
     let shell = if c.p.glass {
-        c.p.passive_command_panel("command-panel", radius)
+        c.p.passive_command_panel("command-panel", outline)
     } else {
-        crate::content::web_slot::page_hole_shell(surface(c, variant).id("command-panel"), radius)
+        crate::content::web_slot::page_hole_shell(
+            surface(c, variant, outline).id("command-panel"),
+            outline,
+        )
     };
     shell
         .debug_selector(|| "command-panel".into())
