@@ -59,13 +59,14 @@ Use this hard pass/fail test whenever `p.glass` / `look.glass` is true:
 
 - **YES — Use Liquid Glass (`Regular`):**
   - Top-level floating surfaces over the page: popovers (`glass_panel` / `popover`), command bar, find bar, sheets/dialogs (`panel_surface`), toasts, detached mini-player shell, AI plugin composer & user message bubbles.
+  - The search field at the top of a window's navigation sidebar (the Settings nav search, matching macOS System Settings): `GlassRole::Command` through `glass_surface_styled`, solid `search_field_box` when glass is off. The nav rows under it and the content pane stay solid.
 - **YES — Use Liquid Glass (`Clear`, grouped):**
   - *Only* discrete, coarse top-level chrome objects sitting directly on Layer 0 window frame (e.g., pinned favorite tiles grouped in `PINNED_GRID_GLASS_GROUP`, floating URL/omnibox capsule).
 - **NO — NEVER Use Liquid Glass (Use Solid/Wash Tokens Instead):**
   - **Anything inside a glass panel or popover** (menu rows, downloads rows, site-controls tiles/rows, buttons inside dialogs/sheets). Stacking `NSGlassEffectView` or faux `surface_glass` inside a `glass_panel` destroys contrast, muddies refraction, and hurts GPU cost.
   - **High-density scrolling lists & tab rows** (vertical sidebar tab rows, history/bookmarks/downloads rows, settings lists). Use crisp washes (`tab_hover`, `tab_selected`, `row_hover`, `row_selected`).
   - **Tiny controls (`<= 24px`) and micro-overlays**: tooltips (`TooltipView`), `CloseButton`, badges, keycaps, checkboxes, toggles, steppers, resize handles.
-  - **Web content & internal pages**: page card, Settings/History/Bookmarks/Downloads content bodies, Reader view.
+  - **Web content & internal pages**: page card, Settings/History/Bookmarks/Downloads content bodies, Reader view. The nav-sidebar search field above is the one exception.
   - **Full-screen window ground** (nothing sits behind the window to refract) and **Reduce Transparency / Increase Contrast / non-macOS** (automatic solid/vibrancy fallback).
   - **Sliding/floating sidebar over a webpage**: prefer **frosted blur + strong tint cover** rather than raw refractive Liquid Glass so page text underneath does not distort behind tab titles.
 
