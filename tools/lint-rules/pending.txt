@@ -99,6 +99,5 @@ no-restyle-primitive crates/ardia-ui/src/bookmarks_bar/menus.rs folder menu rows
 no-restyle-primitive crates/ardia-ui/src/import/steps.rs the import link sets its own text style on PushButton::link and waits for a link size variant
 no-restyle-primitive crates/ardia-ui/src/pages/downloads.rs the Downloads row link styles PushButton::link; the Downloads rows batch owns it
 no-raw-text-size crates/ardia-ui/src/ntp/extras.rs the New Tab share badge scales a raw 9 pt label with the tile; moves to type_size::badge() times the tile scale
-no-raw-text-size crates/ardia-ui/src/shell_widgets.rs widget markdown headings pick raw 20/17/15/13 pt by level; moves to a heading TextRole per level
 no-raw-text-size crates/ardia-ui/src/onboarding/mod.rs the intro wordmark and tagline scale raw 64 and 17 pt with the window; moves to display type tokens
 no-raw-rounded-literal crates/ardia-ui/src/onboarding/mock.rs the onboarding illustration's New Tab bar scales a raw 20 pt corner with the mock; moves to a radius role scaled with the mock
