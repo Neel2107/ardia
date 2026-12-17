@@ -255,6 +255,21 @@ impl Browser {
     pub fn act(&self, cx: &mut TestAppContext, action: Action) {
         self.host.dispatch(action);
         cx.run_until_parked();
+        self.land_layout_switch(cx);
+    }
+
+    pub fn land_layout_switch(&self, cx: &mut TestAppContext) {
+        let landed = self.handle.update(cx, |view, window, cx| {
+            let landed = view.land_layout_switch();
+            if landed {
+                window.refresh();
+                cx.notify();
+            }
+            landed
+        });
+        if landed.unwrap_or(false) {
+            cx.run_until_parked();
+        }
     }
 
     pub fn patch(&self, cx: &mut TestAppContext, patch: SettingsPatch) {
@@ -444,6 +459,7 @@ impl Browser {
     pub fn keys(&self, cx: &mut TestAppContext, keys: &str) {
         cx.simulate_keystrokes(self.handle.into(), &chord(keys));
         cx.run_until_parked();
+        self.land_layout_switch(cx);
     }
 
     pub fn run(&self, cx: &mut TestAppContext, command: &'static str) {
@@ -459,6 +475,7 @@ impl Browser {
             })
             .expect("the window is open");
         cx.run_until_parked();
+        self.land_layout_switch(cx);
     }
 
     pub fn typed(&self, cx: &mut TestAppContext, text: &str) {
@@ -629,6 +646,11 @@ impl Browser {
     }
 
     pub fn redraw(&self, cx: &mut TestAppContext) {
+        self.redraw_mid_switch(cx);
+        self.land_layout_switch(cx);
+    }
+
+    pub fn redraw_mid_switch(&self, cx: &mut TestAppContext) {
         self.handle
             .update(cx, |_, window, cx| {
                 window.refresh();

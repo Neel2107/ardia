@@ -10,6 +10,7 @@ use crate::window::motion::{Motion, PEEK_MOVE};
 impl BrowserWindowView {
     pub(crate) fn chrome_gliding(&self, now: Instant) -> bool {
         self.dock.running(now)
+            || self.switching_layout(now)
             || self
                 .sidebar_settle
                 .is_some_and(|settle| settle.running(now))
