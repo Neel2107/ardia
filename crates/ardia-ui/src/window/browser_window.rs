@@ -5391,6 +5391,7 @@ impl BrowserWindowView {
     fn sync_platform(
         &mut self,
         layout: &ChromeLayout,
+        strip_cover: f32,
         window: &mut Window,
         cx: &App,
         now: Instant,
@@ -5407,10 +5408,10 @@ impl BrowserWindowView {
         );
         let fading = self.backdrop.apply(window, now);
         let origin = layout
-            .lights
+            .shown_lights(strip_cover)
             .map(traffic_light_origin)
             .unwrap_or_else(|| tucked_traffic_lights(ardia_theme::layout::lights::CENTER[1]));
-        window.set_traffic_light_alpha(layout.lights_alpha());
+        window.set_traffic_light_alpha(layout.lights_alpha(strip_cover));
         self.backdrop.place_lights(origin, window);
         fading
     }
@@ -5534,6 +5535,12 @@ impl BrowserWindowView {
         if !strip_peek {
             crate::sidebar::tab_strip::reset_peek(&self.window_id);
         }
+        let strip_reveal = crate::sidebar::tab_strip::peek_reveal(
+            &self.window_id,
+            strip_peek,
+            self.reduce_motion(cx),
+            now,
+        );
         let developer_bar =
             crate::content::developer_bar::shows(&state, &self.window_id, &layout, page_full);
         let full_toolbar_row = layout.toolbar;
@@ -5547,9 +5554,12 @@ impl BrowserWindowView {
             )
         });
         let toolbar_moving = toolbar_height.as_ref().is_some_and(|height| height.moving);
-        let page_glide = toolbar_height
-            .as_ref()
-            .map_or_else(Default::default, |height| height.page);
+        let page_glide = crate::content::auto_hide::PageGlide {
+            overhang: toolbar_height
+                .as_ref()
+                .map_or(0.0, |height| height.page.overhang)
+                .max(self.strip_slide_overhang(&layout, now)),
+        };
         let collapsed_toolbar = toolbar_height.and_then(|height| height.collapsed);
         if developer_bar {
             layout.toolbar = crate::content::developer_bar::HEIGHT;
@@ -5630,7 +5640,8 @@ impl BrowserWindowView {
             window,
         );
         self.pager_tint(window, cx, now);
-        let fading = self.sync_platform(&layout, window, cx, now);
+        let strip_cover = layout.strip_cover(strip_reveal.slide);
+        let fading = self.sync_platform(&layout, strip_cover, window, cx, now);
         let sliding = self.profile_slide(now);
         self.overlays.close_history_of(active_id.as_ref());
         self.overlays
@@ -6142,10 +6153,15 @@ impl BrowserWindowView {
             .peek
             .filter(|_| !root_replaced && layout.sidebar.is_none())
             .map(place_sidebar);
+        let peek_drop = (strip_cover - card.y).max(0.0);
         let card_view = self.card_pane.place_card(
             &chrome,
             &CardSpec {
-                card,
+                card: Rect {
+                    y: card.y + peek_drop,
+                    h: (card.h - peek_drop).max(0.0),
+                    ..card
+                },
                 toolbar_row,
                 bookmarks_bar,
                 share_bar,
@@ -6163,7 +6179,10 @@ impl BrowserWindowView {
             }
             view => view,
         };
-        let strip_view = layout.strip.and_then(|rect| {
+        let strip_band = layout
+            .strip
+            .or_else(|| (peek_drop > 0.0).then(|| crate::window::layout::strip_rect(layout.width)));
+        let strip_view = strip_band.and_then(|rect| {
             self.strip_pane
                 .set_live(sweeping || rect.contains(pointer.0, pointer.1));
             let view = self.strip_pane.place(&chrome, &TabStripSpec { rect }, cx);
@@ -6171,9 +6190,40 @@ impl BrowserWindowView {
                 root_portal.push((SlotId::TabStripRoot.as_str().into(), view));
                 None
             } else {
-                Some(view)
+                Some(tab_strip::uncovered_above(view, rect, strip_cover))
             }
         });
+        let (card_under, card_over) = if peek_drop > 0.0 {
+            (
+                None,
+                Some(tab_strip::card_over_page(
+                    card_view,
+                    {
+                        let band = Rect::new(
+                            card.x,
+                            strip_cover,
+                            card.w,
+                            layout.toolbar + layout.frame.radius,
+                        );
+                        div().place_at(band).child(
+                            crate::sidebar::peek_backdrop::SidebarBackdrop::new(
+                                "strip-peek-backdrop",
+                                chrome.look,
+                                [layout.width, layout.height],
+                                band,
+                                layout.frame.radius,
+                            )
+                            .keep_active(self.holds_key_appearance(cx))
+                            .painted(self.backdrop.panel_fallback(window)),
+                        )
+                    },
+                    Rect::new(card.x, page.y, card.w, peek_drop),
+                    strip_cover + layout.toolbar,
+                )),
+            )
+        } else {
+            (Some(card_view), None)
+        };
         self.publish_viewport_drawn_pages(&chrome, page, &natives);
         let dock_elements: Vec<AnyElement> = dock_plans
             .iter()
@@ -6249,7 +6299,7 @@ impl BrowserWindowView {
             .children(strip_view)
             .when(stock_shown, |this| {
                 this.children(docked_resize.map(&resize_handle))
-                    .child(card_view)
+                    .children(card_under)
                     .children(dock_elements)
                     .child(crate::window::swipe_tracker::swipe_area(
                         Arc::clone(&self.host),
@@ -6267,6 +6317,7 @@ impl BrowserWindowView {
                     .children(frozen_bridge.map(|picture| {
                         crate::window::frozen_page::bridge_layer(&chrome, page, picture)
                     }))
+                    .children(card_over)
                     .children(capture_scene.map(|scene| self.capture_layer(&chrome, scene, cx)))
                     .children(crate::content::toolbar::floating_incognito_overlay(
                         &chrome, card,
@@ -6363,14 +6414,11 @@ impl BrowserWindowView {
         let strip_peek_controls = if strip_peek {
             crate::window::caption_buttons::strip_peek_window_controls(
                 &chrome,
-                tab_strip::peek_controls_first(frame),
+                ardia_theme::layout::lights::TOP_STRIP_CENTER,
                 control_platform,
                 maximized,
                 frame,
-                {
-                    let rest = layout.resting_strip_peek();
-                    [rest.x, rest.y]
-                },
+                [0.0, 0.0],
                 window,
                 cx,
             )
@@ -6619,11 +6667,8 @@ impl BrowserWindowView {
                 this.child(tab_strip::strip_peek(
                     &chrome.ink(),
                     strip_peek_controls,
-                    tab_strip::StripPeekSurface {
-                        keep_active: self.holds_key_appearance(cx),
-                        painted: self.backdrop.panel_fallback(window),
-                        reduce_motion: self.reduce_motion(cx),
-                    },
+                    strip_reveal,
+                    strip_cover,
                 ))
             })
             .children(corner_captions)

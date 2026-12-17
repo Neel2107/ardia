@@ -14,6 +14,8 @@ const SETTLED_BY_FRAMES: usize = 24;
 struct Step {
     layout: ChromeLayout,
     tab: Option<gpui::Bounds<gpui::Pixels>>,
+    uncovered: Option<gpui::Bounds<gpui::Pixels>>,
+    held: Option<gpui::Bounds<gpui::Pixels>>,
 }
 
 fn step(browser: &Browser, cx: &mut TestAppContext, selector: &'static str) -> Step {
@@ -24,6 +26,8 @@ fn step(browser: &Browser, cx: &mut TestAppContext, selector: &'static str) -> S
             .view(cx, |view| view.chrome_layout())
             .expect("the window is laid out"),
         tab: browser.bounds(cx, selector),
+        uncovered: browser.bounds(cx, "tab-strip-uncovered"),
+        held: browser.bounds(cx, "page-held"),
     }
 }
 
@@ -48,7 +52,9 @@ fn rising(values: &[f32]) -> bool {
 fn the_top_strip_holds_still_while_the_card_uncovers_and_covers_it(cx: &mut TestAppContext) {
     let _clock = SteppedClock::start();
     let (browser, selector) = strip_browser(cx);
-    let rest = browser.bounds(cx, selector).expect("the selected tab is drawn");
+    let rest = browser
+        .bounds(cx, selector)
+        .expect("the selected tab is drawn");
     for hiding in [true, false] {
         browser.toggle_sidebar(cx);
         let steps: Vec<Step> = (0..SETTLE_FRAMES)
@@ -68,21 +74,33 @@ fn the_top_strip_holds_still_while_the_card_uncovers_and_covers_it(cx: &mut Test
                     Some(ardia_theme::layout::lights::TOP_STRIP_CENTER),
                     "hiding={hiding} frame {at}: the window controls moved"
                 );
+                let covered = step.layout.card.y < ardia_theme::layout::tab_strip::CARD_TOP;
+                assert_eq!(
+                    step.uncovered.map(|band| band.bottom()),
+                    covered.then(|| gpui::px(step.layout.card.y)),
+                    "hiding={hiding} frame {at}: the strip shows through the card instead of ending at its edge"
+                );
             }
             tops.push(step.layout.card.y);
-            alphas.push(step.layout.lights_alpha());
+            alphas.push(step.layout.lights_alpha(step.layout.strip_cover(0.0)));
         }
         if hiding {
             tops.reverse();
             alphas.reverse();
         }
-        assert!(rising(&tops), "hiding={hiding}: the card edge turned back: {tops:?}");
+        assert!(
+            rising(&tops),
+            "hiding={hiding}: the card edge turned back: {tops:?}"
+        );
         assert!(
             rising(&alphas),
             "hiding={hiding}: the lights flickered instead of fading with the cover: {alphas:?}"
         );
         let travel = (tops[SETTLE_FRAMES - 1] - tops[0]).abs();
-        assert!(travel > 20.0, "hiding={hiding}: the card barely moved: {tops:?}");
+        assert!(
+            travel > 20.0,
+            "hiding={hiding}: the card barely moved: {tops:?}"
+        );
         let ordered: Vec<f32> = steps.iter().map(|step| step.layout.card.y).collect();
         let settled = ordered[SETTLE_FRAMES - 1];
         let landed = ordered
@@ -122,7 +140,10 @@ fn a_second_press_mid_slide_turns_the_card_back_without_a_jump(cx: &mut TestAppC
         .windows(2)
         .filter(|pair| pair[0] * pair[1] < 0.0)
         .count();
-    assert!(turns <= 1, "the card wobbled instead of turning once: {tops:?}");
+    assert!(
+        turns <= 1,
+        "the card wobbled instead of turning once: {tops:?}"
+    );
     let deepest = tops.iter().fold(rest, |low, top| low.min(*top));
     assert!(
         largest < (rest - deepest) * 0.5,
@@ -132,4 +153,43 @@ fn a_second_press_mid_slide_turns_the_card_back_without_a_jump(cx: &mut TestAppC
         (tops[tops.len() - 1] - rest).abs() < 0.5,
         "the card went back to where it began: {tops:?}"
     );
+}
+
+#[gpui::test]
+fn a_web_page_rides_the_card_at_one_height_instead_of_resizing_every_frame(
+    cx: &mut TestAppContext,
+) {
+    let _clock = SteppedClock::start();
+    let (browser, selector) = strip_browser(cx);
+    browser.toggle_sidebar(cx);
+    let hiding: Vec<Step> = (0..SETTLE_FRAMES)
+        .map(|_| step(&browser, cx, selector))
+        .collect();
+    let hidden = hiding[SETTLE_FRAMES - 1]
+        .held
+        .expect("the page is drawn with the strip hidden");
+    browser.toggle_sidebar(cx);
+    let showing: Vec<Step> = (0..SETTLE_FRAMES)
+        .map(|_| step(&browser, cx, selector))
+        .collect();
+    for (name, steps) in [("hiding", &hiding), ("showing", &showing)] {
+        let settled = steps[SETTLE_FRAMES - 1].layout.card.y;
+        let moving: Vec<&Step> = steps
+            .iter()
+            .filter(|step| (step.layout.card.y - settled).abs() >= 0.5)
+            .collect();
+        assert!(moving.len() > 2, "{name}: the card did not slide");
+        for step in moving {
+            let held = step.held.expect("the page is drawn mid-slide");
+            assert_eq!(
+                held.size.height, hidden.size.height,
+                "{name}: the page resized mid-slide instead of riding the card"
+            );
+            assert_eq!(
+                held.top(),
+                gpui::px(step.layout.page().y),
+                "{name}: the page fell out of step with the toolbar"
+            );
+        }
+    }
 }

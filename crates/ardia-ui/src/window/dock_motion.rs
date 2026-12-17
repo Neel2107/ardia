@@ -1,8 +1,10 @@
 use std::time::Instant;
 
+use ardia_state::model::EffectiveLayout;
 use ardia_theme::motion::Spring;
 
 use crate::window::browser_window::BrowserWindowView;
+use crate::window::layout::ChromeLayout;
 use crate::window::motion::{DockMove, PEEK_MOVE};
 
 impl BrowserWindowView {
@@ -62,6 +64,18 @@ impl BrowserWindowView {
         self.dock.snap(value);
         self.float_morph.snap(0.0);
         self.float_peek.snap(0.0);
+    }
+
+    pub(super) fn strip_slide_overhang(&self, layout: &ChromeLayout, now: Instant) -> f32 {
+        let web_page = self
+            .state
+            .active_tab(self.window_id.as_str())
+            .is_some_and(|tab| !tab.url.is_empty());
+        if layout.layout == EffectiveLayout::TopStrip && web_page && self.dock.running(now) {
+            (layout.card.y - layout.frame.inset).max(0.0)
+        } else {
+            0.0
+        }
     }
 
     pub(crate) fn dock_moving(&self, now: Instant) -> bool {

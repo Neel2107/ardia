@@ -327,7 +327,7 @@ fn strip_card_top(inset: f32, dock: f32) -> f32 {
     on_whole_points_between(inset, tab_strip::CARD_TOP, dock)
 }
 
-fn strip_rect(width: f32) -> Rect {
+pub fn strip_rect(width: f32) -> Rect {
     Rect::new(0.0, 0.0, width, tab_strip::CARD_TOP)
 }
 

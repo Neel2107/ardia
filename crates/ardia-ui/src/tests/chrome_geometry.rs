@@ -239,7 +239,10 @@ fn every_layout_docks_through_strictly_monotonic_rects_never_a_jump() {
                     "{case}: the window controls hold still"
                 );
             }
-            let alphas: Vec<f32> = steps.iter().map(ChromeLayout::lights_alpha).collect();
+            let alphas: Vec<f32> = steps
+                .iter()
+                .map(|step| step.lights_alpha(step.strip_cover(0.0)))
+                .collect();
             assert!(
                 alphas.windows(2).all(|pair| pair[1] >= pair[0]),
                 "{case}: the lights only grow clearer as the card uncovers them: {alphas:?}"

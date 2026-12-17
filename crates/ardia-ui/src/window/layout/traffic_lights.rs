@@ -26,19 +26,38 @@ pub(super) fn placement(
 
 const LIGHT_GLYPH_HALF: f32 = 6.0;
 
+fn uncovered_share(cover: f32, center: f32) -> f32 {
+    ((cover - (center - LIGHT_GLYPH_HALF)) / (2.0 * LIGHT_GLYPH_HALF)).clamp(0.0, 1.0)
+}
+
 impl ChromeLayout {
-    pub fn lights_alpha(&self) -> f32 {
+    fn strip_hidden(&self) -> bool {
+        self.layout == EffectiveLayout::TopStrip
+            && self.strip.is_none()
+            && !self.window_frame.full_screen
+            && !self.page_full_screen
+    }
+
+    pub fn strip_cover(&self, peek: f32) -> f32 {
+        if !self.strip_hidden() {
+            return self.card.y;
+        }
+        let travel = (ardia_theme::layout::tab_strip::CARD_TOP - self.card.y).max(0.0);
+        (self.card.y + travel * peek.clamp(0.0, 1.0)).round()
+    }
+
+    pub fn shown_lights(&self, cover: f32) -> Option<[f32; 2]> {
+        self.lights.or_else(|| {
+            (self.strip_hidden() && cover > self.card.y)
+                .then_some(ardia_theme::layout::lights::TOP_STRIP_CENTER)
+        })
+    }
+
+    pub fn lights_alpha(&self, cover: f32) -> f32 {
         match (self.strip, self.lights) {
-            (Some(_), Some([_, center])) => {
-                let uncovered = self.card.y - (center - LIGHT_GLYPH_HALF);
-                (uncovered / (2.0 * LIGHT_GLYPH_HALF)).clamp(0.0, 1.0)
-            }
-            (None, None)
-                if self.layout == EffectiveLayout::TopStrip
-                    && !self.window_frame.full_screen
-                    && !self.page_full_screen =>
-            {
-                0.0
+            (Some(_), Some([_, center])) => uncovered_share(cover, center),
+            (None, None) if self.strip_hidden() => {
+                uncovered_share(cover, ardia_theme::layout::lights::TOP_STRIP_CENTER[1])
             }
             _ => 1.0,
         }
