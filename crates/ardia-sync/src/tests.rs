@@ -22,13 +22,15 @@ use ardia_state::{BrowserState, BrowserStore, ProfileId, TabId, WindowId};
 use serde_json::Value;
 use tempfile::{TempDir, tempdir};
 
+use super::SyncEngine;
+#[cfg(unix)]
+use super::TurnOnError;
 use super::adapters::DeviceDetails;
 use super::keys::{FileKeyStore, KeyStore};
 use super::store::{Durable, RealFs};
 #[cfg(unix)]
 use super::vault::Ubiquity;
 use super::vault::{PlainFolders, Vault};
-use super::{SyncEngine, TurnOnError};
 
 #[cfg(target_os = "linux")]
 #[test]
@@ -306,18 +308,30 @@ impl Mac {
 
 #[test]
 #[cfg(windows)]
-fn windows_sync_turn_on_refused_and_vault_chain_states() {
+fn windows_sync_turns_on_pairs_and_handles_vault_chain_states() {
     use super::vault::{ChainStatus, NewFolderError};
     let root = tmp();
     let sub = |n: &str| root.path().join(n);
 
-    let empty = sub("turn-on");
-    fs::create_dir(&empty).unwrap();
+    let shared = sub("turn-on");
+    fs::create_dir(&shared).unwrap();
     let a = mac("Windows PC");
-    let err = TurnOnError::Folder(super::SYNC_FOLDERS_UNSUPPORTED.to_owned());
-    assert_eq!(a.engine.turn_on(&pstr(&empty)), Err(err));
-    assert!(!a.engine.enabled() && a.engine.recovery_words().is_none());
-    assert_eq!(fs::read_dir(&empty).unwrap().count(), 0);
+    let b = mac("Mac Studio");
+    let path = pstr(&shared);
+    a.engine.turn_on(&path).unwrap();
+    assert!(a.engine.enabled());
+    let words = a.engine.recovery_words().expect("words").join(" ");
+    a.engine.run_cycle_now(false, false);
+    b.engine.enter_phrase(&path, &words).unwrap();
+    b.engine.run_cycle_now(false, false);
+    a.engine.run_cycle_now(false, false);
+    assert_eq!(b.engine.published().view.devices.len(), 2);
+    assert!(!super::device_name().trim().is_empty());
+    assert!(
+        super::host::os_label()
+            .as_deref()
+            .is_some_and(|os| os.starts_with("Windows"))
+    );
 
     let staged = sub("Staged");
     let (keys, vault) = vault_at(&staged, 11);
@@ -1366,4 +1380,167 @@ fn a_legacy_icloud_folder_counts_as_chosen_only_when_it_holds_sync_data() {
         assert_eq!(populated.path, path, "{name}");
         assert!(populated.has_sync_data, "{name}");
     }
+}
+
+#[test]
+fn windows_and_linux_os_version_helpers_format_cleanly() {
+    for (build, display, expected) in [
+        (26_100, Some("24H2"), "Windows 11 24H2"),
+        (22_000, None, "Windows 11"),
+        (19_045, Some("22H2"), "Windows 10 22H2"),
+        (0, None, "Windows"),
+    ] {
+        assert_eq!(
+            super::host::format_windows_os_version(build, display),
+            expected
+        );
+    }
+    assert_eq!(
+        super::host::parse_linux_os_release(
+            "NAME=\"Ubuntu\"\nPRETTY_NAME=\"Ubuntu 24.04.1 LTS\"\n"
+        ),
+        Some("Linux (Ubuntu 24.04.1 LTS)".to_owned())
+    );
+    assert_eq!(
+        super::host::format_linux_os_label("Linux Mint 22"),
+        "Linux Mint 22"
+    );
+    assert_eq!(
+        super::host::parse_linux_os_release("NAME=Arch Linux\n"),
+        Some("Linux (Arch Linux)".to_owned())
+    );
+    assert_eq!(super::host::parse_linux_os_release("ID=custom\n"), None);
+}
+
+#[cfg(unix)]
+#[test]
+fn folder_change_merges_into_longer_deadlines_and_parallel_decrypt_keeps_sorted_order() {
+    let folder = tmp();
+    let path = pstr(folder.path());
+    let machine = mac("Wake Merge");
+    machine.engine.turn_on(&path).unwrap();
+    assert_eq!(
+        machine.engine.watched_folder().as_deref(),
+        Some(path.as_str())
+    );
+    let now = Instant::now();
+    {
+        let mut s = machine.engine.schedule.lock();
+        s.running = true;
+        s.due = Some(now + Duration::from_secs(30));
+    }
+    machine.engine.note_folder_changed();
+    {
+        let mut s = machine.engine.schedule.lock();
+        assert_eq!(s.next_wake, super::NextWake::WatchDebounce);
+        s.finish_run(true, now, true);
+        assert_eq!(
+            s.due,
+            Some(now + Duration::from_millis(super::FOLDER_WATCH_DEBOUNCE_MS))
+        );
+    }
+    let far_due = Instant::now() + Duration::from_secs(30);
+    machine.engine.schedule.lock().due = Some(far_due);
+    machine
+        .engine
+        .exclusively(false, || machine.engine.note_folder_changed());
+    let after = machine.engine.schedule.lock();
+    assert_eq!(after.next_wake, super::NextWake::None);
+    assert!(after.due.is_some_and(|due| due < far_due));
+    drop(after);
+
+    let vault_dir = tmp();
+    let (_, vault) = vault_at(vault_dir.path(), 42);
+    vault.create_chain().unwrap();
+    let mut ids: Vec<String> = (0..12)
+        .map(|i| {
+            let id = ardia_state::sync_engine::sync_core::new_file_id().unwrap();
+            vault
+                .write_with_id("personal", format!(r#"{{"v":1,"n":{i}}}"#).as_bytes(), &id)
+                .unwrap();
+            id
+        })
+        .collect();
+    ids.sort();
+    let listing = vault
+        .read_scope("personal", &std::collections::HashSet::new())
+        .unwrap();
+    assert!(listing.damaged.is_empty() && listing.pending.is_empty());
+    assert_eq!(
+        listing
+            .files
+            .iter()
+            .map(|(id, _)| id.as_str())
+            .collect::<Vec<_>>(),
+        ids.iter().map(String::as_str).collect::<Vec<_>>()
+    );
+}
+
+#[test]
+fn timed_out_parallel_reads_stay_pending_and_keep_the_pull_unsettled() {
+    use ardia_state::sync_engine::Clock;
+    use ardia_state::sync_engine::scope::{ScopeOptions, ScopeState, pull, pull_settled};
+
+    let vault_dir = tmp();
+    let (_, vault) = vault_at(vault_dir.path(), 43);
+    vault.create_chain().unwrap();
+    let mut ids: Vec<String> = (0..12u64)
+        .map(|seq| {
+            let id = ardia_state::sync_engine::sync_core::new_file_id().unwrap();
+            let payload = serde_json::json!({
+                "v": 1,
+                "device": "TIMEOUT-PEER",
+                "at": 1_000 + seq,
+                "kind": "log",
+                "seq": seq + 1,
+                "ops": [],
+            })
+            .to_string();
+            vault
+                .write_with_id("personal", payload.as_bytes(), &id)
+                .unwrap();
+            id
+        })
+        .collect();
+    ids.sort();
+    let timed_out: Vec<String> = vec![ids[2].clone(), ids[9].clone()];
+    super::vault::TIMED_OUT_READS
+        .lock()
+        .extend(timed_out.iter().cloned());
+
+    let listing = vault.read_scope("personal", &HashSet::new()).unwrap();
+    for id in &timed_out {
+        assert!(listing.pending.contains(id), "{id} must stay pending");
+    }
+    let mut accounted: Vec<&str> = listing
+        .files
+        .iter()
+        .map(|(id, _)| id.as_str())
+        .chain(listing.damaged.iter().map(|(id, _)| id.as_str()))
+        .chain(listing.pending.iter().map(String::as_str))
+        .collect();
+    accounted.sort_unstable();
+    assert_eq!(
+        accounted,
+        ids.iter().map(String::as_str).collect::<Vec<_>>(),
+        "every present id must be read, damaged, or pending"
+    );
+
+    let mut clock = Clock::new("TIMEOUT-SELF", None);
+    let options = ScopeOptions::default();
+    let mut state = ScopeState::default();
+    pull(&mut state, &vault, "personal", &mut clock, 5_000, &options).unwrap();
+    assert!(state.pending >= timed_out.len() as u64);
+    assert!(!pull_settled(&state));
+
+    {
+        let mut hook = super::vault::TIMED_OUT_READS.lock();
+        for id in &timed_out {
+            hook.remove(id);
+        }
+    }
+    pull(&mut state, &vault, "personal", &mut clock, 6_000, &options).unwrap();
+    assert_eq!(state.pending, 0);
+    assert!(pull_settled(&state));
+    assert_eq!(state.files.len(), ids.len());
 }

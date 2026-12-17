@@ -263,7 +263,6 @@ fn with_footer<R>(window: &str, f: impl FnOnce(&mut FooterState) -> R) -> R {
 
 pub fn footer_moving(window: &str, now: Instant) -> bool {
     with_footer(window, |s| s.tweens.values().any(|t| !t.done(now)))
-        || crate::sidebar::profile_wheel::moving(window, now)
 }
 
 #[derive(Clone)]
@@ -463,8 +462,6 @@ fn dots(c: &Chrome, side_room: f32, position: f32) -> AnyElement {
     } else {
         0.0
     };
-    let wheel_up = crate::sidebar::profile_wheel::shown(&key, now);
-    let wheel_dots = wheel_dots(c, &icons, &widths, &offsets, left, width, position);
     let commit = {
         let emit = c.emit.clone();
         let key = key.clone();
@@ -532,11 +529,7 @@ fn dots(c: &Chrome, side_room: f32, position: f32) -> AnyElement {
         } else {
             levels.idle
         };
-        let opacity = if wheel_up {
-            0.0
-        } else {
-            levels.at(index as f32 - position, rest)
-        };
+        let opacity = levels.at(index as f32 - position, rest);
         let cell = widths.get(index).copied().unwrap_or(0.0);
         let name = SharedString::from(profile.name.clone());
         let lifted = reorder.as_ref().is_some_and(|r| r.started && r.id == *id);
@@ -550,8 +543,7 @@ fn dots(c: &Chrome, side_room: f32, position: f32) -> AnyElement {
             emit: c.emit.clone(),
         };
         let dot_drop = dot_target.clone();
-        let show_tip =
-            is_hovered && !wheel_up && !reordering && !tab_dragging && pressed.as_ref() != Some(id);
+        let show_tip = is_hovered && !reordering && !tab_dragging && pressed.as_ref() != Some(id);
         let tip_key = hovered
             .as_ref()
             .map(|(_, at)| format!("dot-tip:{key}:{id}:{at:?}"))
@@ -670,25 +662,12 @@ fn dots(c: &Chrome, side_room: f32, position: f32) -> AnyElement {
         .debug_selector(|| "profile-switcher".into())
         .w_full()
         .h(px(sidebar::FOOTER_HEIGHT))
-        .child(crate::sidebar::profile_wheel::dots_probe(
-            &key,
-            switcher_band_top() + sidebar::SWITCHER_BAND_HEIGHT / 2.0,
-        ))
         .flex()
         .flex_col()
         .items_center()
-        .relative()
         .pl(px(left))
         .child(
             div()
-                .id("profile-dots-band")
-                .on_hover({
-                    let key = key.clone();
-                    move |over, window, _| {
-                        crate::sidebar::profile_wheel::over_dots(&key, *over);
-                        window.refresh();
-                    }
-                })
                 .mt(px(switcher_band_top()))
                 .h(px(sidebar::SWITCHER_BAND_HEIGHT))
                 .flex()
@@ -700,55 +679,7 @@ fn dots(c: &Chrome, side_room: f32, position: f32) -> AnyElement {
                 .on_mouse_up_out(MouseButton::Left, move |_, window, cx| commit(window, cx))
                 .children(cells),
         )
-        .children(crate::sidebar::profile_wheel::wheel(
-            c,
-            &ids,
-            active.unwrap_or(0),
-            &wheel_dots,
-            width,
-            if side_room > sidebar::INSET {
-                side_room
-            } else {
-                0.0
-            },
-            !reordering && !tab_dragging,
-            crate::sidebar::profile_wheel::Opens::Up,
-            0.0,
-        ))
         .into_any_element()
-}
-
-fn wheel_dots(
-    c: &Chrome,
-    icons: &[Option<String>],
-    widths: &[f32],
-    offsets: &[f32],
-    left: f32,
-    width: f32,
-    position: f32,
-) -> Vec<crate::sidebar::profile_wheel::Dot> {
-    let row: f32 = widths.iter().sum();
-    let y = switcher_band_top() + sidebar::SWITCHER_BAND_HEIGHT / 2.0;
-    let mut x = left + (width - left - row) / 2.0;
-    widths
-        .iter()
-        .enumerate()
-        .map(|(index, cell)| {
-            let icon = icons.get(index).is_some_and(Option::is_some);
-            let levels = switcher_levels(icon);
-            let dot = crate::sidebar::profile_wheel::Dot {
-                x: x + cell / 2.0 + offsets.get(index).copied().unwrap_or(0.0),
-                y,
-                size: if icon { SWITCHER_ICON } else { dot_size(*cell) },
-                color: c
-                    .p
-                    .mark
-                    .opacity(levels.at(index as f32 - position, levels.idle)),
-            };
-            x += cell;
-            dot
-        })
-        .collect()
 }
 
 pub fn page_to_profile(

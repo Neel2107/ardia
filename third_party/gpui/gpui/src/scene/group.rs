@@ -5,7 +5,7 @@ use super::{
     Bounds, ContentMask, DrawOrder, HitboxId, LiquidGlassRegion, NativeViewId, PaintNativeView,
     PaintOperation, Primitive, PrimitiveBatch, ScaledPixels, Scene, VisualEffectRegion,
 };
-use crate::{LiquidGlassStyle, Point, Rgba, Size};
+use crate::{LiquidGlassStyle, Rgba};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[allow(missing_docs)]
@@ -14,14 +14,6 @@ pub struct ScrollBlur {
     pub top: ScaledPixels,
     pub bottom: ScaledPixels,
     pub radius: ScaledPixels,
-    pub focus: Option<BlurFocus>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-#[allow(missing_docs)]
-pub struct BlurFocus {
-    pub center: Point<ScaledPixels>,
-    pub reach: Size<ScaledPixels>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -29,6 +21,7 @@ pub struct BlurFocus {
 pub struct NativeGlassSurface {
     pub id: u64,
     pub bounds: Bounds<ScaledPixels>,
+    pub content_mask: Bounds<ScaledPixels>,
     pub corner_radius: ScaledPixels,
     pub style: LiquidGlassStyle,
     pub tint: Option<Rgba>,
@@ -256,14 +249,6 @@ impl Scene {
             .chain(scene.painted_bounds())
             .filter(|bounds| !bounds.is_empty())
             .reduce(|joined, bounds| joined.join(&bounds));
-        let bounds = match (blur, bounds) {
-            (Some(blur), Some(painted)) if blur.focus.is_some() => Some(
-                painted
-                    .dilate(ScaledPixels(blur.radius.0 + 2.))
-                    .intersect(&blur.bounds),
-            ),
-            (_, painted) => painted,
-        };
         let bounds = match surface {
             Some(surface) if !surface.bounds.is_empty() => Some(surface.bounds),
             _ => bounds,
@@ -297,11 +282,17 @@ impl Scene {
                     .map(move |hole| (index, hole))
             })
             .collect::<Vec<_>>();
+        let content_mask = match surface {
+            Some(surface) => ContentMask {
+                bounds: surface.content_mask,
+            },
+            None => ContentMask { bounds },
+        };
         self.try_insert_primitive(Primitive::Group(PaintGroup {
             order: 0,
             operation: self.paint_operations.len(),
             bounds,
-            content_mask: ContentMask { bounds },
+            content_mask,
             alpha,
             scroll_blur: blur,
             surface,
@@ -1281,29 +1272,6 @@ mod tests {
         scene.insert_primitive(opaque(5., 15.));
         scene.insert_primitive(opaque(10., 15.));
         scene.pop_group();
-    }
-
-    #[test]
-    fn a_focus_blur_spreads_past_its_content_up_to_its_area() {
-        let mut scene = Scene::default();
-        scene.push_scroll_blur(ScrollBlur {
-            bounds: square(0., 100.),
-            top: ScaledPixels(0.),
-            bottom: ScaledPixels(0.),
-            radius: ScaledPixels(8.),
-            focus: Some(BlurFocus {
-                center: point(ScaledPixels(50.), ScaledPixels(5.)),
-                reach: size(ScaledPixels(4096.), ScaledPixels(4096.)),
-            }),
-        });
-        scene.insert_primitive(opaque(40., 20.));
-        scene.pop_group();
-        scene.finish();
-        let group = &scene.groups[0];
-        assert_eq!(group.bounds.left(), ScaledPixels(30.));
-        assert_eq!(group.bounds.right(), ScaledPixels(70.));
-        assert_eq!(group.bounds.top(), ScaledPixels(0.));
-        assert_eq!(group.bounds.bottom(), ScaledPixels(10.));
     }
 
     #[test]
@@ -3229,6 +3197,7 @@ mod tests {
             NativeGlassSurface {
                 id: 7,
                 bounds: square(0., 40.),
+                content_mask: square(0., 40.),
                 corner_radius: ScaledPixels(4.),
                 style: LiquidGlassStyle::Regular,
                 tint: None,
@@ -3270,6 +3239,7 @@ mod tests {
         let surface = NativeGlassSurface {
             id: 11,
             bounds: square(0., 60.),
+            content_mask: square(0., 60.),
             corner_radius: ScaledPixels(12.),
             style: LiquidGlassStyle::Regular,
             tint: None,
@@ -3323,6 +3293,7 @@ mod tests {
             NativeGlassSurface {
                 id: 7,
                 bounds: square(10., 50.),
+                content_mask: square(10., 50.),
                 corner_radius: ScaledPixels(4.),
                 style: LiquidGlassStyle::Regular,
                 tint: None,
@@ -3369,6 +3340,7 @@ mod tests {
                 NativeGlassSurface {
                     id,
                     bounds: square(x, 40.),
+                    content_mask: square(x, 40.),
                     corner_radius: ScaledPixels(4.),
                     style: LiquidGlassStyle::Regular,
                     tint: None,
@@ -3392,5 +3364,26 @@ mod tests {
             assert_eq!(upper.groups[0].bounds, layer.bounds);
             assert_eq!(upper.groups[0].alpha, 0.5);
         }
+    }
+
+    #[test]
+    fn glass_surface_clips_to_its_content_mask() {
+        let mut scene = Scene::default();
+        scene.push_glass_surface(
+            NativeGlassSurface {
+                id: 19,
+                bounds: square(10., 80.),
+                content_mask: square(30., 40.),
+                corner_radius: ScaledPixels(12.),
+                style: LiquidGlassStyle::Regular,
+                tint: None,
+            },
+            1.,
+        );
+        scene.pop_group();
+        scene.finish();
+        let layers = scene.composited_groups();
+        assert_eq!(layers.len(), 1);
+        assert_eq!(layers[0].bounds, square(30., 40.));
     }
 }

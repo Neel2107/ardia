@@ -1725,19 +1725,15 @@ impl Element for SwitcherThemeBackdrop {
     ) {
         let corner_radii = gpui::Corners::all(self.radius).clamp_radii_for_quad_size(bounds.size);
         let radius = corner_radii.top_left;
-        if window.composites_visual_effects() {
-            window.paint_visual_effect(gpui::PaintVisualEffect {
-                id: crate::primitives::glass_states::glass_id(id),
-                bounds,
-                corner_radii,
-                material: self.backdrop.material,
-                blending: gpui::VisualEffectBlending::WithinWindow,
-                state: gpui::VisualEffectState::Active,
-                emphasized: true,
-                appearance: self.backdrop.appearance,
-                layers: Some(std::sync::Arc::new(self.backdrop.layers)),
-                triangle: None,
-            });
+        if crate::primitives::glass::paint_theme_backdrop(
+            id,
+            bounds,
+            corner_radii,
+            self.backdrop.material,
+            self.backdrop.appearance,
+            self.backdrop.layers,
+            window,
+        ) {
         } else {
             window.paint_quad(
                 gpui::fill(bounds, Hsla::from(self.vibrancy)).corner_radii(corner_radii),

@@ -791,7 +791,7 @@ fn select(window: String, index: usize) -> impl Fn(&bool, &mut Window, &mut App)
 }
 
 fn section_label(c: &Chrome, title: &'static str) -> AnyElement {
-    crate::primitives::controls::section_label(title, &c.p)
+    crate::primitives::controls::section_label(title, c.p)
         .inset(LABEL_INSET)
         .spacing(LABEL_PAD, LABEL_PAD)
         .into_any_element()

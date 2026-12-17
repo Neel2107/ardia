@@ -25,12 +25,14 @@ use crate::primitives::theme_bridge::hsla;
 use crate::window::chrome::Chrome;
 use crate::window::layout::Rect;
 
+mod little_extensions;
 mod pane;
 mod trailing;
 
 use crate::chrome_slots::{self, SlotId};
 use trailing::{leading_width, slot_needed, trailing, trailing_row};
 
+pub(crate) use little_extensions::LittleExtensions;
 use pane::pane_buttons;
 pub use pane::{
     PaneBadges, PaneControlLook, PaneOverflow, empty_pane_height, has_lower_row, lower_pane_bar,
@@ -1075,7 +1077,7 @@ fn address(
             progress: tab.live.progress,
             width: width.max(0.0),
             height: row.field,
-            color: field_load_color(c),
+            color: field_load_color_on(c, ink.fill.unwrap_or(c.p.card)),
             radius: row.field_radius,
         })
         .children(badges.elements(c, tab, *ink, row.field, LOCK_LEFT))
@@ -1556,6 +1558,10 @@ pub fn field_load_color(c: &Chrome) -> Hsla {
             profile.color.preset()
         });
     hsla(preset.spec().swatch)
+}
+
+pub fn field_load_color_on(c: &Chrome, backdrop: Hsla) -> Hsla {
+    crate::content::load_color::legible_on(field_load_color(c), backdrop)
 }
 
 pub const DIM: f32 = 0.5;
