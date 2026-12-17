@@ -11,7 +11,7 @@ use crate::sidebar::strip_layout::TabWidths;
 
 pub const SLIDE: Duration = ardia_theme::motion::STRIP_REFLOW;
 pub const APPEAR: Duration = ardia_theme::motion::STRIP_REFLOW;
-pub const TOGGLE: Duration = Duration::from_millis(180);
+pub const TOGGLE: Duration = ardia_theme::motion::STRIP_TOGGLE;
 pub const EDGE_FADE_ONSET: f32 = 24.0;
 
 pub fn slide_ease(t: f32) -> f32 {

@@ -453,6 +453,7 @@ pub fn split_move() -> Duration {
 pub const STRIP_REFLOW: Duration = millis(BASE_MS);
 pub const STRIP_SCROLL: Duration = millis(BASE_MS);
 pub const STRIP_SNAP_QUIET: Duration = millis(260);
+pub const STRIP_TOGGLE: Duration = millis(180);
 
 pub fn strip_ease(progress: f64) -> f64 {
     ease_out_cubic(progress)
