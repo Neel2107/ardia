@@ -1,3 +1,4 @@
+use crate::primitives::tokens::typography::TextRole;
 use crate::scale::px;
 use gpui::{
     AnyElement, App, ElementId, Entity, IntoElement, ParentElement, SharedString, Styled, Window,
@@ -7,7 +8,6 @@ use gpui::{
 use crate::look::Palette;
 use crate::primitives::text_input::{InputStyle, TextInput};
 use crate::primitives::tokens::space;
-use crate::primitives::tokens::typography::TextRole;
 
 pub const SEARCH_MAX_WIDTH: f32 = 480.0;
 pub const SEARCH_MIN_WIDTH: f32 = 160.0;

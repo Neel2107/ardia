@@ -1,10 +1,10 @@
 use crate::primitives::controls::flow_buttons;
+use crate::primitives::tokens::typography::TextRole;
 use std::collections::BTreeMap;
 
 use ardia_theme::tokens::space;
 use gpui::{
-    AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div,
-    prelude::*,
+    AnyElement, Context, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*,
 };
 
 use super::OnboardingWindowView;
@@ -471,9 +471,8 @@ impl OnboardingWindowView {
                             .flex_col()
                             .gap(px(space::XXS))
                             .child(
-                                div()
-                                    .text_size(px(crate::primitives::tokens::type_size::body()))
-                                    .font_weight(FontWeight::MEDIUM)
+                                TextRole::BodyEmphasis
+                                    .apply(div())
                                     .text_color(ink.title)
                                     .child(SharedString::from(plugin.title.clone())),
                             )

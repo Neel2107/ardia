@@ -1,3 +1,4 @@
+use crate::primitives::tokens::typography::TextRole;
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -26,7 +27,6 @@ use super::shell::{PAGE_WIDTH, page_frame_with, page_header};
 use crate::host::{ClearBrowsingData, Confirmation, NativeMenuItem, UiHost};
 use crate::keybindings::Dismiss;
 use crate::look::Palette;
-use crate::primitives::tokens::typography::TextRole;
 
 use crate::primitives::a11y::{Accessible, Role};
 use crate::primitives::controls::{

@@ -3,6 +3,7 @@ pub mod steps;
 
 pub use engine_offer::{OfferedEngine, offered_engine};
 
+use crate::primitives::tokens::typography::TextRole;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -32,7 +33,6 @@ use crate::primitives::icons::{Icon, icon};
 use crate::primitives::pop_up_menu::{self, PopUpChoice};
 use crate::primitives::shapes::Avatar;
 use crate::primitives::theme_bridge::traffic_light_origin;
-use crate::primitives::tokens::typography::TextRole;
 use crate::store_link::StoreLink;
 use crate::window::backdrop::BackdropDriver;
 use ardia_theme::tokens::{TypeSize, space};

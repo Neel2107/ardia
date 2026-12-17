@@ -1,4 +1,5 @@
 use crate::primitives::controls::flow_buttons;
+use crate::primitives::tokens::typography::TextRole;
 use ardia_state::Action;
 use ardia_state::actions::ProfilePatch;
 use ardia_state::settings::SettingsPatch;
@@ -299,9 +300,8 @@ impl OnboardingWindowView {
                     .flex_col()
                     .gap(px(space::M))
                     .child(
-                        div()
-                            .text_size(px(crate::primitives::tokens::type_size::caption()))
-                            .line_height(px(crate::primitives::tokens::line_height::caption()))
+                        TextRole::Caption
+                            .apply(div())
                             .text_color(ink.subtitle)
                             .child(SharedString::from(heading.to_owned())),
                     )

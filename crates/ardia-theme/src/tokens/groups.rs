@@ -12,6 +12,8 @@ pub mod illustration;
 pub mod opacity;
 #[path = "postcard.rs"]
 pub mod postcard;
+#[path = "push_button.rs"]
+pub mod push_button;
 #[path = "sidebar_roles.rs"]
 pub mod sidebar_roles;
 #[path = "switcher.rs"]

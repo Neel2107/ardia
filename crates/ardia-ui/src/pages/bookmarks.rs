@@ -2,6 +2,7 @@ pub mod edits;
 pub mod model;
 pub mod open;
 
+use crate::primitives::tokens::typography::TextRole;
 use std::cell::OnceCell;
 use std::collections::HashSet;
 use std::rc::Rc;
@@ -33,7 +34,6 @@ use crate::primitives::favicon::render_favicon;
 use crate::primitives::icons::Icon;
 use crate::primitives::list;
 use crate::primitives::text_input::TextInput;
-use crate::primitives::tokens::typography::TextRole;
 use crate::primitives::virtual_list::{self, VirtualItem, virtual_list};
 use crate::window::chrome::Chrome;
 

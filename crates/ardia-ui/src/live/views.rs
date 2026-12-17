@@ -1,3 +1,4 @@
+use crate::primitives::tokens::typography::TextRole;
 use std::time::Duration;
 
 use ardia_state::live::LiveState;
@@ -21,7 +22,6 @@ use crate::primitives::controls::{
 use crate::primitives::icons::Icon;
 use crate::primitives::shapes::{Avatar, avatar};
 use crate::primitives::tokens::radius;
-use crate::primitives::tokens::typography::TextRole;
 use crate::scale::px;
 use crate::window::layout::{ChromeLayout, Rect};
 

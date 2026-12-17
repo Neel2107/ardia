@@ -1,3 +1,4 @@
+use crate::primitives::tokens::typography::TextRole;
 use std::sync::Arc;
 
 use gpui::{
@@ -6,7 +7,6 @@ use gpui::{
 
 use crate::host::UiHost;
 use crate::primitives::theme_bridge::hsla;
-use crate::primitives::tokens::typography::TextRole;
 use crate::scale::px;
 use ardia_theme::tokens::{media, pill_height};
 

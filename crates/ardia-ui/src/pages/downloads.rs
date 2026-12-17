@@ -1,3 +1,4 @@
+use crate::primitives::tokens::typography::TextRole;
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -27,7 +28,6 @@ use crate::primitives::controls::{
 use crate::primitives::icons::{Icon, icon};
 use crate::primitives::list::{self, ListRow, group_frame};
 use crate::primitives::text_input::{InputEvent, InputStyle, TextInput};
-use crate::primitives::tokens::typography::TextRole;
 use crate::primitives::virtual_list::{self, VirtualItem, virtual_list};
 use crate::window::chrome::Chrome;
 

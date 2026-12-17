@@ -1,4 +1,5 @@
 use crate::primitives::a11y::Accessible;
+use crate::primitives::tokens::typography::TextRole;
 use crate::scale::px;
 use ardia_state::model::{SidebarSide, TabLayout};
 use ardia_state::settings::SettingsPatch;
@@ -16,7 +17,6 @@ use crate::primitives::controls::{IconButton, RadioLook, Segmented, radio, toolt
 use crate::primitives::icons::{Icon, icon};
 use crate::primitives::theme_bridge::hsla;
 use crate::primitives::tokens::space;
-use crate::primitives::tokens::typography::TextRole;
 use crate::window::chrome::Chrome;
 
 pub const INSET: f32 = ardia_theme::tokens::space::XL;

@@ -195,7 +195,7 @@ test("Design System lint blocks new violations even when an old one disappears",
   const match = (line, ruleId, path = file) => design.regression({
     ruleId, file: path, range: { start: { line }, end: { line } },
   }, changes);
-  for (const rule of ["no-raw-color-literal", "no-raw-rounded-literal", "no-raw-typography", "no-local-control"]) {
+  for (const rule of ["no-raw-color-literal", "no-raw-rounded-literal", "no-raw-typography", "no-local-control", "no-restyle-shell", "restyled-primitive", "hand-text-style", "hand-text-pair", "hand-built-card-or-pill"]) {
     assert.equal(match(0, rule), false, rule);
     assert.equal(match(3, rule), true, rule);
     assert.equal(match(0, rule, ui + "/new.rs"), true, rule);
@@ -2186,6 +2186,10 @@ const designRules = {
   "hand-state-fill": "a hand-written hover or press fill (.hover/.active/.group_hover with .bg); use ListRow, IconButton (.fills), PushButton, PillButton, or hover_fill_layer(p.row_hover, ..) so the fill, motion and press state stay shared",
   "raw-spacing": "a raw padding, margin or gap; use px(spacing(space::XXS..HUGE)) from crate::primitives::tokens or the primitive's own padding",
   "literal-wash": "a literal alpha (.opacity(0.4), .with_alpha(0.3), white(0.1)); use DISABLED_OPACITY or the opacity scale in crate::primitives::tokens, or a semantic wash role on Palette, so washes stay shared across light, dark and High Contrast",
+  "restyled-primitive": "a shared primitive restyled through a variable, a helper that returns it, or a .when/.when_some/.map closure (|t| t.bg(..)); pick a variant or size, or add the look to the primitive as a variant, so one fix reaches every caller",
+  "hand-text-style": "a text_size chain whose size and weight (or size and line height) equal a TextRole; use TextRole::<Role>.apply(el) from crate::primitives::tokens::typography",
+  "hand-text-pair": "a text_size and font_weight pair built by hand; use a TextRole, or add the role to TextRole when no role fits",
+  "hand-built-card-or-pill": "a hand-built group card, pill or empty line (warning-level heuristic); use list::group_box (or group_well) for a bordered group card, Badge for a text pill, list::empty_line for a quiet empty message",
 };
 
 function washSpans(code) {
@@ -2207,6 +2211,11 @@ function literalWash(code, open) {
 }
 
 function chainAround(code, start, end) {
+  const [from, to] = chainBounds(code, start, end);
+  return code.slice(from, to);
+}
+
+function chainBounds(code, start, end) {
   let from = start - 1;
   for (let depth = 0; from >= 0; from--) {
     const c = code[from];
@@ -2214,7 +2223,10 @@ function chainAround(code, start, end) {
     else if ("([{".includes(c)) {
       if (depth === 0) break;
       depth--;
-    } else if (depth === 0 && (c === ";" || c === "," || (c === "=" && !"=!<>".includes(code[from - 1]) && code[from + 1] !== "="))) break;
+    } else if (depth === 0 && (c === ";" || c === "," || (c === "=" && !"=!<>".includes(code[from - 1]) && code[from + 1] !== "="))) {
+      if (code[from + 1] === ">") from++;
+      break;
+    }
   }
   let to = end;
   for (let depth = 0; to < code.length; to++) {
@@ -2225,7 +2237,7 @@ function chainAround(code, start, end) {
       depth--;
     } else if (depth === 0 && (c === ";" || c === ",")) break;
   }
-  return code.slice(from + 1, to);
+  return [from + 1, to];
 }
 
 function chainTopLevel(chain) {
@@ -2255,10 +2267,163 @@ function closingParen(code, open) {
   return code.length;
 }
 
+const primitiveType = String.raw`(?:PushButton|IconButton|CloseButton|PillButton|MenuRow|ListRow|Select|PopUp|Toggle|Segmented|Checkbox|Slider|StepperButton|TabControl|ActionTile)`;
+const primitiveCtor = String.raw`(?:\w+::)*${primitiveType}::(?!layer\b)[a-z]\w*`;
+const restyleMethod = /^(?:bg|rounded\w*|text_color|text_size|font_weight|line_height|border\w*|shadow\w*|hover|active|p|px|py|pt|pb|pl|pr)$/;
+const branchMethod = /^(?:when|when_some|when_none|when_else|map)$/;
+const chainLead = /^(?:(?:move\s+)?\|[^|]*\|\s*)?(?:return\s+|break\s+)?$/;
+const primitiveHelper = new RegExp(String.raw`->\s*(?:\w+::)*${primitiveType}\s*$`);
+
+function chainCalls(chain) {
+  const calls = [];
+  for (let at = 0, depth = 0; at < chain.length; at++) {
+    const c = chain[at];
+    if ("([{".includes(c)) depth++;
+    else if (")]}".includes(c)) depth--;
+    else if (depth === 0 && c === ".") {
+      const call = /^\.\s*(\w+)\s*(?:::\s*<[^()]*>\s*)?\(/.exec(chain.slice(at));
+      if (!call) continue;
+      const open = at + call[0].length - 1;
+      const close = closingParen(chain, open);
+      calls.push({ name: call[1], at, argsAt: open + 1, args: chain.slice(open + 1, close) });
+      at = close;
+    }
+  }
+  return calls;
+}
+
+function closureRestyles(calls, base) {
+  const hits = [];
+  for (const call of calls) {
+    if (!branchMethod.test(call.name)) continue;
+    for (const head of call.args.matchAll(/\|\s*(?:mut\s+)?(\w+)\s*(?::[^|,]*)?(?:,[^|]*)?\|\s*\{?\s*/g)) {
+      const from = head.index + head[0].length;
+      if (!new RegExp(String.raw`^${head[1]}\b`).test(call.args.slice(from))) continue;
+      const [, to] = chainBounds(call.args, from, from + head[1].length);
+      const inner = chainCalls(call.args.slice(from, to));
+      const at = base + call.argsAt + from;
+      hits.push(...inner.filter(({ name }) => restyleMethod.test(name)).map((hit) => at + hit.at));
+      hits.push(...closureRestyles(inner, at));
+    }
+  }
+  return hits;
+}
+
+function primitiveHelpers(code) {
+  return fnBodies(code).filter(({ signature }) => primitiveHelper.test(signature.trim())).map(({ name }) => name);
+}
+
+function restyledPrimitives(code, helpers = primitiveHelpers(code)) {
+  const helper = helpers.length ? `|${helpers.join("|")}` : "";
+  const root = new RegExp(String.raw`(?<![\w:.])(?:(${primitiveCtor})${helper})\s*\(`, "g");
+  const hits = new Set();
+  const restyles = (from, to, ownChain) => {
+    const calls = chainCalls(code.slice(from, to));
+    if (!ownChain) calls.filter(({ name }) => restyleMethod.test(name)).forEach((call) => hits.add(from + call.at));
+    closureRestyles(calls, from).forEach((at) => hits.add(at));
+  };
+  const fns = fnBodies(code);
+  for (const match of code.matchAll(root)) {
+    if (/\bfn\s+$/.test(code.slice(Math.max(0, match.index - 8), match.index))) continue;
+    const [from, to] = chainBounds(code, match.index, closingParen(code, match.index + match[0].length - 1) + 1);
+    if (!chainLead.test(code.slice(from, match.index).trim())) continue;
+    restyles(match.index, to, match[1] !== undefined);
+    const bound = /\blet\s+(?:mut\s+)?(\w+)\s*(?::[^=;]*)?=\s*$/.exec(code.slice(Math.max(0, from - 120), from + 1).replace(/\s+$/, " "));
+    if (!bound) continue;
+    const name = bound[1];
+    const scope = innermostFn(fns, match.index);
+    const end = scope ? scope.end : code.length;
+    const rebound = new RegExp(String.raw`\blet\s+(?:mut\s+)?${name}\b`, "g");
+    rebound.lastIndex = to;
+    const until = Math.min(end, rebound.exec(code)?.index ?? end);
+    const use = new RegExp(String.raw`(?<![\w.:])${name}\b(?=\s*\.)`, "g");
+    use.lastIndex = to;
+    for (let at = use.exec(code); at && at.index < until; at = use.exec(code)) {
+      const [start, stop] = chainBounds(code, at.index, at.index + name.length);
+      if (chainLead.test(code.slice(start, at.index).trim())) restyles(at.index, stop, false);
+    }
+  }
+  return [...hits].sort((a, b) => a - b);
+}
+
+const sizeToken = /^px\(\s*(?:(?:crate|ardia_theme|primitives|tokens|::)\s*::\s*)*(?:type_size\s*::\s*(\w+)\s*\(\s*\)|TypeSize\s*::\s*(\w+)\s*\.\s*points\s*\(\s*\))\s*\)$/;
+const heightToken = /^px\(\s*(?:(?:crate|ardia_theme|primitives|tokens|::)\s*::\s*)*(?:line_height\s*::\s*(\w+)\s*\(\s*\)|TypeSize\s*::\s*(\w+)\s*\.\s*line_height\s*\(\s*\)|(DISPLAY_LINE_HEIGHT))\s*\)$/;
+const weightToken = /^(?:(?:gpui|crate)\s*::\s*)*FontWeight\s*::\s*(\w+)$/;
+const textRoles = {
+  "large SEMIBOLD": "Heading", "title SEMIBOLD": "Title",
+  "body SEMIBOLD": "Label", "body MEDIUM": "BodyEmphasis", "body NORMAL": "Body",
+  "small SEMIBOLD": "SupportingStrong", "small MEDIUM": "SupportingEmphasis", "small NORMAL": "Supporting",
+  "caption SEMIBOLD": "CaptionStrong", "caption MEDIUM": "CaptionEmphasis", "caption NORMAL": "Caption",
+  "tiny MEDIUM": "Tiny", "badge SEMIBOLD": "Badge", "display SEMIBOLD": "Display", "hero BOLD": "Hero",
+};
+const roleHeight = { display: "display", hero: "display" };
+
+function handTextStyles(code) {
+  const role = [];
+  const pair = [];
+  const seen = new Set();
+  for (const match of code.matchAll(/\.\s*text_size\s*\(/g)) {
+    const [from, to] = chainBounds(code, match.index, closingParen(code, match.index + match[0].length - 1) + 1);
+    if (seen.has(from)) continue;
+    seen.add(from);
+    const calls = chainCalls(code.slice(from, to));
+    const arg = (name) => calls.filter((call) => call.name === name).map((call) => call.args.trim());
+    const sizes = arg("text_size");
+    if (sizes.length !== 1 || arg("font_family").some((family) => /mono/.test(family))) continue;
+    const size = sizeToken.exec(sizes[0]);
+    if (!size) continue;
+    const scale = (size[1] ?? size[2]).toLowerCase();
+    const weights = arg("font_weight");
+    const heights = arg("line_height");
+    if (weights.length > 1 || heights.length > 1 || (!weights.length && !heights.length)) continue;
+    const weight = weights.length ? weightToken.exec(weights[0])?.[1] : "NORMAL";
+    if (!weight) continue;
+    const height = heights.length ? heightToken.exec(heights[0]) : undefined;
+    const heightScale = height && (height[3] ? "display" : (height[1] ?? height[2]).toLowerCase());
+    const matchingHeight = !heights.length || heightScale === (roleHeight[scale] ?? scale);
+    const at = from + calls.find((call) => call.name === "text_size").at;
+    if (textRoles[`${scale} ${weight}`] && matchingHeight && (weights.length || heights.length)) role.push(at);
+    else if (weights.length) pair.push(at);
+  }
+  return { role, pair };
+}
+
+const groupCorner = /^px\(\s*(?:\w+\s*::\s*)*radius\s*::\s*(?:card|control)\s*\(\s*\)\s*\)$/;
+const quietInk = /\btext_(?:secondary|tertiary)$/;
+const quietSize = /^px\(\s*(?:\w+\s*::\s*)*(?:type_size\s*::\s*(?:body|small)\s*\(\s*\)|TypeSize\s*::\s*(?:Body|Small)\s*\.\s*points\s*\(\s*\))\s*\)$/;
+const emptyCopy = /^(?:(?:crate\s*::\s*)?i18n\s*::\s*)?(?:t|shared)\s*\(\s*"(?:No |Empty|Nothing )/;
+const textChild = /^(?:"|(?:(?:crate\s*::\s*)?i18n\s*::\s*)?(?:t|shared|tr)\s*\(|format!\s*\(|SharedString\s*::\s*from\s*\(|(?:title|label|text|name)\w*(?:\.clone\(\))?(?:\.into\(\))?$)/;
+
+function handBuiltCardsAndPills(code, prose) {
+  const hits = [];
+  const seen = new Set();
+  for (const match of code.matchAll(/(?<![\w:.])(?:TextRole\s*::\s*(\w+)\s*\.\s*apply\s*\(\s*(?:gpui\s*::\s*)?(?:div|h_flex|v_flex)\s*\(\s*\)\s*\)|(?<!apply\s*\(\s*)(?:gpui\s*::\s*)?(?:div|h_flex|v_flex)\s*\(\s*\))/g)) {
+    const [from, to] = chainBounds(code, match.index, match.index + match[0].length);
+    if (seen.has(from) || !chainLead.test(code.slice(from, match.index).trim())) continue;
+    seen.add(from);
+    const calls = chainCalls(code.slice(match.index, to));
+    const names = new Set(calls.map((call) => call.name));
+    if (["on_click", "on_mouse_down", "on_mouse_up", "absolute"].some((name) => names.has(name))) continue;
+    const args = (name) => calls.filter((call) => call.name === name).map((call) => call.args.trim());
+    const children = calls.filter((call) => call.name === "child").map((call) => prose.slice(match.index + call.argsAt, match.index + call.argsAt + call.args.length).trim());
+    const role = match[1];
+    const sized = role !== undefined || names.has("text_size");
+    const card = args("rounded").some((corner) => groupCorner.test(corner)) &&
+      args("bg").some((fill) => /\bgroup_fill$/.test(fill)) && args("border_color").some((edge) => /\bgroup_border$/.test(edge));
+    const pill = (names.has("rounded_full") || args("rounded").some((corner) => /\bcapsule\s*\(|\bradius\s*::\s*badge\s*\(/.test(corner))) &&
+      names.has("bg") && sized && children.some((child) => textChild.test(child));
+    const empty = (/^(?:Body|BodyEmphasis|Supporting|SupportingEmphasis)$/.test(role ?? "") || args("text_size").some((size) => quietSize.test(size))) &&
+      args("text_color").some((ink) => quietInk.test(ink)) && children.some((child) => emptyCopy.test(child));
+    if (card || pill || empty) hits.push(match.index);
+  }
+  return hits;
+}
+
 function designFindings(source) {
-  const code = maskLiterals(production(source));
+  const prose = production(source);
+  const code = maskLiterals(prose);
   const line = (at) => code.slice(0, at).split("\n").length;
-  const found = { "raw-radius": [], "badge-radius-on-control": [], "hand-state-fill": [], "raw-spacing": [], "literal-wash": [] };
+  const found = Object.fromEntries(Object.keys(designRules).map((rule) => [rule, []]));
   for (const match of code.matchAll(rawRadius)) found["raw-radius"].push(line(match.index));
   for (const match of code.matchAll(rawSpacing)) {
     if (match[1] === undefined || Number(match[1].replace(/_?f(?:32|64)$|_/g, "")) !== 0) found["raw-spacing"].push(line(match.index));
@@ -2277,6 +2442,11 @@ function designFindings(source) {
     if (animated.some(([from, to]) => from < match.index && match.index < to)) continue;
     if (literalWash(code, open)) found["literal-wash"].push(line(match.index));
   }
+  found["restyled-primitive"] = restyledPrimitives(code).map(line);
+  const text = handTextStyles(code);
+  found["hand-text-style"] = text.role.map(line);
+  found["hand-text-pair"] = text.pair.map(line);
+  found["hand-built-card-or-pill"] = handBuiltCardsAndPills(code, prose).map(line);
   return found;
 }
 
@@ -2318,10 +2488,33 @@ function sortedBaseline(counts) {
     [rule, Object.fromEntries(Object.entries(files).sort(([a], [b]) => a.localeCompare(b)))]));
 }
 
+const heldTextRoleFiles = /^crates\/ardia-ui\/src\/(?:sidebar\/(?:tab_strip|header|tab_row|mod)\.rs|sidebar\/drag|sidebar\/pinned_grid|content\/|window\/|popovers\/|omnibox\/|site\/|report\/sheet\.rs)/;
+
+function designRegressions(current, changes) {
+  const problems = [];
+  for (const [rule, files] of Object.entries(current.lines)) {
+    if (!design.rules.has(rule)) continue;
+    for (const [path, lines] of Object.entries(files)) {
+      const fresh = lines.filter((line) => design.regression({ ruleId: rule, file: path, range: { start: { line: line - 1 }, end: { line: line - 1 } } }, changes));
+      if (fresh.length) problems.push(`${rule}: ${path} lines ${fresh.join(", ")} changed since ARDIA_DESIGN_BASE: ${designRules[rule]}`);
+    }
+  }
+  return problems;
+}
+
 test("UI controls take radius, spacing and state fills from the design system, ratcheted by scripts/gpui-design-baseline.json", () => {
   const ceilings = JSON.parse(read(designBaselinePath));
   assert.deepEqual(Object.keys(ceilings).sort(), Object.keys(designRules).sort(), "the design baseline names every rule");
-  assert.deepEqual(designDrift(designCounts(), ceilings), [], "keep hand-built styling out of ardia-ui; when a count drops, run node scripts/gpui-invariants.test.mjs --update-design-baseline");
+  assert.deepEqual(
+    Object.keys(ceilings["hand-text-style"]).filter((path) => !heldTextRoleFiles.test(path)),
+    [],
+    "a chain that equals a TextRole is an error; the baseline holds only files other branches are editing, so apply TextRole::<Role>.apply(el) everywhere else",
+  );
+  const current = designCounts();
+  assert.deepEqual(designDrift(current, ceilings), [], "keep hand-built styling out of ardia-ui; when a count drops, run node scripts/gpui-invariants.test.mjs --update-design-baseline");
+  if (process.env.ARDIA_DESIGN_BASE) {
+    assert.deepEqual(designRegressions(current, design.changedLines(root)), [], "findings on changed lines fail even under the baseline");
+  }
 });
 
 test("the design ratchet catches hand-built controls and ignores tokens, primitives and tests", () => {
@@ -2362,6 +2555,59 @@ test("the design ratchet catches hand-built controls and ignores tokens, primiti
   const washed = designDrift(current, { "raw-radius": { "a.rs": 3 }, "raw-spacing": { "a.rs": 3 }, "hand-state-fill": { "a.rs": 2 }, "badge-radius-on-control": { "a.rs": 1 }, "literal-wash": { "a.rs": 4 } });
   assert.equal(washed.length, 1);
   assert.match(washed[0], /literal-wash: a\.rs has 5, the baseline allows 4 \(lines 6, 9, 9, 10, 12\): .*opacity scale/);
+});
+
+test("the design ratchet catches restyled primitives, hand-built text styles, cards, pills and empty lines", () => {
+  const sample = [
+    "fn chip(c: &Chrome) -> IconButton {",
+    "    IconButton::new(id, icon, p)",
+    "}",
+    "fn rows(p: &Palette, hovered: bool, busy: bool) -> Div {",
+    "    let option = ListRow::option_surface(id, label, selected, fill, hover);",
+    "    let quiet = ListRow::new(id, p).px(px(space::M));",
+    "    option.rounded(px(radius::control())).px(px(space::ML)).flex_none();",
+    "    chip(c).bg(p.control).size(px(20.));",
+    "    TabControl::action(id, title, h, r).w(px(w)).when_some(fill, |this, fill| this.bg(fill)).when(busy, |t| t.opacity(0.5).child(spinner()));",
+    "    IconButton::toolbar_chip_on(div(), id, label).when(ring, |this| this.border(px(1.)).when(hovered, |t| t.bg(p.hover)));",
+    "    div().child(TextRole::Label.apply(div()).text_color(p.text).child(title));",
+    "    div().text_size(px(type_size::body())).font_weight(FontWeight::SEMIBOLD).child(title);",
+    "    div().text_size(px(crate::primitives::tokens::type_size::small())).line_height(px(crate::primitives::tokens::line_height::small())).child(note);",
+    "    div().text_size(px(TypeSize::Caption.points())).line_height(px(line_height::body())).font_weight(FontWeight::MEDIUM).child(note);",
+    "    div().text_size(px(type_size::title())).font_weight(gpui::FontWeight::MEDIUM).child(name);",
+    "    div().font_family(mono_font()).text_size(px(type_size::small())).font_weight(FontWeight::SEMIBOLD).child(code);",
+    "    div().text_size(px(c.points(type_size::body()))).font_weight(FontWeight::SEMIBOLD).child(title);",
+    "    match row { Row::Title(t) => placed.text_size(px(type_size::caption())).font_weight(FontWeight::SEMIBOLD).child(t), _ => placed };",
+    "    div().mt(px(space::L)).rounded(px(radius::card())).bg(p.group_fill).border(px(THICK_HAIRLINE)).border_color(p.group_border).child(rows);",
+    "    div().rounded(px(radius::card())).bg(p.group_fill).border_color(p.group_border).on_click(open);",
+    "    div().h(px(20.)).px(px(space::M)).rounded_full().bg(p.toolbar_hover).text_size(px(type_size::caption())).child(i18n::t(\"Incognito\"));",
+    "    TextRole::CaptionStrong.apply(div()).rounded(px(capsule(20.))).bg(ink.fill).child(title.into());",
+    "    div().rounded_full().bg(p.accent).size(px(8.));",
+    "    div().text_size(px(type_size::body())).text_color(p.text_secondary).child(crate::i18n::t(\"No downloads yet\"));",
+    "    TextRole::Body.apply(div()).text_color(p.text_tertiary).child(i18n::t(\"Empty\"));",
+    "    div().text_size(px(type_size::body())).text_color(p.text_secondary).child(i18n::t(\"Downloads\"));",
+    "}",
+    "#[cfg(test)]",
+    "mod tests {",
+    "    fn t() { let row = ListRow::new(id, p); row.bg(x); div().text_size(px(type_size::body())).font_weight(FontWeight::SEMIBOLD); }",
+    "}",
+  ].join("\n");
+  const found = designFindings(sample);
+  assert.deepEqual(found["restyled-primitive"], [7, 7, 8, 9, 10, 10]);
+  assert.deepEqual(found["hand-text-style"], [12, 13, 18]);
+  assert.deepEqual(found["hand-text-pair"], [14, 15]);
+  assert.deepEqual(found["hand-built-card-or-pill"], [19, 21, 22, 24, 25]);
+  const files = { "crates/ardia-ui/src/a.rs": sample };
+  const current = designCounts(Object.keys(files), (path) => files[path]);
+  const ceilings = Object.fromEntries(Object.keys(designRules).map((rule) => [rule, { ...current.counts[rule] }]));
+  assert.deepEqual(designDrift(current, ceilings), []);
+  ceilings["hand-text-style"]["crates/ardia-ui/src/a.rs"] = 2;
+  assert.match(designDrift(current, ceilings)[0], /hand-text-style: crates\/ardia-ui\/src\/a\.rs has 3, the baseline allows 2 \(lines 12, 13, 18\): .*TextRole::<Role>\.apply/);
+  assert.ok(!heldTextRoleFiles.test("crates/ardia-ui/src/live/card.rs"));
+  assert.ok(heldTextRoleFiles.test("crates/ardia-ui/src/sidebar/tab_row.rs") && heldTextRoleFiles.test("crates/ardia-ui/src/content/toolbar/pane.rs"));
+  const changes = new Map([["crates/ardia-ui/src/a.rs", [[11, 12]]]]);
+  assert.deepEqual(designRegressions(current, changes), [
+    "hand-text-style: crates/ardia-ui/src/a.rs lines 12 changed since ARDIA_DESIGN_BASE: " + designRules["hand-text-style"],
+  ]);
 });
 
 if (process.argv.includes("--update-design-baseline")) {

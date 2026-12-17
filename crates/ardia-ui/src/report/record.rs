@@ -1,3 +1,4 @@
+use crate::primitives::tokens::typography::TextRole;
 use std::sync::Arc;
 
 use gpui::{
@@ -11,7 +12,6 @@ use crate::primitives::controls::{Badge, BadgeSize, BadgeTone, ButtonKind, Check
 use crate::primitives::icons::Icon;
 use crate::primitives::list::group_box;
 use crate::primitives::tokens::radius;
-use crate::primitives::tokens::typography::TextRole;
 use crate::scale::px;
 
 use super::state::{Recorded, RecordingState, ReportCommand, ReportView, recording_summary};

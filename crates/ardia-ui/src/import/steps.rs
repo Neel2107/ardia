@@ -1,3 +1,4 @@
+use crate::primitives::tokens::typography::TextRole;
 use ardia_theme::tokens::{TypeSize, space};
 use gpui::{IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
 
@@ -5,7 +6,6 @@ use crate::host_data::{ExtensionListing, source_notes};
 use crate::icon_picker::symbols::{SymbolWeight, symbol};
 use crate::msg::Msg;
 use crate::primitives::controls::{ButtonKind, PushButton};
-use crate::primitives::tokens::typography::TextRole;
 use crate::scale::px;
 
 use super::{ImportWindowView, title_block};

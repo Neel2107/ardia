@@ -1,3 +1,4 @@
+use crate::primitives::tokens::typography::TextRole;
 use ardia_theme::tokens::{SHADE, SPECULAR};
 use ardia_theme::tokens::{concentric, radius, space};
 use gpui::{
@@ -145,15 +146,14 @@ pub fn tag(title: impl Into<SharedString>, ink: &Ink) -> AnyElement {
     div()
         .flex()
         .child(
-            div()
+            TextRole::CaptionStrong
+                .apply(div())
                 .h(px(height))
                 .px(px(space::M))
                 .rounded(px(ardia_theme::tokens::capsule(height)))
                 .bg(ink.actions.button)
                 .flex()
                 .items_center()
-                .text_size(px(crate::primitives::tokens::type_size::caption()))
-                .font_weight(FontWeight::SEMIBOLD)
                 .text_color(ink.title)
                 .child(title.into()),
         )
@@ -161,12 +161,11 @@ pub fn tag(title: impl Into<SharedString>, ink: &Ink) -> AnyElement {
 }
 
 pub fn section_label(title: impl Into<SharedString>, ink: &Ink) -> AnyElement {
-    div()
+    TextRole::SupportingEmphasis
+        .apply(div())
         .h(px(18.))
         .flex()
         .items_center()
-        .text_size(px(crate::primitives::tokens::type_size::small()))
-        .font_weight(FontWeight::MEDIUM)
         .text_color(ink.subtitle)
         .child(title.into())
         .into_any_element()
@@ -278,11 +277,10 @@ pub fn option_radio(
 }
 
 fn option_title(title: &str, ink: &Ink) -> gpui::Div {
-    div()
+    TextRole::BodyEmphasis
+        .apply(div())
         .flex_1()
         .min_w_0()
-        .text_size(px(crate::primitives::tokens::type_size::body()))
-        .font_weight(FontWeight::MEDIUM)
         .text_color(ink.title)
         .child(crate::settings::rows::shown_keys(title))
 }
@@ -454,13 +452,12 @@ fn role_tile(
     })
     .child(content)
     .child(
-        div()
+        TextRole::CaptionEmphasis
+            .apply(div())
             .max_w(px(TILE_WIDTH - space::XS * 2.))
             .overflow_hidden()
             .whitespace_nowrap()
             .text_ellipsis()
-            .text_size(px(crate::primitives::tokens::type_size::caption()))
-            .font_weight(FontWeight::MEDIUM)
             .text_color(if selected { ink.title } else { ink.subtitle })
             .child(SharedString::from(title.to_owned())),
     )
@@ -538,11 +535,10 @@ pub fn option_row(
         .bg(ink.tile)
         .shadow(card_shadows(false, &ink))
         .child(
-            div()
+            TextRole::BodyEmphasis
+                .apply(div())
                 .debug_selector(move || heading)
                 .when(!stacked, |this| this.flex_1().min_w_0())
-                .text_size(px(crate::primitives::tokens::type_size::body()))
-                .font_weight(FontWeight::MEDIUM)
                 .text_color(ink.title)
                 .child(SharedString::from(title.to_owned())),
         )

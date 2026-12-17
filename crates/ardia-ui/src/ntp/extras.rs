@@ -1,3 +1,4 @@
+use crate::primitives::tokens::typography::TextRole;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -30,7 +31,6 @@ use crate::primitives::sheets::Dialog;
 use crate::primitives::theme_bridge::hsla;
 use crate::primitives::tokens::shadows;
 use crate::primitives::tokens::space;
-use crate::primitives::tokens::typography::TextRole;
 use crate::window::chrome::Chrome;
 use crate::window::layout::Rect;
 use crate::winter_icon::themed_app_icon_svg;

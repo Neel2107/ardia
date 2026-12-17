@@ -102,3 +102,20 @@ no-raw-duration crates/ardia-ui/src/window/parts.rs 1 S6 moves these onto the ar
 no-raw-duration crates/ardia-ui/src/window/saved_frame.rs 1 S6 moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/window/swipe_overlay.rs 2 S6 moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/window/switch_hold.rs 2 S6 moves these onto the ardia_theme::motion::duration scale added by S0
+no-restyle-shell crates/ardia-ui/src/content/toolbar.rs 1 the URL field is a Dia-measured PushButton::target with its own pill; it moves onto a field_box-style read-only field variant (file under active edit elsewhere)
+no-restyle-shell crates/ardia-ui/src/content/developer_bar.rs 1 the developer bar URL is a PushButton::target with mono type; it moves onto a read-only field_box variant (file under active edit elsewhere)
+no-restyle-shell crates/ardia-ui/src/sidebar/clear_divider.rs 1 divider_action waits for a PushButton ButtonKind::Link quiet size (rest/hover/pressed ink)
+no-restyle-shell crates/ardia-ui/src/sidebar/update_button.rs 1 the update pill waits for a tinted PushButton variant (fill, label role, pressed wash, glass backing)
+no-restyle-shell crates/ardia-ui/src/sidebar/tab_switcher/deck.rs 1 the switcher deck card is a PushButton::on_press carrying its rounded plate; it waits for a switcher card component built from tokens
+no-restyle-shell crates/ardia-ui/src/sidebar/tab_switcher.rs 1 the switcher list row is a PushButton::on_press with its own corner, inset and focus fill; it moves onto ListRow
+no-restyle-shell crates/ardia-ui/src/pages/components/glass.rs 2 the glass gallery builds control-glass samples on PushButton::surface to show the merge; they move onto a glass control variant
+no-local-control crates/ardia-ui/src/content/toolbar/pane.rs 1 the lock-warning badge is a closure-built clickable; it moves onto IconButton::new(..).size(..) (file under active edit elsewhere)
+no-local-control crates/ardia-ui/src/onboarding/parts.rs 2 option_radio and role_tile build radio and tile choices from option_panel; they move onto ChoiceCard with an Ink palette
+no-local-control crates/ardia-ui/src/sidebar/pinned_grid.rs 1 folder_face is a drag-surface face helper the pinned grid paints itself; the rule stays clean only with this hold (file under active edit elsewhere)
+no-local-control crates/ardia-ui/src/pages/components/sidebar.rs 1 the gallery shows pinned_grid::tile_face, a drag-surface face helper; the rule stays clean only with this hold
+no-raw-typography crates/ardia-ui/src/sidebar/tab_strip.rs 4 fade_label sizes move onto c.points(type_size::..) (file under active edit elsewhere)
+no-raw-typography crates/ardia-ui/src/sidebar/mod.rs 1 fade_label size moves onto type_size::body() (file under active edit elsewhere)
+no-raw-typography crates/ardia-ui/src/sidebar/tab_row.rs 10 fade_label title sizes move onto c.points(type_size::small()); icon glyph sizes wait for an icon-size token (file under active edit elsewhere)
+no-raw-typography crates/ardia-ui/src/sidebar/row_look.rs 1 the quiet and regular title line heights move onto TextRole line heights scaled by look.points
+no-raw-typography crates/ardia-ui/src/little_ardia/small_chrome.rs 1 the small-window title size moves onto type_size::body()
+no-raw-typography crates/ardia-ui/src/shell_widgets/tab_faces.rs 1 the tab face glyph size waits for an icon-size token

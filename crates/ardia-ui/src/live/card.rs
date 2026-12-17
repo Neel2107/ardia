@@ -1,3 +1,4 @@
+use crate::primitives::tokens::typography::TextRole;
 use std::time::Duration;
 
 use ardia_state::live::github::{CheckTone, summarize_checks};
@@ -17,7 +18,6 @@ use crate::msg::{Emit, Msg};
 use crate::primitives::controls::{ButtonKind, PushButton, action_chip, inline_action};
 use crate::primitives::shapes::Avatar;
 use crate::primitives::tokens::radius;
-use crate::primitives::tokens::typography::TextRole;
 use crate::scale::px;
 use ardia_theme::tokens::opacity;
 use ardia_theme::tokens::pill_height;

@@ -1,13 +1,11 @@
+use crate::primitives::tokens::typography::TextRole;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
 use ardia_state::settings::TabStripMode;
 use ardia_state::{BrowserState, ProfileId, TabId, WindowId};
-use gpui::{
-    AnyElement, FontWeight, IntoElement, ParentElement, ScrollHandle, Styled, div, point,
-    prelude::*,
-};
+use gpui::{AnyElement, IntoElement, ParentElement, ScrollHandle, Styled, div, point, prelude::*};
 
 use crate::msg::Msg;
 use crate::primitives::controls::{IconButton, TabControl, tooltip};
@@ -620,7 +618,8 @@ pub fn strip_count(c: &Chrome, left: usize, right: usize) -> AnyElement {
         })
         .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .child(
-            div()
+            TextRole::SupportingStrong
+                .apply(div())
                 .min_w(px(COUNT_HEIGHT))
                 .h(px(COUNT_HEIGHT))
                 .px(px(COUNT_PAD))
@@ -629,8 +628,6 @@ pub fn strip_count(c: &Chrome, left: usize, right: usize) -> AnyElement {
                 .justify_center()
                 .rounded(px(radius))
                 .bg(p.tab_hover)
-                .text_size(px(crate::primitives::tokens::type_size::small()))
-                .font_weight(FontWeight::SEMIBOLD)
                 .text_color(p.text_secondary)
                 .group_hover("strip-tab-count", move |s| s.text_color(p.text))
                 .child(count_label(hidden)),

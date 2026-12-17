@@ -1,3 +1,4 @@
+use crate::primitives::tokens::typography::TextRole;
 use std::collections::HashSet;
 
 use crate::scale::px;
@@ -5,8 +6,8 @@ use ardia_state::BookmarkId;
 use ardia_state::bookmarks::{BookmarkNode, BookmarkTree};
 use ardia_theme::tokens::{radius, space};
 use gpui::{
-    AnyElement, App, Entity, FontWeight, IntoElement, ParentElement, SharedString, Styled,
-    Subscription, Window, anchored, deferred, div, point, prelude::*,
+    AnyElement, App, Entity, IntoElement, ParentElement, SharedString, Styled, Subscription,
+    Window, anchored, deferred, div, point, prelude::*,
 };
 
 use super::BarCtx;
@@ -16,7 +17,7 @@ use crate::pages::bookmarks::{edits, model, resolved_url, tree_row};
 use crate::primitives::controls::{ButtonKind, PushButton};
 use crate::primitives::sheets::dialog_actions;
 use crate::primitives::text_input::{InputEvent, InputStyle, TextInput, focus_input};
-use crate::primitives::tokens::{SheetSize, line_height, type_size};
+use crate::primitives::tokens::SheetSize;
 use crate::window::chrome::Chrome;
 use crate::window::layout::{ARC_FIELD_GAP, ChromeLayout, Rect};
 
@@ -647,10 +648,9 @@ pub fn render_prompt(
 }
 
 fn label(text: &'static str, ctx: &BarCtx) -> AnyElement {
-    div()
+    TextRole::Caption
+        .apply(div())
         .mb(px(space::XS))
-        .text_size(px(crate::primitives::tokens::type_size::caption()))
-        .line_height(px(crate::primitives::tokens::line_height::caption()))
         .text_color(ctx.p.text_secondary)
         .child(text)
         .into_any_element()
@@ -963,11 +963,9 @@ pub fn render(
     .on_click(|_, _, cx| cx.stop_propagation())
     .child({
         let named = title.clone();
-        div()
+        TextRole::Label
+            .apply(div())
             .debug_selector(move || format!("bookmark-dialog-title:{named}"))
-            .text_size(px(type_size::body()))
-            .line_height(px(line_height::body()))
-            .font_weight(FontWeight::SEMIBOLD)
             .text_color(p.text)
             .child(title)
     })
