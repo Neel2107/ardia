@@ -345,6 +345,13 @@ impl SpringCurve {
     }
 }
 
+pub const SPLIT_MOVE_MS: u64 = 300;
+pub const SPLIT_MOVE: CubicBezier = CubicBezier::EASE_OUT_CUBIC;
+
+pub fn split_move() -> Duration {
+    crate::plugin_style::transition(millis(SPLIT_MOVE_MS))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

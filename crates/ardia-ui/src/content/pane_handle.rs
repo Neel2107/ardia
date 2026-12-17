@@ -6,9 +6,8 @@ use ardia_state::tabs::Tab;
 use ardia_state::{BrowserState, TabId};
 use ardia_theme::tokens::space;
 use gpui::{
-    Animation, AnimationExt, AnyElement, App, DispatchPhase, IntoElement, MouseExitEvent,
-    MouseMoveEvent, ParentElement, RenderOnce, SharedString, Styled, Window, canvas, div,
-    prelude::*,
+    AnyElement, App, DispatchPhase, IntoElement, MouseExitEvent, MouseMoveEvent, ParentElement,
+    RenderOnce, SharedString, Styled, Window, canvas, div, prelude::*,
 };
 
 use crate::content::pane_drag::PaneDragSource;
@@ -17,7 +16,8 @@ use crate::content::toolbar::{
     pane_owns_incognito, toolbar_width,
 };
 use crate::msg::{Emit, Msg};
-use crate::primitives::tokens::hover_fade;
+use crate::primitives::controls::hover_fill_tween;
+use crate::primitives::tokens::Tween;
 use crate::scale::px;
 use crate::window::chrome::Chrome;
 use crate::window::layout::Rect;
@@ -270,12 +270,7 @@ fn pane_handle(
                         plate,
                         hud_radius(HudShape::Capsule, diameter),
                     )
-                })
-                .with_animation(
-                    SharedString::from(format!("pane-handle-appear:{}", tab.id)),
-                    Animation::new(hover_fade::show()),
-                    |plate, appear| plate.opacity(appear),
-                ),
+                }),
         );
     Some(handle.into_any_element())
 }
@@ -301,14 +296,31 @@ impl RenderOnce for PaneHandles {
         let reported = hovered
             .as_ref()
             .and_then(|tab| self.watched.iter().position(|(watched, _)| watched == tab));
-        let shown = self.handles.into_iter().filter_map(|(tab, handle)| {
+        let now = crate::sidebar::motion_clock::now();
+        let mut fading = false;
+        let mut shown = Vec::new();
+        for (tab, handle) in self.handles {
             let drag = handle_drag(
                 &tab,
                 pane_drag.as_ref().map(|drag| (&drag.tab, drag.source)),
                 other_drag,
             );
-            handle_visible(hovered.as_ref() == Some(&tab), drag).then_some(handle)
-        });
+            let visible = handle_visible(hovered.as_ref() == Some(&tab), drag);
+            let key = SharedString::from(format!("pane-handle-fade:{tab}"));
+            let fade = window.use_keyed_state(key, cx, |_, _| Tween::at(0.0));
+            let instant = drag == HandleDrag::Other || !crate::content::split_view::animates();
+            let opacity = fade.update(cx, |fade, _| {
+                hover_fill_tween(fade, visible, instant, now);
+                fading |= fade.running(now);
+                fade.value(now)
+            });
+            if visible || opacity > 0.0 {
+                shown.push(div().absolute().size_full().opacity(opacity).child(handle));
+            }
+        }
+        if fading {
+            window.request_animation_frame();
+        }
         div()
             .absolute()
             .left_0()
