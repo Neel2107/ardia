@@ -49,6 +49,7 @@ impl Gallery {
             .child(self.checkboxes(p, cx))
             .child(self.radios(p, cx))
             .child(self.segments(p, cx))
+            .child(reveals(p))
     }
 
     pub(super) fn inputs(&mut self, p: &Palette, cx: &mut Context<Self>) -> Div {
@@ -330,6 +331,47 @@ enum FieldMode {
     Plain,
     Secure,
     Multiline,
+}
+
+fn reveals(p: &Palette) -> Div {
+    use crate::primitives::list::{Row as ListItem, group as card_group, row_metrics};
+    use crate::primitives::reveal_highlight::{RevealFit, reveal_highlight};
+    let card = card_group(
+        p,
+        [
+            ListItem::new("gallery-reveal-row", p)
+                .title("Revealed row")
+                .description("Tints inside its own card")
+                .reveal(1.0)
+                .into_any_element(),
+            ListItem::new("gallery-reveal-plain", p)
+                .title("Plain row")
+                .into_any_element(),
+        ],
+    );
+    let field = reveal_highlight(
+        stack().child(caption(p, "Revealed field")).child(
+            div()
+                .h(px(row_metrics::MIN_HEIGHT))
+                .rounded(px(radius::card()))
+                .bg(p.group_fill),
+        ),
+        RevealFit::Around {
+            corner: radius::card(),
+        },
+        1.0,
+        p,
+    );
+    group(
+        p,
+        "Reveal highlight",
+        "Search results light the setting they open",
+        stack()
+            .debug_selector(|| "gallery-reveal".into())
+            .gap(px(space::XXL))
+            .child(card)
+            .child(field),
+    )
 }
 
 impl Fields {

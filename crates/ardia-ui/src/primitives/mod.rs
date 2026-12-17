@@ -24,6 +24,7 @@ pub mod pixel_snap;
 pub mod pop_up_menu;
 pub mod presence;
 pub mod retired_images;
+pub mod reveal_highlight;
 pub mod shapes;
 pub mod sheets;
 pub mod site_icons;
