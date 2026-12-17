@@ -84,7 +84,11 @@ impl PaneBadges {
         let incognito = self.incognito.then(|| {
             badge("url-incognito", left, "Incognito")
                 .a11y(crate::primitives::a11y::Role::Group, "Incognito")
-                .child(icon(Icon::Incognito, height.min(12.), ink.secondary))
+                .child(icon(
+                    Icon::Incognito,
+                    height.min(crate::primitives::tokens::icon_size::L),
+                    ink.secondary,
+                ))
                 .into_any_element()
         });
         let warning = self.warning.then(|| {
@@ -101,11 +105,22 @@ impl PaneBadges {
             });
             let site = Msg::TogglePopover(Popover::SiteControls);
             let messages = focus.into_iter().chain([site]).collect();
-            badge("url-lock", if self.incognito { 0. } else { left }, title)
-                .a11y_button(title)
-                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                .on_click(send_all(c.emit, messages))
-                .child(icon(Icon::LockWarning, height.min(12.), color))
+            div()
+                .flex_none()
+                .ml(px(if self.incognito { 0. } else { left }))
+                .child(
+                    IconButton::new("url-lock", Icon::LockWarning, c.p)
+                        .selector("url-lock")
+                        .square(
+                            LOCK_WIDTH.min(height),
+                            crate::primitives::tokens::radius::badge(),
+                        )
+                        .glyph(height.min(crate::primitives::tokens::icon_size::L))
+                        .color(color)
+                        .fills(ink.hover, ink.pressed)
+                        .tooltip(title, c.p)
+                        .on_click(send_all(c.emit, messages)),
+                )
                 .into_any_element()
         });
         incognito.into_iter().chain(warning)

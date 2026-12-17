@@ -9,7 +9,7 @@ use ardia_state::omnibox::url::display_url;
 use ardia_state::tabs::Tab;
 use ardia_state::{TabId, WindowId};
 use gpui::{
-    AnyElement, App, Bounds, DevicePixels, FontWeight, ForeignWindowShade, IntoElement, NativeView,
+    AnyElement, App, Bounds, DevicePixels, ForeignWindowShade, IntoElement, NativeView,
     ParentElement, Pixels, SharedString, Styled, Window, canvas, div, prelude::*, relative,
 };
 
@@ -849,11 +849,10 @@ pub fn placeholder(c: &Chrome, tab: &Tab, corners: SlotCorners) -> AnyElement {
         })
         .child(render_favicon(&c.favicon(tab), 32., p))
         .child(
-            div()
+            crate::primitives::tokens::typography::TextRole::Title
+                .apply(div())
                 .max_w(px(520.))
                 .px(px(space::XXXL))
-                .text_size(px(crate::primitives::tokens::type_size::title()))
-                .font_weight(FontWeight::SEMIBOLD)
                 .text_color(p.text)
                 .truncate()
                 .child(tab_title(tab)),

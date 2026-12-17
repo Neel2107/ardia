@@ -881,7 +881,7 @@ pub fn page_full_screen(browser: &Browser, cx: &mut TestAppContext, tab: &TabId,
     for _ in 0..3 {
         browser.redraw(cx);
         cx.executor()
-            .advance_clock(crate::window::page_full_screen::DRAW_WAIT);
+            .advance_clock(crate::window::page_full_screen::DRAW_TIMEOUT);
     }
     cx.run_until_parked();
     browser.redraw(cx);

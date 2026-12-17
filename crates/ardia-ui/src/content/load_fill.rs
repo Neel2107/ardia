@@ -1,6 +1,7 @@
 use std::time::{Duration, Instant};
 
 use crate::primitives::gradient_fill::gradient_fill;
+use crate::primitives::tokens::{duration, ease};
 use crate::scale::px;
 use crate::sidebar::motion_clock;
 use gpui::{
@@ -27,16 +28,16 @@ pub const GLOW: [(f32, f32); 8] = [
     (1.0, 0.7),
 ];
 pub const CORNER_TAPER: [f32; 5] = [0.09, 0.28, 0.52, 0.76, 0.96];
-pub const LASTING_AFTER: Duration = Duration::from_millis(150);
-pub const PULSE_WAIT: Duration = Duration::from_millis(1000);
+pub const LASTING_AFTER: Duration = duration::BASE;
+pub const PULSE_QUIET: Duration = Duration::from_millis(1000);
 pub const PULSE_STEP: f32 = 0.025;
 pub const PULSE_PERIOD: Duration = Duration::from_millis(1800);
 pub const PULSE_LOW: f32 = 0.87;
-pub const SHOW: Duration = Duration::from_millis(200);
-pub const PROGRESS: Duration = Duration::from_millis(250);
-pub const FINISH: Duration = Duration::from_millis(300);
-pub const HOLD: Duration = Duration::from_millis(200);
-pub const HIDE: Duration = Duration::from_millis(250);
+pub const SHOW: Duration = duration::MEDIUM;
+pub const PROGRESS: Duration = duration::SLOW;
+pub const FINISH: Duration = duration::SLOWER;
+pub const HOLD: Duration = duration::MEDIUM;
+pub const HIDE: Duration = duration::SLOW;
 
 pub type Stop = (f32, f32);
 
@@ -122,7 +123,7 @@ pub fn centred_fade(edge_share: f32) -> Vec<Stop> {
 }
 
 pub fn pulse_since(since: Instant, now: Instant) -> f32 {
-    let start = since + PULSE_WAIT;
+    let start = since + PULSE_QUIET;
     if now < start {
         return 0.0;
     }
@@ -246,16 +247,6 @@ pub fn stop_at(stops: &[Stop], at: f32) -> f32 {
     stops.last().map_or(0.0, |last| last.1)
 }
 
-pub fn ease_enter(t: f32) -> f32 {
-    let t = t.clamp(0.0, 1.0);
-    1.0 - (1.0 - t).powi(3)
-}
-
-pub fn ease_exit(t: f32) -> f32 {
-    let t = t.clamp(0.0, 1.0);
-    t * t
-}
-
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Glide {
     from: f32,
@@ -288,9 +279,9 @@ impl Glide {
         }
         let t = (elapsed - self.delay).as_secs_f32() / self.duration.as_secs_f32();
         let eased = if self.exit {
-            ease_exit(t)
+            ease::in_quad(t)
         } else {
-            ease_enter(t)
+            ease::out_cubic(t)
         };
         self.from + (self.to - self.from) * eased
     }
@@ -798,7 +789,7 @@ mod tests {
         let mut fill = LoadFill::new(t0);
         fill.sync(true, 0.4, 500.0, t0, false);
         fill.sync(true, 0.4, 500.0, t0 + LASTING_AFTER, false);
-        let quiet = t0 + LASTING_AFTER + PULSE_WAIT;
+        let quiet = t0 + LASTING_AFTER + PULSE_QUIET;
         assert_eq!(fill.pulse(quiet), 0.0);
         let peak = quiet + PULSE_PERIOD / 2;
         assert!((fill.pulse(peak) - 1.0).abs() < 1e-3);

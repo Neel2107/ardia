@@ -27,7 +27,7 @@ pub fn find_font() -> f32 {
     crate::primitives::tokens::type_size::title()
 }
 pub const FIND_PLACEHOLDER: &str = "Find on Page";
-pub const FIND_APPEAR: Duration = Duration::from_millis(150);
+pub const FIND_APPEAR: Duration = crate::primitives::tokens::duration::BASE;
 pub const FIND_APPEAR_RISE: f32 = 6.0;
 const BUTTON_BOX: f32 = icon_button::L.box_size;
 const INLINE_WIDTH: f32 = 264.;

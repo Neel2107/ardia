@@ -30,8 +30,8 @@ pub const ICON_CONFIRMED: f32 = 34.0;
 pub const LIST_WIDTH: f32 = 200.0;
 pub const LIST_PAD: f32 = space::M;
 pub const LIST_FAVICON: f32 = ardia_theme::layout::sidebar::ROW_FAVICON;
-pub const LIST_IDLE: Duration = Duration::from_millis(300);
-pub const SWIPE_DISMISS_DELAY: Duration = Duration::from_millis(120);
+pub const LIST_IDLE: Duration = duration::SLOWER;
+pub const SWIPE_DISMISS_SETTLE: Duration = Duration::from_millis(120);
 pub const LIST_MAX: usize = 15;
 pub const SNAPPY: Spring = Spring::SPLIT_SIZE;
 pub const PILL_SPRING: Spring = Spring::PILL;
@@ -483,7 +483,7 @@ impl SwipeOverlay {
                 self.x = CAPSULE_INSET;
                 self.set_confirmed(true, &mut out, now);
                 out.commit = Some(self.commit(&event.tab, direction, None));
-                self.dismiss(SWIPE_DISMISS_DELAY, &mut out, now);
+                self.dismiss(SWIPE_DISMISS_SETTLE, &mut out, now);
                 return out;
             }
             SwipePhase::Cancelled => {

@@ -9,7 +9,7 @@ pub const PINCH_LARGEST: f32 = 1.04;
 pub const SWIPE_DISTANCE: f32 = 120.0;
 pub const SWIPE_VELOCITY: f32 = 600.0;
 pub const SWIPE_FADE_OVER: f32 = 280.0;
-pub const SWIPE_LEAVE: Duration = Duration::from_millis(140);
+pub const SWIPE_LEAVE: Duration = ardia_theme::motion::duration::BASE;
 pub const SETTLE_SPRING: Spring = Spring::SPLIT_SIZE;
 pub const REST_DISPLACEMENT: f32 = 0.001;
 pub const SPREAD_STARTS: f32 = 0.0001;
@@ -359,7 +359,7 @@ mod tests {
             s.on_swipe(&swipe(SwipePhase::Swipe, 0.0), false, false, now),
             SwipeOutcome::None
         );
-        let mid = s.offset(now + Duration::from_millis(70));
+        let mid = s.offset(now + SWIPE_LEAVE / 2);
         assert!((mid - SWIPE_FADE_OVER / 2.0).abs() < 1.0);
         assert!(!s.left(now + Duration::from_millis(100)));
         assert!(s.left(now + SWIPE_LEAVE));

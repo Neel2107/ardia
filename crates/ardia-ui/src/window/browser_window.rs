@@ -96,6 +96,9 @@ struct DockSlide {
 
 pub const PAGE_FOCUS_RESTORE_WINDOW: Duration = Duration::from_secs(1);
 pub const PAGE_FOCUS_RETRY: Duration = Duration::from_millis(50);
+const PAGE_DRAW_POLL: Duration = Duration::from_millis(16);
+const UNCOVER_POLL: Duration = Duration::from_millis(100);
+const FULL_SCREEN_RESTORE_POLL: Duration = Duration::from_millis(250);
 const VIEWPORT_PROMPT_ROOM: f32 = 480.0;
 
 thread_local! {
@@ -3951,7 +3954,7 @@ impl BrowserWindowView {
         }
         let task = cx.spawn(async move |this, cx| {
             cx.background_executor()
-                .timer(glow_left + switch_redraw::MOTION_END_SLACK)
+                .timer(glow_left + switch_redraw::MOTION_END_GUARD)
                 .await;
             let _ = this.update(cx, |view, cx| {
                 view.glow_end_task = None;
@@ -4162,7 +4165,7 @@ impl BrowserWindowView {
     }
 
     fn cover_then_toggle(&mut self, on: bool, window: &mut Window, cx: &mut Context<Self>) {
-        use crate::window::page_full_screen::{CoverOutcome, Covers, DRAW_WAIT, page_drew};
+        use crate::window::page_full_screen::{CoverOutcome, Covers, DRAW_TIMEOUT, page_drew};
         let tabs: Vec<TabId> = self
             .visible_tabs()
             .iter()
@@ -4201,13 +4204,15 @@ impl BrowserWindowView {
                             if page_drew(drawn, on, pixels) {
                                 break;
                             }
-                            executor.timer(std::time::Duration::from_millis(16)).await;
+                            executor.timer(PAGE_DRAW_POLL).await;
                         }
                     }
                 };
-                let waited =
-                    futures::future::select(Box::pin(probing), Box::pin(executor.timer(DRAW_WAIT)))
-                        .await;
+                let waited = futures::future::select(
+                    Box::pin(probing),
+                    Box::pin(executor.timer(DRAW_TIMEOUT)),
+                )
+                .await;
                 if matches!(waited, futures::future::Either::Right(_)) {
                     ardia_telemetry::counts::add_for(
                         draw_consent.as_ref(),
@@ -4293,16 +4298,14 @@ impl BrowserWindowView {
     }
 
     fn lift_covers(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        use crate::window::page_full_screen::UNCOVER_AFTER_DRAW;
+        use crate::window::page_full_screen::UNCOVER_SETTLE;
         let Some(covers) = self.covers.clone() else {
             return;
         };
         let transitions = self.host.window_transitions(&self.window_id);
         if !covers.lifts(transitions, motion_clock::now()) {
             self.uncover_tick = Some(cx.spawn_in(window, async move |view, cx| {
-                cx.background_executor()
-                    .timer(std::time::Duration::from_millis(100))
-                    .await;
+                cx.background_executor().timer(UNCOVER_POLL).await;
                 let _ = view.update(cx, |_, cx| cx.notify());
             }));
             return;
@@ -4314,7 +4317,7 @@ impl BrowserWindowView {
             for (tab, _) in &covers.tabs {
                 let _ = host.page_draw_state(tab.clone()).await;
             }
-            cx.background_executor().timer(UNCOVER_AFTER_DRAW).await;
+            cx.background_executor().timer(UNCOVER_SETTLE).await;
             for (tab, cover) in covers.tabs {
                 host.uncover_page(tab, cover, true);
             }
@@ -4347,7 +4350,7 @@ impl BrowserWindowView {
         if cx.global::<FullScreenRestore>().busy() {
             self.restore_tick = Some(cx.spawn_in(window, async move |view, cx| {
                 cx.background_executor()
-                    .timer(std::time::Duration::from_millis(250))
+                    .timer(FULL_SCREEN_RESTORE_POLL)
                     .await;
                 let _ = view.update(cx, |_, cx| cx.notify());
             }));

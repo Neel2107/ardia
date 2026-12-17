@@ -12,7 +12,7 @@ pub enum Curve {
     Linear,
 }
 
-pub const DOCK_SLIDE_MS: u64 = 200;
+pub const DOCK_SLIDE_MS: u64 = ardia_theme::motion::duration::MEDIUM.as_millis() as u64;
 pub const PEEK_IN: Duration = Duration::from_millis(PEEK_IN_MS);
 pub const PEEK_MOVE: (Duration, Curve) = (PEEK_IN, Curve::EaseOut);
 

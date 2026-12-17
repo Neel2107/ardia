@@ -11,7 +11,7 @@ use crate::host::UiHost;
 use crate::window::browser_window::BrowserWindowView;
 
 pub const APP_SAVES_FRAMES: bool = cfg!(target_os = "windows");
-const SAVE_DELAY: Duration = Duration::from_millis(250);
+const SAVE_DEBOUNCE: Duration = Duration::from_millis(250);
 
 type Unsaved = (Arc<dyn UiHost>, (Frame, bool));
 
@@ -93,7 +93,7 @@ pub fn watch(
         note(&host, &id, placed);
         let id = id.clone();
         let save_later = cx.spawn(async move |_, cx| {
-            cx.background_executor().timer(SAVE_DELAY).await;
+            cx.background_executor().timer(SAVE_DEBOUNCE).await;
             flush(&id);
         });
         drop(timer.replace(save_later));

@@ -1062,6 +1062,7 @@ pub enum BadgeSize {
     Xs,
     S,
     M,
+    L,
 }
 
 impl BadgeSize {
@@ -1074,6 +1075,14 @@ impl BadgeSize {
             ),
             BadgeSize::S => (14.0, TypeSize::Badge, FontWeight::BOLD),
             BadgeSize::M => (18.0, TypeSize::Tiny, FontWeight::SEMIBOLD),
+            BadgeSize::L => (20.0, TypeSize::Small, FontWeight::NORMAL),
+        }
+    }
+
+    pub const fn padding(self) -> f32 {
+        match self {
+            BadgeSize::L => space::M,
+            BadgeSize::Xs | BadgeSize::S | BadgeSize::M => space::XS,
         }
     }
 }
@@ -1915,6 +1924,27 @@ mod tests {
             assert_eq!(Badge::new("1", &p).small().corner(), 7.0);
         }
         assert_eq!(BADGE_RING_WIDTH, 1.0);
+    }
+
+    #[test]
+    fn a_large_badge_leads_with_an_icon_at_its_text_size() {
+        assert_eq!(
+            BadgeSize::L.metrics(),
+            (20.0, TypeSize::Small, FontWeight::NORMAL)
+        );
+        assert_eq!(BadgeSize::L.padding(), space::M);
+        assert_eq!(BadgeSize::M.padding(), space::XS);
+        for p in palettes() {
+            assert_eq!(Badge::new("Incognito", &p).glyph(), None);
+            let badge = Badge::new("Incognito", &p)
+                .size(BadgeSize::L)
+                .icon(Icon::Incognito);
+            assert_eq!(
+                badge.glyph(),
+                Some((Icon::Incognito, TypeSize::Small.points()))
+            );
+            assert_eq!(badge.corner(), 10.0);
+        }
     }
 
     #[test]

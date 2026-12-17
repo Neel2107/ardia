@@ -46,7 +46,7 @@ use small_chrome::{
 };
 
 pub(crate) const WINDOW_TITLE: &str = "Little Ardia";
-pub const COPIED_FOR: std::time::Duration = std::time::Duration::from_millis(1400);
+pub const COPIED_TIMEOUT: std::time::Duration = std::time::Duration::from_millis(1400);
 pub const LITTLE_ARDIA_TOP_RADIUS: f32 = 6.0;
 
 pub struct LittleBarState {
@@ -1024,7 +1024,7 @@ impl LittleArdiaWindowView {
         }
         self.copy_url(cx);
         self.copied = Some(cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(COPIED_FOR).await;
+            cx.background_executor().timer(COPIED_TIMEOUT).await;
             let _ = this.update(cx, |view, cx| {
                 view.copied = None;
                 cx.notify();

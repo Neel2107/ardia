@@ -841,7 +841,7 @@ fn pane_drag_ends_when_released_outside_or_hidden(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn page_full_screen_covers_draw_probes_and_private_windows(cx: &mut TestAppContext) {
-    let draw_wait = crate::window::page_full_screen::DRAW_WAIT;
+    let draw_wait = crate::window::page_full_screen::DRAW_TIMEOUT;
     let (b, tab) = open_tab(cx);
     b.host.hold_covers();
     page_fs(&b, cx, &tab, true);
