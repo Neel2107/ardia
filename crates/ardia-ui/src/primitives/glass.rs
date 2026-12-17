@@ -157,14 +157,6 @@ pub fn liquid_glass_shell(corner: f32, tint: gpui::Hsla) -> Div {
         )
 }
 
-pub fn glass_surface_on(
-    el: gpui::Stateful<gpui::Div>,
-    role: GlassRole,
-    tint: gpui::Hsla,
-) -> gpui::Stateful<gpui::Div> {
-    el.glass_surface(role.style(tint))
-}
-
 pub fn glass_surface_styled(
     el: gpui::Stateful<gpui::Div>,
     style: gpui::GlassSurfaceStyle,

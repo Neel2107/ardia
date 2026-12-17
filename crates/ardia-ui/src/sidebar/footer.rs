@@ -13,12 +13,14 @@ use gpui::{
 
 use crate::chrome_slots::SlotId;
 use crate::msg::{MenuTarget, Msg};
+use crate::popovers::downloads::ButtonSpot;
 use crate::primitives::controls::EmptyDrag;
 use crate::sidebar::header::{
     DOWNLOADS_SIZE, downloads_button, downloads_in_footer, footer_downloads_inset, has_downloads,
     window_drag,
 };
 use crate::sidebar::pager::with_pager;
+use crate::sidebar::update_button;
 use crate::window::chrome::Chrome;
 
 pub const SWITCHER_ICON_CELL: f32 = 26.0;
@@ -372,8 +374,8 @@ pub fn dots_shown(c: &Chrome) -> bool {
         && c.window.kind != WindowKind::Incognito
 }
 
-pub fn footer_update_fit(c: &Chrome) -> crate::sidebar::update_button::Fit {
-    use crate::sidebar::update_button::Fit;
+pub fn footer_update_fit(c: &Chrome) -> update_button::Fit {
+    use update_button::Fit;
     let dots = if dots_shown(c) {
         c.state.profile_order.len() as f32 * switcher_cell(false)
     } else {
@@ -387,10 +389,10 @@ pub fn footer_side_room(c: &Chrome) -> f32 {
     footer_side_room_for(c, footer_update_fit(c))
 }
 
-fn footer_side_room_for(c: &Chrome, fit: crate::sidebar::update_button::Fit) -> f32 {
+fn footer_side_room_for(c: &Chrome, fit: update_button::Fit) -> f32 {
     let downloads = has_downloads(c) && downloads_in_footer(c);
     let update = if in_footer_update(c) {
-        crate::sidebar::update_button::slot(c, fit)
+        update_button::slot(c, fit)
     } else {
         0.0
     };
@@ -403,7 +405,7 @@ fn footer_side_room_for(c: &Chrome, fit: crate::sidebar::update_button::Fit) -> 
 }
 
 fn in_footer_update(c: &Chrome) -> bool {
-    downloads_in_footer(c) && crate::sidebar::update_button::pending(c).is_some()
+    downloads_in_footer(c) && update_button::pending(c).is_some()
 }
 
 fn dots(c: &Chrome, side_room: f32, position: f32) -> AnyElement {
@@ -830,18 +832,12 @@ fn stock_footer(c: &Chrome, position: f32) -> Option<AnyElement> {
                         .h(px(DOWNLOADS_SIZE))
                         .flex()
                         .items_center()
-                        .gap(px(crate::sidebar::update_button::GAP))
+                        .gap(px(update_button::GAP))
                         .when(footer_downloads, |this| {
-                            this.child(downloads_button(
-                                c,
-                                crate::popovers::downloads::ButtonSpot::Footer,
-                            ))
+                            this.child(downloads_button(c, ButtonSpot::Footer))
                         })
                         .when(footer_update, |this| {
-                            this.children(crate::sidebar::update_button::update_button(
-                                c,
-                                footer_update_fit(c),
-                            ))
+                            this.children(update_button::update_button(c, footer_update_fit(c)))
                         }),
                 )
             })
