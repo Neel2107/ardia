@@ -434,6 +434,7 @@ impl RenderOnce for Slider {
         let contained = self.contained;
         let value = self.value;
         let recorded = Rc::clone(&track);
+        let drag_track = Rc::clone(&track);
         let pressed = self.on_change.clone();
         let dragged = self.on_change.clone();
         let keyed = self.on_change.clone();
@@ -444,7 +445,7 @@ impl RenderOnce for Slider {
         let ring = focus.as_ref().is_some_and(|focus| focus.is_focused(window));
         let accent = self.p.form_accent;
         let keyboard = focus.is_some();
-        let slider = div()
+        div()
             .id(self.id)
             .when_some(self.keyboard, |this, (label, shown)| {
                 let nudge = |by: i32| {
@@ -485,38 +486,47 @@ impl RenderOnce for Slider {
             .flex()
             .items_center()
             .cursor_pointer()
-            .child(
-                canvas(move |bounds, _, _| recorded.set(bounds), |_, _, _, _| {})
-                    .absolute()
-                    .size_full(),
-            )
+            .when(contained, |this| this.px(px(knob / 2.)))
             .child(
                 div()
-                    .h(px(4.))
+                    .relative()
                     .w_full()
-                    .rounded_full()
-                    .bg(self.p.switch_off),
-            )
-            .child(
-                div()
-                    .absolute()
-                    .left_0()
-                    .h(px(4.))
-                    .w(relative(self.value))
-                    .rounded_full()
-                    .bg(self.p.form_accent),
-            )
-            .child(
-                div()
-                    .absolute()
-                    .left(relative(self.value))
-                    .ml(px(-knob / 2.))
-                    .size(px(knob))
-                    .rounded_full()
-                    .bg(self.p.knob)
-                    .border(px(0.5))
-                    .border_color(self.p.knob_border)
-                    .shadow(vec![shadow(self.p.shadow.opacity(0.6), 1., 2.5)]),
+                    .h_full()
+                    .flex()
+                    .items_center()
+                    .child(
+                        canvas(move |bounds, _, _| recorded.set(bounds), |_, _, _, _| {})
+                            .absolute()
+                            .size_full(),
+                    )
+                    .child(
+                        div()
+                            .h(px(4.))
+                            .w_full()
+                            .rounded_full()
+                            .bg(self.p.switch_off),
+                    )
+                    .child(
+                        div()
+                            .absolute()
+                            .left_0()
+                            .h(px(4.))
+                            .w(relative(self.value))
+                            .rounded_full()
+                            .bg(self.p.form_accent),
+                    )
+                    .child(
+                        div()
+                            .absolute()
+                            .left(relative(self.value))
+                            .ml(px(-knob / 2.))
+                            .size(px(knob))
+                            .rounded_full()
+                            .bg(self.p.knob)
+                            .border(px(0.5))
+                            .border_color(self.p.knob_border)
+                            .shadow(vec![shadow(self.p.shadow.opacity(0.6), 1., 2.5)]),
+                    ),
             )
             .when(ring, |this| this.child(focus_ring(accent, 10., false)))
             .on_mouse_down(
@@ -544,24 +554,16 @@ impl RenderOnce for Slider {
                     return;
                 }
                 if let Some(handler) = &dragged {
+                    let bounds = drag_track.get();
                     let value = slider_value(
                         f32::from(event.event.position.x),
-                        f32::from(event.bounds.left()),
-                        f32::from(event.bounds.size.width),
+                        f32::from(bounds.left()),
+                        f32::from(bounds.size.width),
                         steps,
                     );
                     handler(value, window, cx);
                 }
-            });
-        if contained {
-            div()
-                .w_full()
-                .px(px(knob / 2.))
-                .child(slider)
-                .into_any_element()
-        } else {
-            slider.into_any_element()
-        }
+            })
     }
 }
 
