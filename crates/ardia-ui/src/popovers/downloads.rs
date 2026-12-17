@@ -3,7 +3,9 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use crate::primitives::a11y::Accessible;
-use crate::primitives::tokens::Curve;
+use crate::primitives::list;
+use crate::primitives::tokens::typography::TextRole;
+use crate::primitives::tokens::{Curve, duration, opacity};
 use crate::scale::px;
 use ardia_engine::DownloadCommand;
 use ardia_state::downloads::{Download, DownloadState};
@@ -11,8 +13,7 @@ use ardia_state::windows::Popover;
 use ardia_state::{Action, WindowId};
 use ardia_theme::layout::panel;
 use gpui::{
-    AnyElement, FontWeight, IntoElement, ParentElement, Pixels, Point, SharedString, Styled, div,
-    prelude::*,
+    AnyElement, IntoElement, ParentElement, Pixels, Point, SharedString, Styled, div, prelude::*,
 };
 use gpui::{PathBuilder, canvas};
 
@@ -311,9 +312,8 @@ fn row(c: &Chrome, download: &Download) -> AnyElement {
                 .flex()
                 .flex_col()
                 .child(
-                    div()
-                        .text_size(px(crate::primitives::tokens::type_size::body()))
-                        .line_height(px(crate::primitives::tokens::line_height::body()))
+                    TextRole::Body
+                        .apply(div())
                         .text_color(if exists { p.text } else { p.text_secondary })
                         .when(!exists, |this| this.line_through())
                         .truncate()
@@ -326,7 +326,7 @@ fn row(c: &Chrome, download: &Download) -> AnyElement {
                             .mb(px(space::XXS))
                             .child(progress_bar(
                                 progress.max(PROGRESS_MIN),
-                                p.progress_track.opacity(0.4),
+                                p.progress_track.opacity(opacity::DIMMED),
                                 if download.paused {
                                     p.text_tertiary
                                 } else {
@@ -336,9 +336,8 @@ fn row(c: &Chrome, download: &Download) -> AnyElement {
                     )
                 })
                 .child(
-                    div()
-                        .text_size(px(crate::primitives::tokens::type_size::caption()))
-                        .line_height(px(crate::primitives::tokens::line_height::caption()))
+                    TextRole::Caption
+                        .apply(div())
                         .font_features(crate::primitives::fade_label::tabular_digits())
                         .text_color(if blocked {
                             p.destructive
@@ -620,9 +619,9 @@ pub fn anchor(c: &Chrome) -> (f32, f32) {
     (placed.left, placed.top.unwrap_or(c.layout.header))
 }
 
-pub const OPEN_MS: f32 = 150.0;
-pub const CLOSE_MS: f32 = 100.0;
-pub const FLIGHT_MS: f32 = 400.0;
+pub const OPEN_MS: f32 = duration::ms(duration::BASE);
+pub const CLOSE_MS: f32 = duration::ms(duration::FAST);
+pub const FLIGHT_MS: f32 = duration::ms(duration::LONG);
 pub const ARROW_WIDTH: f32 = 20.0;
 const FLIGHT_ICON: f32 = 44.0;
 const FLIGHT_ARC: f32 = 90.0;
@@ -972,10 +971,9 @@ pub fn downloads(c: &Chrome, appear: f32, closes_on_outside_press: bool) -> AnyE
         .flex()
         .items_center()
         .child(
-            div()
+            TextRole::CaptionStrong
+                .apply(div())
                 .flex_1()
-                .text_size(px(crate::primitives::tokens::type_size::caption()))
-                .font_weight(FontWeight::SEMIBOLD)
                 .text_color(p.text_secondary)
                 .child(crate::i18n::t("RECENT DOWNLOADS")),
         )
@@ -994,15 +992,7 @@ pub fn downloads(c: &Chrome, appear: f32, closes_on_outside_press: bool) -> AnyE
             ))
         });
     let list = if items.is_empty() {
-        div()
-            .h(px(panel::ROW_HEIGHT))
-            .px(px(panel::INSET))
-            .flex()
-            .items_center()
-            .text_size(px(crate::primitives::tokens::type_size::body()))
-            .text_color(p.text_secondary)
-            .child(crate::i18n::t("No downloads yet"))
-            .into_any_element()
+        list::empty_line("No downloads yet", p).into_any_element()
     } else {
         let key = list_key(&c.window.id);
         let handle = virtual_list::scroll_handle(key.clone());

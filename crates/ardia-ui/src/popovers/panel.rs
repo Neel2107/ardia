@@ -1,13 +1,14 @@
 use ardia_theme::layout::panel;
-use ardia_theme::tokens::{TypeSize, radius};
+use ardia_theme::tokens::radius;
 use gpui::{
-    AnyElement, App, ClickEvent, ElementId, FontWeight, Hsla, IntoElement, ParentElement,
-    SharedString, Styled, Window, div,
+    AnyElement, App, ClickEvent, ElementId, Hsla, IntoElement, ParentElement, SharedString, Styled,
+    Window, div,
 };
 
 use crate::look::Palette;
 use crate::primitives::controls::{ButtonKind, PUSH_HEIGHT, PopUp, PushButton};
 use crate::primitives::icons::{Icon, icon};
+use crate::primitives::tokens::typography::TextRole;
 use crate::scale::px;
 
 pub const PILL_HEIGHT: f32 = PUSH_HEIGHT;
@@ -48,13 +49,11 @@ pub fn header(
                 .child(glyph),
         )
         .child(
-            div()
+            TextRole::Label
+                .apply(div())
                 .flex_1()
                 .min_w_0()
                 .truncate()
-                .text_size(px(TypeSize::Body.points()))
-                .line_height(px(TypeSize::Body.line_height()))
-                .font_weight(FontWeight::SEMIBOLD)
                 .text_color(p.text)
                 .child(title.into()),
         )

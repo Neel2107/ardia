@@ -2,10 +2,10 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use ardia_theme::layout::panel;
-use ardia_theme::tokens::{popover_width, radius, space};
+use ardia_theme::tokens::{card_brand, popover_width, radius, space};
 use gpui::{
     AnyElement, App, ClickEvent, ElementId, FontWeight, Hsla, Image, IntoElement, ParentElement,
-    SharedString, Styled, Window, div, img, prelude::*, rgb,
+    SharedString, Styled, Window, div, img, prelude::*,
 };
 
 use crate::icon_picker::symbols::{SymbolWeight, symbol};
@@ -18,6 +18,7 @@ use crate::primitives::controls::{
 use crate::primitives::icons::Icon;
 use crate::primitives::list::ListRow;
 use crate::primitives::shapes::{IconTile, IconTileSize};
+use crate::primitives::tokens::typography::TextRole;
 use crate::primitives::tokens::{line_height, type_size};
 use crate::scale::px;
 use crate::window::chrome::Chrome;
@@ -41,7 +42,7 @@ pub const DEVICE_CHOOSER_WIDTH: f32 = popover_width::M;
 pub const ENGINE_OFFER_WIDTH: f32 = popover_width::S;
 pub const HIDDEN_ELEMENTS_WIDTH: f32 = popover_width::L;
 pub const ZOOM_WIDTH: f32 = 236.0;
-pub const UNAVAILABLE_OPACITY: f32 = 0.4;
+pub const UNAVAILABLE_OPACITY: f32 = ardia_theme::tokens::opacity::DIMMED;
 pub const PANEL_CLOSE_OFFSET: f32 = panel::INSET - (PANEL_CLOSE_BOX - PANEL_CLOSE_GLYPH) / 2.0;
 
 pub fn caution() -> Hsla {
@@ -50,32 +51,34 @@ pub fn caution() -> Hsla {
 
 pub struct CardBadge {
     pub label: &'static str,
-    pub fill: u32,
+    pub fill: ardia_theme::RgbaColor,
 }
 
 pub fn card_badge(network: &str) -> CardBadge {
-    let (label, fill) = match network {
-        "visa" => ("VISA", 0x1A1F71),
-        "mastercard" => ("", 0x1C1C1E),
-        "amex" => ("AMEX", 0x2E77BC),
-        "discover" => ("DISC", 0xFF6000),
-        "diners" => ("DC", 0x0079BE),
-        "jcb" => ("JCB", 0x0B7A3E),
-        "unionpay" => ("UP", 0xD7282F),
-        _ => ("", 0x8E8E93),
+    let label = match network {
+        "visa" => "VISA",
+        "amex" => "AMEX",
+        "discover" => "DISC",
+        "diners" => "DC",
+        "jcb" => "JCB",
+        "unionpay" => "UP",
+        _ => "",
     };
-    CardBadge { label, fill }
+    CardBadge {
+        label,
+        fill: card_brand::fill(network),
+    }
 }
 
 pub fn network_badge(host: &dyn crate::host::UiHost, network: &str) -> AnyElement {
     let badge = card_badge(network);
     let ring = 10.0;
-    let white = crate::primitives::theme_bridge::hsla(ardia_theme::RgbaColor::WHITE);
+    let white = crate::primitives::theme_bridge::hsla(card_brand::INK);
     let frame = div()
         .w(px(28.))
         .h(px(19.))
         .rounded(px(radius::badge()))
-        .bg(rgb(badge.fill))
+        .bg(crate::primitives::theme_bridge::hsla(badge.fill))
         .flex()
         .flex_row()
         .items_center()
@@ -87,7 +90,7 @@ pub fn network_badge(host: &dyn crate::host::UiHost, network: &str) -> AnyElemen
                     .size(px(ring))
                     .rounded_full()
                     .bg(crate::primitives::theme_bridge::hsla(
-                        ardia_theme::tokens::system::MASTERCARD_RED,
+                        card_brand::MASTERCARD_RED,
                     ))
                     .mr(px(-space::XS)),
             )
@@ -96,9 +99,9 @@ pub fn network_badge(host: &dyn crate::host::UiHost, network: &str) -> AnyElemen
                     .size(px(ring))
                     .rounded_full()
                     .bg(crate::primitives::theme_bridge::hsla(
-                        ardia_theme::tokens::system::MASTERCARD_ORANGE,
+                        card_brand::MASTERCARD_ORANGE,
                     ))
-                    .opacity(0.9),
+                    .opacity(ardia_theme::tokens::opacity::NEAR_OPAQUE),
             )
             .into_any_element();
     }
@@ -207,18 +210,15 @@ pub fn prompt_body(c: &Chrome, body: PromptBody) -> AnyElement {
                         .flex_col()
                         .gap(px(space::XS))
                         .child(
-                            div()
-                                .text_size(px(type_size::body()))
-                                .line_height(px(line_height::body()))
-                                .font_weight(FontWeight::SEMIBOLD)
+                            TextRole::Label
+                                .apply(div())
                                 .text_color(p.text)
                                 .child(body.title),
                         )
                         .when_some(body.message, |this, message| {
                             this.child(
-                                div()
-                                    .text_size(px(type_size::small()))
-                                    .line_height(px(line_height::small()))
+                                TextRole::Supporting
+                                    .apply(div())
                                     .text_color(p.text_secondary)
                                     .child(message),
                             )
@@ -588,20 +588,17 @@ pub fn panel_header(
                 .flex()
                 .flex_col()
                 .child(
-                    div()
+                    TextRole::Label
+                        .apply(div())
                         .truncate()
-                        .text_size(px(type_size::body()))
-                        .line_height(px(line_height::body()))
-                        .font_weight(FontWeight::SEMIBOLD)
                         .text_color(p.text)
                         .child(title.into()),
                 )
                 .when_some(subtitle, |this, subtitle| {
                     this.child(
-                        div()
+                        TextRole::Caption
+                            .apply(div())
                             .truncate()
-                            .text_size(px(type_size::caption()))
-                            .line_height(px(line_height::caption()))
                             .text_color(p.text_secondary)
                             .child(subtitle),
                     )
@@ -771,19 +768,16 @@ pub fn setting_row(
                 .flex()
                 .flex_col()
                 .child(
-                    div()
+                    TextRole::BodyEmphasis
+                        .apply(div())
                         .truncate()
-                        .text_size(px(type_size::body()))
-                        .line_height(px(line_height::body()))
-                        .font_weight(FontWeight::MEDIUM)
                         .text_color(p.text)
                         .child(title),
                 )
                 .child(
-                    div()
+                    TextRole::Caption
+                        .apply(div())
                         .truncate()
-                        .text_size(px(type_size::caption()))
-                        .line_height(px(line_height::caption()))
                         .text_color(p.text_secondary)
                         .child(value),
                 ),

@@ -22,7 +22,7 @@ use crate::primitives::toasts::{
     TOAST_ICON, TOAST_ICON_BOX, chip_button, chip_button_focusable, toast_capsule,
     toast_card_lines as sheet_toast, toast_glyph,
 };
-use crate::primitives::tokens::{Curve, duration, space, toast_layout};
+use crate::primitives::tokens::{Curve, duration, opacity, space, toast_layout};
 use crate::sidebar::motion_clock;
 use crate::window::chrome::Chrome;
 use crate::window::layout::Rect;
@@ -36,7 +36,7 @@ pub const NEW_TAB_LABEL: &str = "New tab opened. Go to the new tab.";
 pub const NEW_TAB_ICON: &str = "plus.square.on.square";
 pub const NEW_TAB_MS: i64 = 3_500;
 pub const COPIED_ICON: &str = "checkmark.circle.fill";
-pub const PRESSED_OPACITY: f32 = 0.7;
+pub const PRESSED_OPACITY: f32 = opacity::STRONG;
 pub const STACK_SLIDE: Duration = duration::BASE;
 pub const CAPSULE_MAX_CHARS: usize = 44;
 pub const CAPSULE_CHAR_WIDTH: f32 = 8.45;

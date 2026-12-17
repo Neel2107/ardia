@@ -10,6 +10,7 @@ use crate::primitives::controls::{ButtonKind, MenuRow, PopUp, PushButton, spinne
 use crate::primitives::icons::{Icon, icon};
 use crate::primitives::list::ListRow;
 use crate::primitives::shapes::IconTile;
+use crate::primitives::tokens::typography::TextRole;
 use crate::scale::px;
 use crate::window::chrome::Chrome;
 use crate::window::layout::Rect;
@@ -93,18 +94,16 @@ fn device_row(c: &Chrome, tab: &TabId, device: &CastDevice) -> AnyElement {
                 .flex()
                 .flex_col()
                 .child(
-                    div()
+                    TextRole::Body
+                        .apply(div())
                         .truncate()
-                        .text_size(px(TypeSize::Body.points()))
-                        .line_height(px(TypeSize::Body.line_height()))
                         .child(SharedString::from(device.name.clone())),
                 )
                 .when(!detail.is_empty(), |this| {
                     this.child(
-                        div()
+                        TextRole::Caption
+                            .apply(div())
                             .truncate()
-                            .text_size(px(TypeSize::Caption.points()))
-                            .line_height(px(TypeSize::Caption.line_height()))
                             .text_color(if alarming {
                                 p.destructive
                             } else {

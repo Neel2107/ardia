@@ -241,7 +241,7 @@ impl BarUi {
         }
         if self.last_closed.as_ref().is_some_and(|(key, at)| {
             key == &panel.key
-                && motion_clock::since(*at) < Duration::from_millis(fit::TOGGLE_CLOSE_MS)
+                && motion_clock::since(*at) < Duration::from_millis(fit::TOGGLE_CLOSE_WINDOW_MS)
         }) {
             return;
         }
@@ -779,7 +779,7 @@ impl Render for BarDrag {
             .rounded(px(ardia_theme::tokens::radius::toolbar()))
             .bg(p.panel)
             .border(px(if to_sidebar {
-                fit::DROP_RING
+                crate::primitives::controls::TOOLBAR_DROP_RING
             } else {
                 crate::primitives::tokens::HAIRLINE
             }))
@@ -1180,7 +1180,10 @@ impl RenderOnce for BarView {
                 div()
                     .ml(px(space::XS))
                     .text_size(px(fit::text()))
-                    .text_color(ink.secondary.opacity(0.75))
+                    .text_color(
+                        ink.secondary
+                            .opacity(crate::primitives::tokens::opacity::STRONG),
+                    )
                     .child(BAR_HINT),
             );
         } else {
@@ -1395,13 +1398,18 @@ fn chip(
     };
     let titled = title.is_some();
     let label = title.clone().or_else(|| tip.clone()).unwrap_or_default();
-    let base = crate::primitives::controls::IconButton::toolbar_chip_on(
+    let chip = crate::primitives::controls::IconButton::toolbar_chip_on(
         div(),
         id,
         fit::ITEM,
         titled && width.is_none(),
         active,
         (ink.hover, ink.pressed),
+    );
+    let base = crate::primitives::controls::IconButton::toolbar_chip_drop_target(
+        chip,
+        ring,
+        (ink.hover, p.accent),
     )
     .a11y_raw(Role::Button, label)
     .max_w(px(fit::ITEM_MAX_WIDTH))
@@ -1412,28 +1420,23 @@ fn chip(
         (None, Some(g)) => Some(sf(host, g, fit::ICON, fit::ICON_BOX, ink.icon)),
         _ => None,
     };
-    base.when(ring, |this| {
-        this.bg(ink.hover)
-            .border(px(fit::DROP_RING))
-            .border_color(p.accent)
-    })
-    .children(icon_el)
-    .when_some(title, |this, title| {
-        this.child(
-            div()
-                .min_w_0()
-                .truncate()
-                .text_size(px(fit::text()))
-                .text_color(if ink.fill.is_some() {
-                    ink.text
-                } else {
-                    p.text_tab
-                })
-                .child(title),
-        )
-    })
-    .when_some(tip, |this, tip| this.tooltip(tooltip_raw(tip, &p)))
-    .on_click(on_click)
+    base.children(icon_el)
+        .when_some(title, |this, title| {
+            this.child(
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .text_size(px(fit::text()))
+                    .text_color(if ink.fill.is_some() {
+                        ink.text
+                    } else {
+                        p.text_tab
+                    })
+                    .child(title),
+            )
+        })
+        .when_some(tip, |this, tip| this.tooltip(tooltip_raw(tip, &p)))
+        .on_click(on_click)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1702,7 +1705,7 @@ pub fn set_spot(
         let ui = ctx.ui.clone();
         cx.spawn(async move |cx: &mut AsyncApp| {
             cx.background_executor()
-                .timer(Duration::from_millis(fit::SPRING_OPEN_MS))
+                .timer(Duration::from_millis(fit::SPRING_OPEN_TIMEOUT_MS))
                 .await;
             ui.update(cx, |ui, cx| {
                 if ui.spring.as_ref().map(|(_, g)| *g) != Some(generation) {

@@ -7,7 +7,7 @@ use gpui::{AnyElement, App, Window};
 
 use crate::omnibox::frame::{Frame, Variant};
 use crate::omnibox::{CommandPanel, view};
-use crate::primitives::tokens::Curve;
+use crate::primitives::tokens::{Curve, duration};
 use crate::sidebar::motion_clock;
 use crate::window::chrome::Chrome;
 use crate::window::layout::Rect;
@@ -26,6 +26,10 @@ impl Drive {
 
     pub const fn timed(ms: u64) -> Drive {
         Drive { ms, spring: None }
+    }
+
+    pub const fn over(span: Duration) -> Drive {
+        Drive::timed(span.as_millis() as u64)
     }
 
     pub const fn spring(response: f32) -> Drive {
@@ -66,8 +70,8 @@ pub const CURRENT: Spec = Spec {
 };
 
 pub const MORPH: Spec = Spec {
-    open: Drive::timed(140),
-    close: Drive::timed(100),
+    open: Drive::over(duration::BASE),
+    close: Drive::over(duration::FAST),
     from_field: true,
     ..CURRENT
 };

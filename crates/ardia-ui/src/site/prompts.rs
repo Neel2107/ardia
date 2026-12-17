@@ -13,6 +13,7 @@ use crate::icon_picker::symbols::SymbolWeight;
 use crate::msg::Msg;
 use crate::primitives::a11y::{Accessible, Role};
 use crate::primitives::controls::{ButtonKind, PushButton, spinner};
+use crate::primitives::tokens::typography::TextRole;
 use crate::primitives::tokens::{line_height, type_size};
 use crate::scale::px;
 use crate::site::model::{
@@ -220,21 +221,18 @@ pub fn password_prompt(
         )
     } else {
         let mut lines = vec![
-            div()
+            TextRole::SupportingEmphasis
+                .apply(div())
                 .truncate()
-                .text_size(px(type_size::small()))
-                .line_height(px(line_height::small()))
-                .font_weight(FontWeight::MEDIUM)
                 .text_color(p.text)
                 .child(model::password_username_line(ask, &username))
                 .into_any_element(),
         ];
         if ask.password_length > 0 {
             lines.push(
-                div()
+                TextRole::Supporting
+                    .apply(div())
                     .truncate()
-                    .text_size(px(type_size::small()))
-                    .line_height(px(line_height::small()))
                     .text_color(p.text_secondary)
                     .child(model::password_dots(ask.password_length))
                     .into_any_element(),
@@ -342,9 +340,8 @@ pub fn autofill_prompt(
                 .gap(px(space::XS))
                 .when_some(section.label, |this, label| {
                     this.child(
-                        div()
-                            .text_size(px(type_size::caption()))
-                            .line_height(px(line_height::caption()))
+                        TextRole::Caption
+                            .apply(div())
                             .text_color(p.text_secondary)
                             .child(label),
                     )
@@ -373,9 +370,8 @@ pub fn autofill_prompt(
     let mut detail = vec![well(c, false, space::M, None, sections)];
     if let Some(footer) = ask.footer.clone().filter(|f| !f.is_empty()) {
         detail.push(
-            div()
-                .text_size(px(type_size::caption()))
-                .line_height(px(line_height::caption()))
+            TextRole::Caption
+                .apply(div())
                 .text_color(p.text_secondary)
                 .child(footer)
                 .into_any_element(),
@@ -720,11 +716,10 @@ pub fn blocked_popups_prompt(
         })
         .collect();
     let more = (popups.len() > 5).then(|| {
-        div()
+        TextRole::Caption
+            .apply(div())
             .pl(px(panel::TEXT_COLUMN))
             .pt(px(space::XXS))
-            .text_size(px(type_size::caption()))
-            .line_height(px(line_height::caption()))
             .text_color(p.text_secondary)
             .child(format!("and {} more", popups.len() - 5))
             .into_any_element()
@@ -759,7 +754,11 @@ fn signal(c: &Chrome, level: i32) -> AnyElement {
                 .h(px(3.0 + i as f32 * bar))
                 .rounded(px(bar / 2.0))
                 .bg(c.p.icon)
-                .opacity(if i < level { 1.0 } else { 0.25 })
+                .opacity(if i < level {
+                    1.0
+                } else {
+                    crate::primitives::tokens::opacity::MARKER
+                })
         }))
         .into_any_element()
 }
@@ -784,9 +783,8 @@ fn notice(
                 .flex_col()
                 .gap(px(space::XS))
                 .child(
-                    div()
-                        .text_size(px(type_size::small()))
-                        .line_height(px(line_height::small()))
+                    TextRole::Supporting
+                        .apply(div())
                         .text_color(p.text_secondary)
                         .child(text),
                 )
