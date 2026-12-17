@@ -1,7 +1,7 @@
 use crate::look::Palette;
 use crate::primitives::a11y::Accessible;
 use crate::scale::px;
-use ardia_theme::tokens::{DISABLED_OPACITY, TypeSize, icon_button, radius};
+use ardia_theme::tokens::{DISABLED_OPACITY, TypeSize, icon_button, radius, space};
 use gpui::{App, ClickEvent, Div, Stateful, Window, div, prelude::*};
 
 const CARD_SELECTED_TINT: f32 = 0x26 as f32 / 255.0;
@@ -124,6 +124,41 @@ impl crate::primitives::list::ListRow {
     ) -> gpui::Stateful<gpui::Div> {
         let label = label.into();
         Self::option_surface(id, label.clone(), selected, fill, hover).child(label)
+    }
+
+    pub fn compact_option(
+        id: impl Into<gpui::ElementId>,
+        label: impl Into<gpui::SharedString>,
+        selected: bool,
+        fill: gpui::Hsla,
+        hover: gpui::Hsla,
+        ink: gpui::Hsla,
+    ) -> Stateful<Div> {
+        Self::option(id, label, selected, fill, hover)
+            .px(px(space::M))
+            .text_color(ink)
+    }
+
+    pub fn compact_tab(
+        id: impl Into<gpui::ElementId>,
+        label: impl Into<gpui::SharedString>,
+        selected: bool,
+        p: &Palette,
+    ) -> Stateful<Div> {
+        let ink = if selected { p.text } else { p.text_secondary };
+        Self::compact_option(id, label, selected, p.row_selected, p.row_hover, ink)
+            .py(px(space::XS))
+            .rounded(px(ardia_theme::tokens::concentric(
+                radius::control(),
+                space::XXS,
+            )))
+            .text_size(px(TypeSize::Small.points()))
+            .font_weight(if selected {
+                gpui::FontWeight::SEMIBOLD
+            } else {
+                gpui::FontWeight::NORMAL
+            })
+            .cursor_pointer()
     }
 
     pub(crate) fn option_surface(

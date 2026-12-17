@@ -534,16 +534,15 @@ impl NativeWidget for VirtualListWidget {
             })
             .render(|index, _| {
                 let emitter = emitter.clone();
-                crate::primitives::list::ListRow::option(
+                crate::primitives::list::ListRow::compact_option(
                     index,
                     items[index].clone(),
                     selected == Some(index),
                     chosen,
                     hover,
+                    text,
                 )
                 .h(px(row))
-                .px(px(space::M))
-                .text_color(text)
                 .on_click(move |_, _, _| {
                     emitter.emit("select", &json!(index));
                 })

@@ -37,6 +37,11 @@ impl Divider {
         }
     }
 
+    pub fn resize_handle(id: impl Into<gpui::ElementId>, p: &Palette) -> gpui::Stateful<Div> {
+        let line = p.divider;
+        div().id(id).hover(move |style| style.bg(line))
+    }
+
     pub fn length(mut self, length: f32) -> Self {
         self.length = Some(length);
         self
