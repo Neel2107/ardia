@@ -1,5 +1,6 @@
 use ardia_theme::tokens::SPECULAR;
 pub(super) mod click;
+pub mod glide;
 pub mod reflow;
 mod rings;
 use rings::{folder_drop_ring, folder_rings};
@@ -1432,6 +1433,7 @@ pub fn pinned_grid(
     let calm = drag::active(c) || drag_motion::busy(window);
     let transition_moving = tile_transition::grid_step(c, profile.as_str(), &laid, fit, !calm);
     let mut reflow = reflow::start(window, profile);
+    let glide = glide::lay(window, profile.as_str(), &laid, columns, width, !calm);
     let rows = joined_rows(c, glass_group, &slots, fit, |at, slot, seat| {
         let GridSlot::Cell(cell) = slot else {
             return gap_tile(width);
@@ -1493,7 +1495,11 @@ pub fn pinned_grid(
         };
         let slot = reflow::Place::slot(at, columns, width);
         let shown = seat.map_or_else(|| reflow.place(&tile_key, slot), |_| slot);
-        let (dx, dy, drawn) = (shown.x - slot.x, shown.y - slot.y, shown.w);
+        let glided = glide.tile(&cell_key(cell));
+        let (dx, dy, drawn) = glided.map_or((shown.x - slot.x, shown.y - slot.y, shown.w), |g| {
+            (g.dx, g.dy, g.w)
+        });
+        let alpha = glided.map_or(1.0, |g| g.alpha);
         let tile_deps = tabs_hash
             ^ u64::from(swept).rotate_left(53)
             ^ u64::from(drawn.to_bits()).rotate_left(7)
@@ -1508,6 +1514,7 @@ pub fn pinned_grid(
             .when(ring.is_none() && (dx != 0.0 || dy != 0.0), |d| {
                 d.relative().left(px(dx)).top(px(dy))
             })
+            .when(alpha < 1.0, |d| d.opacity(alpha))
             .child(crate::window::parts::sidebar_part(
                 c,
                 tile_key,
@@ -1551,8 +1558,9 @@ pub fn pinned_grid(
         })
         .on_drop(drag::tile_link_drop(c))
         .children(rows)
+        .when_some(glide.height, |this, height| this.h(px(height)))
         .when(
-            rings_moving || reflow.moving() || transition_moving,
+            rings_moving || reflow.moving() || glide.moving() || transition_moving,
             |this| this.child(crate::sidebar::tab_row::frame_pump()),
         )
         .into_any_element()

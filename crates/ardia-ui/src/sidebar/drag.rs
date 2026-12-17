@@ -13,9 +13,9 @@ use ardia_theme::RgbaColor;
 use ardia_theme::color::{from_oklab, oklab};
 use ardia_theme::layout::sidebar;
 use gpui::{
-    AnchoredPositionMode, AnimationExt, AnyElement, App, Bounds, Context, DragMoveEvent,
-    FontWeight, Hsla, IntoElement, ParentElement, Pixels, Point, Render, Styled, Window, anchored,
-    deferred, div, point, prelude::*,
+    AnchoredPositionMode, AnyElement, App, Bounds, Context, DragMoveEvent, FontWeight, Hsla,
+    IntoElement, ParentElement, Pixels, Point, Render, Styled, Window, anchored, deferred, div,
+    point, prelude::*,
 };
 
 use crate::look::Palette;
@@ -89,11 +89,13 @@ impl FoldedHead {
 }
 
 mod drop_hooks;
+mod edge_glow;
 mod ghost_face;
 mod row_spots;
 mod tile_landing;
 use drop_hooks::{drop_event, in_a_group};
-pub use ghost_face::{GhostArt, ghost_face, ghost_faces, ghost_fill};
+pub use edge_glow::{EDGE_GLOW_FADE, EDGE_GLOW_FILL, edge_fade, edge_glow};
+pub use ghost_face::{GhostArt, GhostFace, GhostRest, ghost_face, ghost_faces, ghost_fill};
 use row_spots::visible_group;
 
 pub type FoldedHeads = Rc<HashMap<TabId, FoldedHead>>;
@@ -490,7 +492,7 @@ pub struct Grip {
     pointer: Option<Point<Pixels>>,
     grab: Point<Pixels>,
     pub ghost: Option<Rc<Ghost>>,
-    face: Option<(f32, f32, f32)>,
+    pub face: Option<GhostFace>,
 }
 
 #[derive(Clone, Debug)]
@@ -2436,6 +2438,19 @@ fn other_page_tables(key: &TablesKey, build: impl FnOnce() -> DropTables) -> Dro
     tables
 }
 
+fn rows_leaving_tiles(
+    before: &HashMap<TabId, Option<TabPin>>,
+    after: &HashMap<TabId, Option<TabPin>>,
+) -> Vec<TabId> {
+    let tile =
+        |pin: Option<&Option<TabPin>>| pin.is_some_and(|p| p.as_ref().is_some_and(TabPin::is_tile));
+    after
+        .iter()
+        .filter(|(id, pin)| tile(before.get(*id)) && !tile(Some(pin)))
+        .map(|(id, _)| id.clone())
+        .collect()
+}
+
 impl DropContext {
     pub fn new(c: &Chrome) -> Self {
         let key: TablesKey = (
@@ -2462,13 +2477,15 @@ impl DropContext {
                     cell.borrow()
                         .as_ref()
                         .filter(|(old, _)| old.4 == key.4)
-                        .map(|(_, old)| (old.1.clone(), old.3.clone()))
+                        .map(|(_, old)| (old.0.clone(), old.1.clone(), old.3.clone()))
                 });
-                if let Some((groups_before, before)) = previous {
+                if let Some((pins_before, groups_before, before)) = previous {
+                    let left_tiles = rows_leaving_tiles(&pins_before, &tables.0);
                     if crate::sidebar::list_motion::order_changed(
                         (before.as_slice(), &*groups_before),
                         (tables.3.as_slice(), &*tables.1),
-                    ) {
+                    ) || pins_before != tables.0
+                    {
                         crate::sidebar::list_motion::note_list_change(c.window.id.as_str());
                     }
                     let closed =
@@ -2482,7 +2499,8 @@ impl DropContext {
                         crate::sidebar::list_motion::jumped_rows(&before, &tables.3)
                     };
                     crate::sidebar::list_motion::note_jumps(c.window.id.as_str(), &jumped);
-                    let opened = crate::sidebar::list_motion::opened_rows(&before, &tables.3);
+                    let mut opened = crate::sidebar::list_motion::opened_rows(&before, &tables.3);
+                    opened.extend(left_tiles);
                     crate::sidebar::list_motion::note_opens(c.window.id.as_str(), &opened);
                 }
                 crate::sidebar::tab_badge_motion::retain_tabs(c.window.id.as_str(), |id| {
@@ -3531,8 +3549,9 @@ pub fn settle_after(
                 && (state.kind == DragKind::Row || rows)
                 && (to.is_some() || (rows && lanes.is_some())) =>
         {
+            let face = state.grip.face;
             let from = {
-                let (dx, dy) = ghost.landing_shift();
+                let (dx, dy) = face.map_or(ghost.landing_shift(), |f| (f.shift_x, f.shift_y));
                 let scale = crate::scale::current();
                 point(
                     f32::from(pointer.x - state.grip.grab.x) + dx * scale,
@@ -3541,6 +3560,7 @@ pub fn settle_after(
             };
             Some(drag_motion::Landing {
                 ghost: ghost.clone(),
+                face,
                 from,
                 to: to.unwrap_or(from),
                 since: now,
@@ -4199,6 +4219,7 @@ pub struct Ghost {
     pub lead: (f32, f32),
     pub container: Option<row_look::ContainerMark>,
     pub tile_art: Option<Rc<dyn Fn(f32) -> AnyElement>>,
+    pub rest: GhostRest,
 }
 
 pub struct GhostView {
@@ -4341,6 +4362,7 @@ impl Ghost {
             lead: (0.0, 0.0),
             container: row_look::container_mark(c.state, tab),
             tile_art: None,
+            rest: GhostRest::of(c, tab, kind),
         }
     }
 }
@@ -4563,6 +4585,15 @@ impl Render for GhostView {
         if moving || self.card.moving(now) {
             window.request_animation_frame();
         }
+        let face = (!page_hover.is_over() && pane.is_none()).then(|| GhostFace {
+            shift_x: look.shift_x.value(now),
+            shift_y: look.shift_y.value(now),
+            w: look.w.value(now),
+            h: look.h.value(now),
+            corner: look.corner.value(now),
+            tile: look.tile.value(now),
+        });
+        with_drag(&ghost.window, |s| s.grip.face = face);
         if page_hover.is_over() {
             let shown = self.card.progress(now).filter(|_| !page_hover.is_target());
             return div().children(shown.map(|progress| {
@@ -4589,6 +4620,7 @@ impl Render for GhostView {
                             look.corner.value(now),
                             tile_shown,
                             1.0,
+                            0.0,
                         ))
                 } else {
                     crate::content::drag_card::drag_card(&ghost.card, frame)
@@ -4613,13 +4645,8 @@ impl Render for GhostView {
                 look.corner.value(now),
                 look.tile.value(now),
                 1.0 - pane_shown,
+                0.0,
             ));
-        let shown_face = (
-            look.shift_x.value(now),
-            look.shift_y.value(now),
-            look.w.value(now),
-        );
-        with_drag(&ghost.window, |s| s.grip.face = Some(shown_face));
         let origin_x = pointer.map(|p| points(p.x - grab.x));
         let clip = match (origin_x, sidebar_px, pane) {
             (Some(origin_x), Some((left, width)), None) => {
@@ -4643,61 +4670,6 @@ impl Render for GhostView {
             .overflow_hidden()
             .child(face.left(px(look.shift_x.value(now) - clip_left)))
     }
-}
-
-pub const EDGE_GLOW_FILL: [(f32, f32); 4] = [(0.0, 0.0), (0.2, 1.0), (0.8, 1.0), (1.0, 0.0)];
-pub const EDGE_GLOW_FADE: [(f32, f32); 5] = [
-    (0.0, 1.0),
-    (0.15, 0.75),
-    (0.35, 0.42),
-    (0.6, 0.15),
-    (1.0, 0.0),
-];
-
-pub fn edge_fade(edge: Edge) -> Vec<(f32, f32)> {
-    match edge {
-        Edge::Left => EDGE_GLOW_FADE.to_vec(),
-        Edge::Right => EDGE_GLOW_FADE
-            .iter()
-            .rev()
-            .map(|(at, alpha)| (1.0 - at, *alpha))
-            .collect(),
-    }
-}
-
-pub fn edge_glow(c: &Chrome) -> Option<AnyElement> {
-    let edge = with_drag(c.window.id.as_str(), |s| s.profiles.edge.edge())?;
-    let rect = c.layout.shown_sidebar()?;
-    let color = row_look::tokens_of(c).edge_glow;
-    let fade = edge_fade(edge);
-    let x = match edge {
-        Edge::Left => rect.x,
-        Edge::Right => rect.x + rect.w - EDGE_GLOW_WIDTH,
-    };
-    Some(
-        deferred(
-            anchored()
-                .position_mode(AnchoredPositionMode::Window)
-                .position(point(px(x), px(rect.y)))
-                .child(
-                    div()
-                        .w(px(EDGE_GLOW_WIDTH))
-                        .h(px(rect.h))
-                        .relative()
-                        .child(
-                            crate::primitives::gradient_fill::gradient_fill(color, &EDGE_GLOW_FILL)
-                                .fade(&fade),
-                        )
-                        .with_animation(
-                            "edge-glow",
-                            gpui::Animation::new(ardia_theme::motion::duration::MEDIUM),
-                            |d, t| d.opacity(t),
-                        ),
-                ),
-        )
-        .with_priority(1)
-        .into_any_element(),
-    )
 }
 
 pub fn pin_slot_zone(c: &Chrome) -> AnyElement {

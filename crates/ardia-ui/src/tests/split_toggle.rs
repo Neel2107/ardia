@@ -45,5 +45,8 @@ fn swapping_split_panes_leaves_the_sidebar_toggle_in_place(cx: &mut TestAppConte
         cx.executor().advance_clock(STEP);
         browser.redraw(cx);
     }
-    assert!(moving >= 4, "the panes slide while they swap, {moving} frames");
+    assert!(
+        moving >= 4,
+        "the panes slide while they swap, {moving} frames"
+    );
 }

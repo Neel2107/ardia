@@ -1,5 +1,39 @@
 use super::*;
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GhostFace {
+    pub shift_x: f32,
+    pub shift_y: f32,
+    pub w: f32,
+    pub h: f32,
+    pub corner: f32,
+    pub tile: f32,
+}
+
+impl GhostFace {
+    pub fn landing(from: Option<GhostFace>, ghost: &Ghost, p: f32) -> GhostFace {
+        let row = GhostFace {
+            shift_x: 0.0,
+            shift_y: 0.0,
+            w: ghost.row_width,
+            h: sidebar::row_height(),
+            corner: row_look::chrome_radius(),
+            tile: 0.0,
+        };
+        let Some(from) = from else {
+            return row;
+        };
+        let lerp = |a: f32, b: f32| a + (b - a) * p;
+        GhostFace {
+            w: lerp(from.w, row.w),
+            h: lerp(from.h, row.h),
+            corner: lerp(from.corner, row.corner),
+            tile: lerp(from.tile, row.tile),
+            ..row
+        }
+    }
+}
+
 pub fn ghost_fill(c: &Chrome) -> Hsla {
     let theme = &c.look.theme;
     let [top, bottom] = theme.window_tint;
@@ -40,7 +74,7 @@ pub enum GhostArt {
     Panes(crate::sidebar::split_rules::GhostPanes),
 }
 
-fn ghost_icon(ghost: &Ghost, tile: bool) -> AnyElement {
+pub(super) fn ghost_icon(ghost: &Ghost, tile: bool) -> AnyElement {
     match &ghost.art {
         Some(GhostArt::Folder { id, side, palette }) => {
             crate::sidebar::group_list::folder_art(id.clone(), false, *side, *palette)
@@ -74,6 +108,36 @@ fn ghost_icon(ghost: &Ghost, tile: bool) -> AnyElement {
     }
 }
 
+#[derive(Clone)]
+pub struct GhostRest {
+    pub fill: Option<Hsla>,
+    pub hairline: Option<row_look::Hairline>,
+    pub glow: Vec<gpui::BoxShadow>,
+    pub ink: Hsla,
+}
+
+impl GhostRest {
+    pub(super) fn of(c: &Chrome, tab: &Tab, kind: DragKind) -> Self {
+        let active = kind == DragKind::Row && c.is_active(&tab.id);
+        let selected = kind == DragKind::Row && !active && c.is_selected(&tab.id);
+        let fill = row_look::row_fill(c, active, selected);
+        GhostRest {
+            fill: fill.rest,
+            hairline: fill.border,
+            glow: if fill.glow {
+                row_look::selected_glow(c)
+            } else {
+                Vec::new()
+            },
+            ink: if active {
+                c.p.text_selected
+            } else {
+                c.p.text_tab
+            },
+        }
+    }
+}
+
 pub fn ghost_face(
     ghost: &Ghost,
     w: f32,
@@ -81,14 +145,44 @@ pub fn ghost_face(
     radius: f32,
     tile: bool,
     lifted: f32,
+    settled: f32,
 ) -> gpui::Div {
+    use crate::sidebar::tile_transition::mix;
     let (dark_alpha, light_alpha, blur, y) = DRAG_GHOST_SHADOW;
     let alpha = if ghost.p.dark {
         dark_alpha
     } else {
         light_alpha
     };
-    let lift_shadow = vec![shadow(Hsla::black().opacity(alpha * lifted), y, blur)];
+    let settled = settled.clamp(0.0, 1.0);
+    let raised = 1.0 - settled;
+    let lift_shadow = vec![shadow(
+        Hsla::black().opacity(alpha * lifted * raised),
+        y,
+        blur,
+    )];
+    let rest = &ghost.rest;
+    let fill = mix(
+        rest.fill.unwrap_or(ghost.fill.opacity(0.0)),
+        ghost.fill,
+        raised,
+    );
+    let border = mix(
+        ghost.tokens.drag_border.opacity(0.0),
+        ghost.tokens.drag_border,
+        raised,
+    );
+    let ink = mix(rest.ink, ghost.ink, raised);
+    let glow: Vec<gpui::BoxShadow> = rest
+        .glow
+        .iter()
+        .cloned()
+        .map(|mut g| {
+            g.color = g.color.opacity(settled);
+            g
+        })
+        .collect();
+    let look_opacity = GHOST_OPACITY + (1.0 - GHOST_OPACITY) * settled;
     if let Some(art) = ghost.tile_art.as_ref().filter(|_| tile) {
         return div()
             .debug_selector(|| "drag-ghost-tile-face".into())
@@ -103,7 +197,7 @@ pub fn ghost_face(
                     .rounded(px(radius))
                     .continuous_corners()
                     .overflow_hidden()
-                    .opacity(GHOST_OPACITY)
+                    .opacity(look_opacity)
                     .child(art(w)),
             );
     }
@@ -124,15 +218,36 @@ pub fn ghost_face(
         .h(px(h))
         .rounded(px(radius))
         .shadow(lift_shadow)
+        .when(settled > 0.0 && !glow.is_empty(), |d| {
+            d.child(crate::primitives::outer_glow::outer_glow(px(radius), glow))
+        })
         .child(
             div()
                 .size_full()
                 .rounded(px(radius))
                 .when(tile, |d| d.continuous_corners())
-                .opacity(GHOST_OPACITY)
-                .bg(ghost.fill)
-                .border(px(DRAG_GHOST_BORDER))
-                .border_color(ghost.tokens.drag_border)
+                .opacity(look_opacity)
+                .bg(fill)
+                .when(border.a > 0.0, |d| {
+                    d.child(
+                        div()
+                            .absolute()
+                            .inset_0()
+                            .rounded(px(radius))
+                            .when(tile, |d| d.continuous_corners())
+                            .border(px(DRAG_GHOST_BORDER))
+                            .border_color(border),
+                    )
+                })
+                .when_some(rest.hairline.filter(|_| settled > 0.0), |d, hairline| {
+                    d.child(
+                        div()
+                            .absolute()
+                            .inset_0()
+                            .opacity(settled)
+                            .child(crate::sidebar::tab_row::row_hairline(hairline)),
+                    )
+                })
                 .flex()
                 .items_center()
                 .overflow_hidden()
@@ -144,7 +259,7 @@ pub fn ghost_face(
                 })
                 .when_some(panes, |d, panes| {
                     d.child(crate::sidebar::split_rules::ghost_pane_chips(
-                        &panes, ghost.ink, &ghost.p,
+                        &panes, ink, &ghost.p,
                     ))
                 })
                 .when_some(ghost.container.filter(|_| labelled), |d, mark| {
@@ -157,7 +272,7 @@ pub fn ghost_face(
                 .when(tile || labelled, |d| d.child(ghost_icon(ghost, tile)))
                 .when(labelled, |d| {
                     d.child(
-                        fade_label(ghost.title.clone(), ghost.ink, ghost.title_size)
+                        fade_label(ghost.title.clone(), ink, ghost.title_size)
                             .weight(if ghost.kind == DragKind::Group {
                                 FontWeight::MEDIUM
                             } else {
@@ -179,9 +294,10 @@ pub fn ghost_faces(
     radius: f32,
     tile: f32,
     lifted: f32,
+    settled: f32,
 ) -> AnyElement {
     if tile >= 1.0 || tile <= 0.0 {
-        return ghost_face(ghost, w, h, radius, tile >= 1.0, lifted).into_any_element();
+        return ghost_face(ghost, w, h, radius, tile >= 1.0, lifted, settled).into_any_element();
     }
     let layer = |shown: bool, opacity: f32| {
         div()
@@ -189,7 +305,15 @@ pub fn ghost_faces(
             .top_0()
             .left_0()
             .opacity(opacity)
-            .child(ghost_face(ghost, w, h, radius, shown, lifted * opacity))
+            .child(ghost_face(
+                ghost,
+                w,
+                h,
+                radius,
+                shown,
+                lifted * opacity,
+                settled,
+            ))
     };
     div()
         .relative()
