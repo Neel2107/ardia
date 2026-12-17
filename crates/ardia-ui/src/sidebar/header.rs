@@ -973,6 +973,18 @@ pub fn header(c: &Chrome) -> AnyElement {
     } else {
         INDICATOR_X + overhang
     };
+    let still = crate::sidebar::motion_clock::still();
+    let (shown, showing) = crate::sidebar::header_room::downloads_presence(
+        &c.window.id,
+        crate::sidebar::header_room::DownloadsHome::Header,
+        downloads_here,
+        still,
+    );
+    let lead = if update.is_some() {
+        crate::sidebar::update_button::GAP
+    } else {
+        0.0
+    };
     base.pl(px(leading))
         .pr(px(HEADER_RIGHT))
         .pt(px(lights_y(c) - INDICATOR_HEIGHT / 2.0))
@@ -991,13 +1003,18 @@ pub fn header(c: &Chrome) -> AnyElement {
                     .h(px(DOWNLOADS_SIZE))
                     .flex()
                     .items_center()
-                    .when(downloads_here, |this| {
-                        this.mr(px(crate::sidebar::update_button::GAP))
-                    })
                     .child(update),
             )
         })
-        .when(downloads_here, |this| this.child(downloads_button(c)))
+        .when(shown > 0.0, |this| {
+            let room = lead + DOWNLOADS_SIZE;
+            this.child(crate::sidebar::header_room::downloads_slot(
+                downloads_button(c),
+                shown,
+                room,
+            ))
+        })
+        .child(crate::sidebar::strip_motion::frame_driver(showing))
         .when(header_menu(c), |this| {
             this.child(
                 div()

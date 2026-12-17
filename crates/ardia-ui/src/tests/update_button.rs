@@ -123,6 +123,7 @@ fn check(browser: &Browser, cx: &mut TestAppContext, label: &str) {
     browser.update(cx, |view, _, _| view.snap_dock(view.dock.target()));
     browser.redraw(cx);
     browser.settle_rows(cx);
+    browser.land_downloads(cx);
     let at_rest = browser.bounds(cx, "update-button");
     let button = match at_rest {
         Some(button) => button,
@@ -132,6 +133,7 @@ fn check(browser: &Browser, cx: &mut TestAppContext, label: &str) {
                 "{label}: the Update button is missing although tabs or a toolbar are shown"
             );
             reveal(browser, cx);
+            browser.land_downloads(cx);
             let shown = settled(browser, cx);
             conceal(browser, cx);
             shown.unwrap_or_else(|| {

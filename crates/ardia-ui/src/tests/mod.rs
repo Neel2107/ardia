@@ -162,6 +162,7 @@ mod stationary_dock;
 mod stepped_folders;
 mod strip_groups;
 mod strip_modes;
+mod strip_reflow;
 mod strip_reveal;
 mod strip_telemetry;
 pub(crate) mod support;

@@ -395,6 +395,13 @@ impl Browser {
     pub fn upsert_download(&self, cx: &mut TestAppContext, download: Download) {
         let download = Box::new(download);
         self.act(cx, Action::UpsertDownload { download });
+        self.land_downloads(cx);
+    }
+
+    pub fn land_downloads(&self, cx: &mut TestAppContext) {
+        self.redraw(cx);
+        crate::sidebar::header_room::land_downloads(&self.window);
+        self.redraw(cx);
     }
 
     pub fn profile(&self) -> ProfileId {
@@ -572,6 +579,23 @@ impl Browser {
             crate::sidebar::motion_clock::advance(FRAME);
             self.redraw(cx);
             frames += 1;
+        }
+    }
+
+    pub fn rest_strip(&self, cx: &mut TestAppContext) {
+        if crate::sidebar::motion_clock::stepped() {
+            self.settle_strip(cx);
+            return;
+        }
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+        self.redraw(cx);
+        while self.strip_moving() {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "the top strip never came to rest"
+            );
+            std::thread::sleep(FRAME);
+            self.redraw(cx);
         }
     }
 

@@ -165,6 +165,7 @@ fn open_with_history(cx: &mut TestAppContext, layout: &Layout, history: bool) ->
         },
     );
     browser.act(cx, finished_download());
+    browser.land_downloads(cx);
     let tab = browser.new_tab(cx, "https://example.com/article");
     browser.act(
         cx,
