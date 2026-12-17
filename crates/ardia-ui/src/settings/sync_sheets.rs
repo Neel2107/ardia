@@ -1978,7 +1978,7 @@ pub fn section(view: &SettingsWindowView) -> AnyElement {
                             "exclamationmark.icloud",
                             Icon::ExclamationCircleFill,
                             14.,
-                            p.panel_text.warning,
+                            p.panel_text.warning_glyph,
                         ))
                         .into_any_element(),
                 ),

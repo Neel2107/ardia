@@ -64,6 +64,7 @@ pub struct PanelText {
     pub link: gpui::Hsla,
     pub destructive: gpui::Hsla,
     pub warning: gpui::Hsla,
+    pub warning_glyph: gpui::Hsla,
 }
 
 impl PanelText {
@@ -108,9 +109,16 @@ impl PanelText {
                 stock.destructive,
                 &[roles.prompt_fill.over(group), tinted_panel],
             ),
-            warning: warning_ink(roles, high_contrast, tinted_panel, card),
+            warning: warning_ink(roles, high_contrast, tinted_panel, card, WarningUse::Text),
+            warning_glyph: warning_ink(roles, high_contrast, tinted_panel, card, WarningUse::Glyph),
         }
     }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum WarningUse {
+    Text,
+    Glyph,
 }
 
 fn warning_ink(
@@ -118,6 +126,7 @@ fn warning_ink(
     high_contrast: bool,
     tinted_panel: ardia_theme::RgbaColor,
     card: ardia_theme::RgbaColor,
+    use_: WarningUse,
 ) -> gpui::Hsla {
     use crate::primitives::controls::{NOTICE_TINT_DARK, NOTICE_TINT_LIGHT};
     use crate::primitives::theme_bridge::hsla;
@@ -152,7 +161,8 @@ fn warning_ink(
             [ink.lightened(-shift), ink.lightened(shift)]
         })
         .find(|color| {
-            clears(color, &text_grounds, text_floor) && clears(color, &glyph_grounds, glyph_floor)
+            (use_ == WarningUse::Glyph || clears(color, &text_grounds, text_floor))
+                && clears(color, &glyph_grounds, glyph_floor)
         })
         .unwrap_or(roles.text_primary);
     hsla(candidate)

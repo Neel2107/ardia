@@ -1528,6 +1528,7 @@ fn warning_text_and_glyphs_read_on_every_ground_they_draw_on() {
         let notice_fill = hsla_to_rgba(notice.fill);
         let live = crate::live::card::live_colors(&p);
         let ink = hsla_to_rgba(p.panel_text.warning);
+        let glyph = hsla_to_rgba(p.panel_text.warning_glyph);
         let uses = [
             (
                 "notice glyph on group",
@@ -1560,18 +1561,30 @@ fn warning_text_and_glyphs_read_on_every_ground_they_draw_on() {
                 card,
                 NORMAL_TEXT_CONTRAST,
             ),
-            ("sync iCloud glyph", ink, group, LARGE_UI_CONTRAST),
-            ("import failed stage glyph", ink, window, LARGE_UI_CONTRAST),
+            ("sync iCloud glyph", glyph, group, LARGE_UI_CONTRAST),
+            (
+                "import failed stage glyph",
+                glyph,
+                window,
+                LARGE_UI_CONTRAST,
+            ),
         ];
         for (site, fg, ground, minimum) in uses {
             if let Err(err) = check_wcag_contrast(&format!("{name}: {site}"), fg, ground, minimum) {
                 violations.push(err);
             }
         }
-        let hue = ink.to_hsl();
-        if !(20.0 / 360.0..=50.0 / 360.0).contains(&hue.h) || hue.s < 0.6 {
+        for (role, color) in [("text", ink), ("glyph", glyph)] {
+            let hue = color.to_hsl();
+            if !(20.0 / 360.0..=50.0 / 360.0).contains(&hue.h) || hue.s < 0.6 {
+                violations.push(format!(
+                    "{name}: warning {role} ink {color:?} no longer reads as amber ({hue:?})"
+                ));
+            }
+        }
+        if !p.dark && glyph.to_hsl().l < ink.to_hsl().l {
             violations.push(format!(
-                "{name}: warning ink {ink:?} no longer reads as amber ({hue:?})"
+                "{name}: the warning glyph {glyph:?} is darker than its text ink {ink:?}"
             ));
         }
     }

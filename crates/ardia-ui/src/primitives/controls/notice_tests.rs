@@ -41,7 +41,7 @@ fn each_tone_takes_its_tint_glyph_and_role_from_the_palette() {
             (warning.glyph, warning.ink, warning.text, warning.role),
             (
                 Icon::WarningFill,
-                p.panel_text.warning,
+                p.panel_text.warning_glyph,
                 p.text,
                 Role::Status
             )

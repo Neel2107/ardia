@@ -177,7 +177,7 @@ fn warning_text_and_glyphs_draw_in_the_readable_warning_ink() {
         .collect();
     assert!(
         found.is_empty(),
-        "p.warning is a fill; draw warning text and glyphs with p.panel_text.warning:\n{}",
+        "p.warning is a fill; draw warning text with p.panel_text.warning and glyphs with p.panel_text.warning_glyph:\n{}",
         found.join("\n")
     );
 }
