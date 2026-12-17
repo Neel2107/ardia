@@ -90,6 +90,13 @@ impl<T: Clone + PartialEq> Presence<T> {
     }
 }
 
+impl Presence<()> {
+    pub fn amount(&mut self, shown: bool, now: Instant, still: bool) -> f32 {
+        self.update(shown.then_some(&()), now, still)
+            .map_or(0.0, |present| present.showing.shown)
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Presences<K, T> {
     entries: Vec<(K, Presence<T>)>,

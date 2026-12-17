@@ -17,7 +17,9 @@ use crate::icon_picker::symbols::{SymbolWeight, symbol};
 use crate::popovers::panel::{header, pill, primary_pill, surface};
 use crate::primitives::controls::{BadgeTone, ButtonKind, Checkbox, PushButton, Segmented, badge};
 use crate::primitives::favicon::render_favicon;
+use crate::primitives::presence::Presence;
 use crate::scale::px;
+use crate::sidebar::motion_clock;
 use crate::window::chrome::Chrome;
 
 mod keys;
@@ -30,7 +32,6 @@ pub const ASPECT: f32 = 10.0 / 16.0;
 pub const SELECTED_RING: f32 = 2.0;
 pub const LIST_MAX_HEIGHT: f32 = 360.0;
 pub const SHARE_BAR_HEIGHT: f32 = 38.0;
-pub const SHARE_BAR_SLIDE_MS: f32 = 150.0;
 pub const TAB_PREFIX: &str = "tab:";
 pub const NATIVE_WINDOW_PICK: &str = "window:pick";
 pub const NATIVE_SCREEN_PICK: &str = "screen:pick";
@@ -776,25 +777,19 @@ pub fn share_picker(c: &Chrome, tab: &TabId) -> Option<AnyElement> {
 }
 
 crate::window::forget::window_state! {
-    static BARS: HashMap<String, (bool, std::time::Instant)>;
+    static BARS: HashMap<String, Presence<()>>;
     static LAST_BAR: HashMap<String, (TabId, TabId, TabShare)>;
 }
 
 pub fn bar_height(window: &str, shown: bool, now: std::time::Instant) -> (f32, bool) {
+    let still = motion_clock::still();
     BARS.with(|bars| {
         let mut bars = bars.borrow_mut();
-        let entry = bars
-            .entry(window.to_owned())
-            .or_insert((shown, now - std::time::Duration::from_secs(1)));
-        if entry.0 != shown {
-            *entry = (shown, now);
-        }
-        let t = (now.saturating_duration_since(entry.1).as_secs_f32() * 1000.0
-            / SHARE_BAR_SLIDE_MS)
-            .clamp(0.0, 1.0);
-        let eased = ardia_theme::motion::ease_out_cubic(f64::from(t)) as f32;
-        let progress = if shown { eased } else { 1.0 - eased };
-        (SHARE_BAR_HEIGHT * progress, t < 1.0)
+        let first_seen = !bars.contains_key(window);
+        let bar = bars.entry(window.to_owned()).or_default();
+        let height = SHARE_BAR_HEIGHT * bar.amount(shown, now, still || first_seen);
+        let bars_moving = bar.running(now) || crate::bookmarks_bar::fit::sliding(window, now);
+        (height, bars_moving)
     })
 }
 
