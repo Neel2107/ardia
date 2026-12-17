@@ -179,6 +179,7 @@ impl FindMemory {
             shown: presence.map_or(1.0, |presence| presence.shown.value(now)),
             moving: presence.is_some_and(|presence| presence.shown.running(now)),
             kept,
+            shift: None,
         }
     }
 }

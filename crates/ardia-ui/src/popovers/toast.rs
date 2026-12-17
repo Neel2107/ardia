@@ -7,7 +7,6 @@ use std::time::Duration;
 use crate::scale::px;
 use ardia_state::windows::{BrowserWindow, Toast, ToastKind};
 use ardia_state::{BrowserState, TabId};
-use ardia_theme::layout::panel;
 use gpui::{
     AnyElement, App, Hsla, IntoElement, ParentElement, SharedString, Styled, Window, canvas, div,
     prelude::*,
@@ -1058,30 +1057,7 @@ fn measure(id: u64) -> impl IntoElement {
     .inset_0()
 }
 
-pub fn stack_top(
-    layout: &crate::window::layout::ChromeLayout,
-    page: Rect,
-    shown: &[&Toast],
-) -> f32 {
-    let widest = shown
-        .iter()
-        .map(|toast| crate::primitives::toasts::toast_width(Some(page.w), has_two_buttons(toast)))
-        .fold(0.0, f32::max);
-    let edge = crate::window::caption_buttons::page_top_clear_of_corner(
-        layout,
-        page.x + (page.w - widest) / 2.0,
-        widest,
-        page.y,
-    );
-    let gap = if edge > page.y {
-        panel::POPOVER_MARGIN
-            .max(toast_motion::ARRIVE_DROP)
-            .max(toast_motion::LEAVE_RISE)
-    } else {
-        panel::POPOVER_MARGIN
-    };
-    edge + gap
-}
+pub(crate) mod placement;
 
 pub fn toasts(c: &Chrome, page: Rect, stack: &ToastStack) -> Option<gpui::Stateful<gpui::Div>> {
     let shown: Vec<&Toast> = shown_toasts(c.state, c.window).collect();
@@ -1098,7 +1074,11 @@ pub fn toasts(c: &Chrome, page: Rect, stack: &ToastStack) -> Option<gpui::Statef
         .copied()
         .chain(departures.iter().map(|departure| &departure.toast))
         .collect();
-    let top = stack_top(c.layout, page, &placed);
+    let placement::Placement {
+        top,
+        lean_left,
+        lean_right,
+    } = placement::stack(c.layout, page, &placed);
     let motion = |late, arrived, leave_start, recovery, departing| CardMotion {
         late,
         arrived,
@@ -1115,6 +1095,8 @@ pub fn toasts(c: &Chrome, page: Rect, stack: &ToastStack) -> Option<gpui::Statef
             .absolute()
             .left(px(page.x))
             .w(px(page.w))
+            .pl(px(lean_left))
+            .pr(px(lean_right))
             .top(px(top))
             .flex()
             .flex_col()
@@ -1148,8 +1130,8 @@ pub fn toasts(c: &Chrome, page: Rect, stack: &ToastStack) -> Option<gpui::Statef
                 div()
                     .debug_selector(|| "toast-leaving".into())
                     .absolute()
-                    .left_0()
-                    .right_0()
+                    .left(px(lean_left))
+                    .right(px(lean_right))
                     .top(px(departure.top + pose.dy))
                     .flex()
                     .justify_center()
