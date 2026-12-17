@@ -207,6 +207,10 @@ pub struct Spring {
     pub damping_ratio: f64,
 }
 
+pub(crate) fn scaled_damping_ratio(ratio: f64, scale: f64) -> f64 {
+    (ratio * scale).max(ratio.min(1.0))
+}
+
 impl Spring {
     pub const SIDEBAR_SHOW: Self = Self::new(0.215, 0.79);
     pub const SIDEBAR_DOCK: Self = Self::new(0.215, 1.0);
@@ -403,6 +407,40 @@ mod tests {
             .map(|i| Spring::SIDEBAR_SHOW.value(i as f64 / 240.0, 0.0))
             .fold(0.0, f64::max);
         assert!(peak > 1.0 && peak < 1.03);
+    }
+
+    #[test]
+    fn theme_damping_preserves_spring_floors() {
+        for spring in [
+            Spring::SIDEBAR_SHOW,
+            Spring::SIDEBAR_DOCK,
+            Spring::REORDER,
+            Spring::PROFILE_SETTLE,
+            Spring::SPLIT_SIZE,
+            Spring::SNAPPY,
+            Spring::SMOOTH,
+            Spring::PILL,
+        ] {
+            let ratio = spring.damping_ratio;
+            assert!(
+                super::scaled_damping_ratio(ratio, 0.75) >= ratio.min(1.0),
+                "{spring:?}"
+            );
+            if ratio < 1.0 {
+                assert!(super::scaled_damping_ratio(ratio, 1.5) > ratio);
+            }
+        }
+        assert_eq!(super::scaled_damping_ratio(1.2, 0.75), 1.0);
+    }
+
+    #[test]
+    fn theme_damping_keeps_snappy_from_overshooting() {
+        let mut curve = Spring::SNAPPY.snapshot();
+        curve.damping = super::scaled_damping_ratio(Spring::SNAPPY.damping_ratio, 0.75);
+        for frame in 1..=240 {
+            let value = curve.value(f64::from(frame) / 240.0, 0.0);
+            assert!(value <= 1.0, "frame {frame}: {value}");
+        }
     }
 
     #[test]
