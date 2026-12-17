@@ -845,8 +845,8 @@ pub const POPOVER_MENU_MATERIAL_DARK: RgbaColor = rgba(40, 40, 42, 0.72);
 pub const ARC_SELECTED_FILL_DARK: RgbaColor = white(0.24);
 pub const ARC_SELECTED_FILL_LIGHT: RgbaColor = white(0.8);
 
-mod groups;
 mod glyphs;
+mod groups;
 pub mod media;
 pub mod radius;
 pub mod space;

@@ -10,10 +10,10 @@ use gpui::{
 
 use crate::look::Look;
 use crate::primitives::controls::level_shadow;
-use ardia_theme::tokens::shadow::TILE_GLOW;
 use crate::primitives::glass_glow::{GlowHue, HUE_OPACITY_DARK, HUE_OPACITY_LIGHT};
 use crate::scale::px;
 use crate::sidebar::pinned_grid::{TileLook, TileStyle, glow_hue, selected_face, sized_glass_hue};
+use ardia_theme::tokens::shadow::TILE_GLOW;
 
 const DRAIN_POOL_SHIFT: f32 = 0.65;
 pub const FILL_BODY_SHIFT: f32 = 0.45;

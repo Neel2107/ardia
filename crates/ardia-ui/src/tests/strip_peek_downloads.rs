@@ -40,7 +40,7 @@ fn native_anchor(browser: &Browser) -> Option<[f32; 4]> {
             HostCall::ShowPopover(json) => serde_json::from_str::<serde_json::Value>(&json).ok(),
             _ => None,
         })
-        .last()
+        .next_back()
         .map(|json| std::array::from_fn(|i| json["anchor"][i].as_f64().unwrap_or(f64::NAN) as f32))
 }
 
