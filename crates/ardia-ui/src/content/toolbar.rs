@@ -1555,11 +1555,18 @@ impl gpui::RenderOnce for Dimmed {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum PaneRow {
+    Lower,
+    Upper,
+    Leading,
+}
+
 pub struct PaneBar<'a> {
     pub tab: Option<&'a Arc<Tab>>,
     pub left: f32,
     pub width: f32,
-    pub upper: bool,
+    pub row: PaneRow,
     pub owns_incognito: bool,
     pub in_split: bool,
     pub focused: bool,
@@ -1588,7 +1595,7 @@ fn pane_bar(c: &Chrome, pane: PaneBar, feed: &ToolbarFeed) -> AnyElement {
                 )
                 .capabilities
                 .toolbar_right_menu()
-                    && pane.upper)
+                    && pane.row != PaneRow::Lower)
                     .then(window_menu::ToolbarRight::default);
                 div()
                     .relative()
@@ -1617,24 +1624,27 @@ fn stock_pane_bar(
         pressed: None,
     };
     let tab = pane.tab.map(|t| t.as_ref());
-    let leading = pane.upper && pane.left <= 0.5;
-    let mut sidebar_toggle = leading && c.state.settings.show_sidebar_button;
+    let upper = pane.row != PaneRow::Lower;
+    let leading = upper && pane.left <= 0.5;
+    let mut sidebar_toggle = pane.row == PaneRow::Leading && c.state.settings.show_sidebar_button;
     let actions = feed.actions_of(&c.window.profile_id);
     let casting = !pane.in_split && tab.is_some_and(|tab| feed.casting.contains(&tab.id));
     let shown_actions = if pane.in_split { 0 } else { actions.len() };
     let badges = tab
         .map(|tab| PaneBadges::new(tab, pane.owns_incognito))
         .unwrap_or_default();
-    let inset = if pane.upper {
-        (c.layout.toolbar_lights_inset() - pane.left).max(0.0)
+    let lights = c.layout.toolbar_lights_inset();
+    let inset = if upper {
+        (lights - pane.left).max(0.0)
     } else {
         0.0
     };
+    let drift = (pane.left + inset - lights).max(0.0);
     let width = toolbar_width(
         c,
         pane.left,
         pane.width,
-        pane.upper,
+        upper,
         pane.in_split.then_some(badges),
     );
     let mut plan = plan(
@@ -1645,6 +1655,9 @@ fn stock_pane_bar(
         casting,
         shown_actions,
     );
+    if sidebar_toggle {
+        plan.slide_toggle(drift);
+    }
     let window_id = c.window.id.as_str();
     if !pane.in_split {
         plan.reserve_plugins(c, tab);
@@ -1663,7 +1676,7 @@ fn stock_pane_bar(
                 .buttons_right
                 .min((width - row.button).max(0.0) / 2.0);
             split_room.field_right = row.button + split_room.buttons_right;
-            let toggle_end = toolbar::ICON_CENTERS[0] + row.button / 2.0;
+            let toggle_end = (toolbar::ICON_CENTERS[0] + row.button / 2.0 - drift).max(0.0);
             sidebar_toggle &= width >= toggle_end + leading + minimum + split_room.field_right;
             plan.field_left = if sidebar_toggle { toggle_end } else { 0.0 };
         }
@@ -1676,7 +1689,13 @@ fn stock_pane_bar(
             });
         }
     }
-    let centers = icon_centers(sidebar_toggle);
+    let shift = if sidebar_toggle {
+        drift.min(pane::toggle_pitch())
+    } else {
+        0.0
+    };
+    let centers = icon_centers(sidebar_toggle).map(|center| center - shift);
+    let toggle_center = toolbar::ICON_CENTERS[0] - drift;
     let extension_new_tab = c.shows_extension_new_tab_page(tab);
     let tabs_shown = c.layout.sidebar.is_some() || c.layout.strip.is_some();
     let update_fit = toolbar_update_fit(
@@ -1753,7 +1772,7 @@ fn stock_pane_bar(
                     .debug_selector(|| "toolbar-sidebar".into())
                     .on_mouse_down(MouseButton::Right, window_menu::control_press)
                     .absolute()
-                    .left(px(centers[0] - row.button / 2.0))
+                    .left(px(toggle_center - row.button / 2.0))
                     .top(px(row.center - row.button / 2.0))
                     .child(crate::onboarding::tour::probe(
                         c.window.id.clone(),
@@ -1900,7 +1919,7 @@ fn stock_pane_bar(
                 .child(button),
         );
     }
-    window_menu::toolbar(pane.upper, right)
+    window_menu::toolbar(upper, right)
         .id(SharedString::from(format!("toolbar:{key}")))
         .debug_selector(|| "toolbar".into())
         .on_scroll(crate::window::page_overlays::tab_swipe_handler(
@@ -1973,7 +1992,7 @@ pub fn lower_pane(c: &Chrome, tab: &TabId, rect: Rect, content: AnyElement) -> A
                 tab: Some(shown),
                 left: 0.0,
                 width: rect.w,
-                upper: false,
+                row: PaneRow::Lower,
                 owns_incognito,
                 in_split: true,
                 focused: c.is_active(tab),
@@ -2006,7 +2025,7 @@ pub fn toolbar(c: &Chrome, card: Rect, collapsed_height: Option<f32>) -> AnyElem
                         tab: Some(active),
                         left: 0.0,
                         width: card.w,
-                        upper: true,
+                        row: PaneRow::Leading,
                         owns_incognito: pane_owns_incognito(c, Some(active.as_ref()), true),
                         in_split: false,
                         focused: true,
@@ -2024,7 +2043,7 @@ pub fn toolbar(c: &Chrome, card: Rect, collapsed_height: Option<f32>) -> AnyElem
                 tab: None,
                 left: 0.0,
                 width: card.w,
-                upper: true,
+                row: PaneRow::Leading,
                 owns_incognito: pane_owns_incognito(c, None, true),
                 in_split: false,
                 focused: true,
@@ -2039,7 +2058,7 @@ pub fn toolbar(c: &Chrome, card: Rect, collapsed_height: Option<f32>) -> AnyElem
                 tab: Some(active),
                 left: 0.0,
                 width: card.w,
-                upper: true,
+                row: PaneRow::Leading,
                 owns_incognito: pane_owns_incognito(c, Some(active.as_ref()), true),
                 in_split: false,
                 focused: true,
@@ -2049,6 +2068,11 @@ pub fn toolbar(c: &Chrome, card: Rect, collapsed_height: Option<f32>) -> AnyElem
     };
     let page = c.layout.page();
     let panes = crate::content::split_view::visible_pane_rects(c, split, page);
+    let lead = panes
+        .iter()
+        .filter(|(_, rect)| rect.y <= 0.5)
+        .min_by(|a, b| a.1.x.total_cmp(&b.1.x))
+        .map(|(id, _)| id.clone());
     div()
         .id("toolbar-panes")
         .absolute()
@@ -2065,7 +2089,11 @@ pub fn toolbar(c: &Chrome, card: Rect, collapsed_height: Option<f32>) -> AnyElem
                             tab: Some(tab),
                             left: rect.x,
                             width: rect.w,
-                            upper: true,
+                            row: if lead.as_ref() == Some(&id) {
+                                PaneRow::Leading
+                            } else {
+                                PaneRow::Upper
+                            },
                             owns_incognito: pane_owns_incognito(
                                 c,
                                 Some(tab.as_ref()),
