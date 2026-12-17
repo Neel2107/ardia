@@ -564,7 +564,6 @@ fn panel(
                         )
                         .child(
                             div()
-                                .px(px(space::XS))
                                 .flex()
                                 .items_center()
                                 .justify_between()
@@ -584,6 +583,7 @@ fn panel(
                                         p,
                                     )
                                     .label(SIDE)
+                                    .selector("personalize-side")
                                     .disabled(!side_on)
                                     .option("Left", None)
                                     .option("Right", None)
