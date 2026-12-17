@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::f32::consts::FRAC_PI_2;
+use std::f32::consts::{FRAC_PI_2, FRAC_PI_4};
 use std::time::{Duration, Instant};
 
 use ardia_state::ProfileId;
@@ -25,6 +25,9 @@ pub const SIDE_SLOTS: f32 = 3.0;
 const EDGE_GAP: f32 = 6.0;
 const STEP: f32 = 0.32;
 const RADIUS: f32 = 118.0;
+const CORNER_RADIUS: f32 = 176.0;
+const CORNER_SIDE: f32 = 2.0;
+const CORNER_STEP: f32 = FRAC_PI_4 / (CORNER_SIDE + 1.6);
 const TOP_LIFT: f32 = 110.0;
 const PAD: f32 = 20.0;
 const LABEL_ROOM: f32 = 30.0;
@@ -65,7 +68,7 @@ pub use top::{pill, top_wheel};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Opens {
     Up,
-    Down,
+    Corner,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -107,10 +110,15 @@ pub fn arc_slot(offset: f32, center_x: f32, dot_y: f32, side: f32, opens: Opens)
     let up = slot(offset, center_x, dot_y, side);
     match opens {
         Opens::Up => up,
-        Opens::Down => Slot {
-            y: 2.0 * dot_y - up.y,
-            ..up
-        },
+        Opens::Corner => {
+            let reach_end = side + 1.6;
+            let angle = 3.0 * FRAC_PI_4 - offset.clamp(-reach_end, reach_end) * CORNER_STEP;
+            Slot {
+                x: center_x + CORNER_RADIUS * angle.cos(),
+                y: dot_y + CORNER_RADIUS * angle.sin(),
+                ..up
+            }
+        }
     }
 }
 
@@ -118,7 +126,7 @@ pub fn tunneled(slot: Slot, floor: f32, opens: Opens) -> Slot {
     let half = TILE * slot.scale / 2.0;
     let room = match opens {
         Opens::Up => floor - (slot.y + half),
-        Opens::Down => slot.y - half - floor,
+        Opens::Corner => slot.y - half - floor,
     };
     let x = ((room - TUNNEL_GAP) / TUNNEL).clamp(0.0, 1.0);
     let opacity = slot.opacity * x * x * (3.0 - 2.0 * x);
@@ -130,10 +138,10 @@ pub fn tunneled(slot: Slot, floor: f32, opens: Opens) -> Slot {
 }
 
 pub fn arc_center(middle: f32, width: f32, opens: Opens) -> f32 {
-    let span = RADIUS + TILE / 2.0 + EDGE_GAP;
+    let room = TILE / 2.0 + EDGE_GAP;
     match opens {
         Opens::Up => middle,
-        Opens::Down => middle.min(width - span).max(span.min(width / 2.0)),
+        Opens::Corner => middle.min(width - room),
     }
 }
 
@@ -551,7 +559,10 @@ pub fn wheel(
     let key = c.window.id.as_str().to_owned();
     let now = motion_clock::now();
     let count = ids.len().min(dots.len());
-    let side = side_slots(width);
+    let side = match opens {
+        Opens::Up => side_slots(width),
+        Opens::Corner => CORNER_SIDE,
+    };
     let (open, reveal, swell, scroll, hot, label) = with_wheel(&key, |w| {
         w.settle(count, side, active, allowed, now);
         (
@@ -568,15 +579,14 @@ pub fn wheel(
     }
     let center = arc_center((dots[0].x + dots[count - 1].x) / 2.0, width, opens);
     let dot_y = dots[0].y;
-    let lift = match opens {
-        Opens::Up => -TOP_LIFT + RADIUS,
-        Opens::Down => TOP_LIFT - RADIUS,
+    let (hub, reach_out) = match opens {
+        Opens::Up => ((center, dot_y - TOP_LIFT + RADIUS), RADIUS),
+        Opens::Corner => ((center, dot_y), CORNER_RADIUS),
     };
     let faces = faces(c, ids);
     let dark = c.p.dark;
     let glassy = crate::sidebar::pinned_grid::tile_glass(c);
     let ink = crate::sidebar::pinned_grid::tile_ink(c);
-    let hub = (center, dot_y + lift);
     let placed: Vec<Placed> = (0..count)
         .map(|i| {
             let s = tunneled(
@@ -588,7 +598,7 @@ pub fn wheel(
             let at = curve((dots[i].x, dots[i].y), (s.x, s.y), t);
             let base = lerp(dots[i].size, TILE * s.scale, t);
             let rise = swell[i] / SWELL;
-            let (dx, dy) = ((s.x - hub.0) / RADIUS, (s.y - hub.1) / RADIUS);
+            let (dx, dy) = ((s.x - hub.0) / reach_out, (s.y - hub.1) / reach_out);
             Placed {
                 slot: s,
                 at,
@@ -626,7 +636,7 @@ pub fn wheel(
             top - LABEL_ROOM,
             ardia_theme::layout::sidebar::FOOTER_HEIGHT,
         ),
-        Opens::Down => (top, low + LABEL_ROOM),
+        Opens::Corner => (top, low + LABEL_ROOM),
     };
     let mut order: Vec<usize> = (0..count).collect();
     order.sort_by(|a, b| {
@@ -734,7 +744,7 @@ pub fn wheel(
             .left(px(at.0 - x0 - base / 2.0))
             .top(px(at.1 - y0 - base / 2.0))
             .size(px(base))
-            .when(opens == Opens::Down, |this| {
+            .when(opens == Opens::Corner, |this| {
                 this.children(top::holes(
                     base,
                     pivot,
@@ -814,9 +824,11 @@ pub fn wheel(
                 Opens::Up => tag
                     .bottom(px(bottom - (at.1 - size / 2.0) + gap))
                     .child(plate),
-                Opens::Down => tag
-                    .top(px(at.1 + size / 2.0 - y0 + gap))
-                    .child(top::holed(plate)),
+                Opens::Corner => {
+                    let out = ((at.0 - hub.0) / reach_out, (at.1 - hub.1) / reach_out);
+                    top::outward_tag(tag, out, at, size / 2.0 + gap, (x0, y0))
+                        .child(top::holed(plate))
+                }
             }
         });
     let hover_key = key.clone();
@@ -855,7 +867,7 @@ pub fn wheel(
         Opens::Up => deferred(root.absolute().left(px(x0)).top(px(y0)))
             .with_priority(1)
             .into_any_element(),
-        Opens::Down => top::place(root, x0, y0),
+        Opens::Corner => top::place(root, x0, y0),
     })
 }
 
@@ -909,20 +921,30 @@ mod tests {
     }
 
     #[test]
-    fn the_top_strip_wheel_hangs_below_the_pill_and_stays_in_the_window() {
-        let pill = (1180.0, 20.0);
-        let center = arc_center(pill.0, 1200.0, Opens::Down);
-        assert!(center < pill.0);
-        let middle = arc_slot(0.0, center, pill.1, 3.0, Opens::Down);
-        assert!((middle.y - (pill.1 + TOP_LIFT)).abs() < 1e-3);
-        for offset in [-4.6, -3.0, 3.0, 4.6] {
-            let end = arc_slot(offset, center, pill.1, 3.0, Opens::Down);
-            assert!(end.y > pill.1 && end.y < middle.y, "{offset}");
-            assert!(
-                end.x - TILE / 2.0 >= 0.0 && end.x + TILE / 2.0 <= 1200.0,
-                "{offset}"
-            );
+    fn the_corner_wheel_fans_a_quarter_arc_from_the_pill() {
+        let pill = (1170.0, 20.0);
+        let center = arc_center(pill.0, 1200.0, Opens::Corner);
+        assert_eq!(center, pill.0);
+        let middle = arc_slot(0.0, center, pill.1, CORNER_SIDE, Opens::Corner);
+        assert!((middle.x - pill.0 + (middle.y - pill.1)).abs() < 1e-2);
+        assert!(middle.x < pill.0 && middle.y > pill.1);
+        let west = arc_slot(-CORNER_SIDE, center, pill.1, CORNER_SIDE, Opens::Corner);
+        let south = arc_slot(CORNER_SIDE, center, pill.1, CORNER_SIDE, Opens::Corner);
+        assert!(west.x < middle.x && west.y < middle.y);
+        assert!(south.x > middle.x && south.y > middle.y);
+        for offset in [-9.0, -3.6, -2.0, 0.0, 2.0, 3.6, 9.0] {
+            let tile = arc_slot(offset, center, pill.1, CORNER_SIDE, Opens::Corner);
+            assert!(tile.x <= pill.0 + 1e-3, "{offset}");
+            assert!(tile.y >= pill.1 - 1e-3, "{offset}");
         }
+        let next = arc_slot(1.0, center, pill.1, CORNER_SIDE, Opens::Corner);
+        assert!((next.x - middle.x).hypot(next.y - middle.y) >= TILE + 8.0);
+        let into_strip = tunneled(
+            arc_slot(-3.6, center, pill.1, CORNER_SIDE, Opens::Corner),
+            pill.1 + 20.0,
+            Opens::Corner,
+        );
+        assert_eq!(into_strip.opacity, 0.0);
         assert_eq!(arc_center(140.0, 280.0, Opens::Up), 140.0);
     }
 

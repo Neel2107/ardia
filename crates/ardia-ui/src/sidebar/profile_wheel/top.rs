@@ -12,6 +12,9 @@ use ardia_state::windows::WindowKind;
 use ardia_theme::tokens::{radius, space};
 
 const SEED: f32 = 6.0;
+const TAG_WIDTH: f32 = 200.0;
+const TAG_HEIGHT: f32 = 26.0;
+const LEAN: f32 = 0.4;
 
 fn wanted(c: &Chrome) -> bool {
     c.window.kind != WindowKind::Incognito
@@ -83,7 +86,7 @@ pub fn top_wheel(c: &Chrome) -> Option<AnyElement> {
         c.layout.width,
         0.0,
         allowed,
-        Opens::Down,
+        Opens::Corner,
         crate::scale::points(bounds.bottom()) + TUNNEL_GAP,
     )
 }
@@ -93,6 +96,7 @@ pub(super) fn place(root: impl IntoElement, x0: f32, y0: f32) -> AnyElement {
     deferred(
         anchored()
             .position_mode(AnchoredPositionMode::Window)
+            .snap_to_window()
             .position(point(gpui::px(x0 * scale), gpui::px(y0 * scale)))
             .child(root),
     )
@@ -149,4 +153,30 @@ pub(super) fn holed(plate: gpui::Div) -> gpui::Div {
         .relative()
         .child(page_hole(radius::badge() + 1.0))
         .child(plate)
+}
+
+pub(super) fn outward_tag(
+    tag: gpui::Div,
+    out: (f32, f32),
+    at: (f32, f32),
+    reach: f32,
+    origin: (f32, f32),
+) -> gpui::Div {
+    let x = at.0 + out.0 * reach - origin.0;
+    let y = at.1 + out.1 * reach - origin.1;
+    let tag = tag.h(px(TAG_HEIGHT)).items_center();
+    let tag = if out.0 < -LEAN {
+        tag.left(px(x - TAG_WIDTH)).justify_end()
+    } else if out.0 > LEAN {
+        tag.left(px(x)).justify_start()
+    } else {
+        tag.left(px(x - TAG_WIDTH / 2.0))
+    };
+    if out.1 > LEAN {
+        tag.top(px(y))
+    } else if out.1 < -LEAN {
+        tag.top(px(y - TAG_HEIGHT))
+    } else {
+        tag.top(px(y - TAG_HEIGHT / 2.0))
+    }
 }
