@@ -1502,6 +1502,7 @@ pub fn pinned_grid(
         let alpha = glided.map_or(1.0, |g| g.alpha);
         let tile_deps = tabs_hash
             ^ u64::from(swept).rotate_left(53)
+            ^ crate::window::active_switch::cell_bits(c, cell).rotate_left(59)
             ^ u64::from(drawn.to_bits()).rotate_left(7)
             ^ glass_group.rotate_left(13)
             ^ scale.bits().rotate_left(23)
