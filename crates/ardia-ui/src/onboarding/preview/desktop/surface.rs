@@ -42,12 +42,9 @@ impl OnboardingWindowView {
             .justify_center()
             .rounded_t(px(WINDOW_RADIUS - WINDOW_BORDER))
             .bg(hsla(art::TERMINAL_BAR))
-            .child(
-                at(13., 12., 54., 12.).flex().gap(px(space::M)).children(
-                    [0xff5f57, 0xffbd2e, 0x28c840]
-                        .map(|color| div().size(px(12.)).rounded_full().bg(gpui::rgb(color))),
-                ),
-            )
+            .child(at(13., 12., 54., 12.).flex().gap(px(space::M)).children(
+                art::TRAFFIC_LIGHTS.map(|color| div().size(px(12.)).rounded_full().bg(hsla(color))),
+            ))
             .child(
                 text("Terminal — zsh", 14., FontWeight::SEMIBOLD)
                     .text_color(hsla(art::TERMINAL_TITLE)),
@@ -93,7 +90,7 @@ impl OnboardingWindowView {
         .bg(hsla(art::TERMINAL_BASE))
         .border(px(WINDOW_BORDER))
         .border_color(highlight(56. / 255.))
-        .shadow(vec![shadow(shade(103. / 255.), 10., 30.)])
+        .shadow(drawn_shadows(&art::TERMINAL_SHADOW, false, 1.))
         .child(bar)
         .child(shell)
     }

@@ -15,7 +15,7 @@ use crate::icon_picker::symbols::{SymbolWeight, symbol};
 use crate::scale::px;
 
 pub const PRESELECTED: [&str; 1] = ["cli"];
-pub const SOON_OPACITY: f32 = 0.6;
+pub const SOON_OPACITY: f32 = ardia_theme::tokens::opacity::MUTED;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Phase {
@@ -478,11 +478,8 @@ impl OnboardingWindowView {
                                     .child(SharedString::from(plugin.title.clone())),
                             )
                             .children(status.map(|text| {
-                                div()
-                                    .text_size(px(crate::primitives::tokens::type_size::small()))
-                                    .line_height(
-                                        px(crate::primitives::tokens::line_height::small()),
-                                    )
+                                crate::primitives::tokens::typography::TextRole::Supporting
+                                    .apply(div())
                                     .text_color(ink.row_subtitle)
                                     .when(failure.is_none(), |this| this.truncate())
                                     .child(SharedString::from(text))
