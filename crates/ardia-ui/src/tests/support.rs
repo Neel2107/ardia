@@ -483,6 +483,24 @@ impl Browser {
         self.keys(cx, keys);
     }
 
+    pub fn tab_to_app_menu(&self, cx: &mut TestAppContext, keys: &str) -> bool {
+        let button = self.drawn(cx, "app-menu");
+        (0..40).any(|_| {
+            self.keys(cx, keys);
+            self.bounds(cx, "focus-ring")
+                .is_some_and(|ring| button.contains(&ring.center()))
+        })
+    }
+
+    pub fn press_and_release(&self, cx: &mut TestAppContext, key: &'static str) {
+        self.keys(cx, key);
+        let mut visual = self.visual(cx);
+        visual.simulate_event(gpui::KeyUpEvent {
+            keystroke: gpui::Keystroke::parse(key).expect("an activation key"),
+        });
+        visual.run_until_parked();
+    }
+
     pub fn keys(&self, cx: &mut TestAppContext, keys: &str) {
         let platform = cx.read(crate::platform::current);
         cx.simulate_keystrokes(self.handle.into(), &chord_on(platform, keys));
