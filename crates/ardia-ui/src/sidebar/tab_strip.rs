@@ -4160,6 +4160,7 @@ fn strip_items(c: &Chrome, frame: &StripFrame) -> AnyElement {
                         }),
                     strength.0,
                     strength.1,
+                    clip_shown,
                 ))
                 .when(pinned, |this| {
                     this.child(

@@ -1411,3 +1411,64 @@ fn tab_switcher_inks_keep_text_contrast_on_both_panels() {
         }
     }
 }
+
+const SITE_GROUNDS: [u32; 16] = [
+    0xFFFFFF, 0xFBFBFB, 0xF7F7F7, 0xEEEEEE, 0xE8E8E8, 0xDDDDFA, 0xF0E6FF, 0xC8C8C8, 0xFFEB3B,
+    0x444444, 0x222222, 0x1E3A8A, 0x0D1117, 0x0A0A0A, 0x050505, 0x000000,
+];
+
+#[test]
+fn the_url_path_stays_readable_one_step_below_the_host_on_any_site_color() {
+    let mut violations = Vec::new();
+    for ground in SITE_GROUNDS {
+        let site = RgbaColor::hex(ground);
+        let ink = crate::content::toolbar::site_ink(site);
+        let host = effective_contrast(hsla_to_rgba(ink.text), site);
+        let path = effective_contrast(hsla_to_rgba(ink.secondary), site);
+        let floor = if host >= 6.5 {
+            NORMAL_TEXT_CONTRAST
+        } else if host >= NORMAL_TEXT_CONTRAST {
+            LARGE_UI_CONTRAST
+        } else {
+            continue;
+        };
+        if path + 0.01 < floor {
+            violations.push(format!(
+                "#{ground:06X}: path {path:.2}:1 is below {floor:.1}:1 (host {host:.2}:1)"
+            ));
+        }
+        if path >= host {
+            violations.push(format!(
+                "#{ground:06X}: path {path:.2}:1 no longer reads below the host {host:.2}:1"
+            ));
+        }
+    }
+    assert!(violations.is_empty(), "{}", violations.join("\n"));
+}
+
+#[test]
+fn the_find_bars_no_results_text_reads_on_its_tinted_bar() {
+    let mut violations = Vec::new();
+    for dark in [false, true] {
+        for color in ProfileColor::ALL {
+            let theme = Theme::preset(ardia_theme::ThemeFamily::Preset(color), dark);
+            for (contrast, theme) in [
+                ("", theme.clone()),
+                (" increased contrast", theme.high_contrast()),
+            ] {
+                let p =
+                    crate::look::Palette::new(&theme, &theme.treatment(), theme.roles.text_primary);
+                let ink = crate::content::find_bar::no_results_ink(&p);
+                if let Err(err) = check_wcag_contrast(
+                    &format!("{color:?} dark={dark}{contrast}: No results"),
+                    hsla_to_rgba(ink),
+                    hsla_to_rgba(p.theme_panel),
+                    NORMAL_TEXT_CONTRAST,
+                ) {
+                    violations.push(err);
+                }
+            }
+        }
+    }
+    assert!(violations.is_empty(), "{}", violations.join("\n"));
+}

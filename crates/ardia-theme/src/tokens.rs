@@ -742,7 +742,7 @@ pub struct SiteToolbarRoles {
 
 pub const SITE_TOOLBAR_ON_LIGHT: SiteToolbarRoles = SiteToolbarRoles {
     text: black(0.8),
-    secondary: black(0.3),
+    secondary: black(0.55),
     icon: black(0.8),
     icon_disabled: black(0.4),
     hover: black(0.05),
@@ -753,7 +753,7 @@ pub const SITE_TOOLBAR_ON_LIGHT: SiteToolbarRoles = SiteToolbarRoles {
 
 pub const SITE_TOOLBAR_ON_DARK: SiteToolbarRoles = SiteToolbarRoles {
     text: white(0.8),
-    secondary: white(0.3),
+    secondary: white(0.5),
     icon: white(0.8),
     icon_disabled: white(0.4),
     hover: white(0.1),
@@ -785,6 +785,18 @@ pub const SITE_TINTED_LIGHTNESS: std::ops::RangeInclusive<f32> = 0.05..=0.97;
 pub const SITE_INK_LIGHTNESS_SHIFT: f32 = 0.75;
 pub const SITE_EDGE_LIGHTNESS_SHIFT: f32 = 0.1;
 pub const SITE_DARK_CONTRAST_HEADROOM: f32 = 10.5;
+pub const SITE_SECONDARY_CONTRAST: f32 = 4.5;
+pub const SITE_SECONDARY_BELOW_PRIMARY: f32 = 0.1;
+
+fn site_secondary(ink: RgbaColor, site: RgbaColor, alphas: SiteInkAlphas) -> RgbaColor {
+    let most = alphas.primary - SITE_SECONDARY_BELOW_PRIMARY;
+    (0..=32)
+        .map(|step| {
+            ink.with_alpha(alphas.secondary + (most - alphas.secondary) * step as f32 / 32.0)
+        })
+        .find(|shown| shown.over(site).contrast_ratio(site) >= SITE_SECONDARY_CONTRAST)
+        .unwrap_or(ink.with_alpha(most))
+}
 
 pub fn site_toolbar_is_dark(site_color: RgbaColor) -> bool {
     let site = site_color.opaque();
@@ -808,7 +820,7 @@ pub fn site_toolbar_roles(site_color: RgbaColor) -> SiteToolbarRoles {
     let alphas = SITE_TINTED_ALPHAS;
     SiteToolbarRoles {
         text: ink.with_alpha(alphas.primary),
-        secondary: ink.with_alpha(alphas.secondary),
+        secondary: site_secondary(ink, site, alphas),
         icon: ink.with_alpha(alphas.primary),
         icon_disabled: ink.with_alpha(alphas.disabled),
         hover: edge.with_alpha(alphas.hover),
@@ -1113,7 +1125,7 @@ mod tests {
     fn a_tinted_site_takes_ink_of_its_own_hue_as_dia_draws_it() {
         let lavender = site_toolbar_roles(RgbaColor::hex(0xDDDDFA));
         assert_eq!(over(lavender.text, 0xDDDDFA), "#4A4A81");
-        assert_eq!(over(lavender.secondary, 0xDDDDFA), "#A9A9CF");
+        assert_eq!(over(lavender.secondary, 0xDDDDFA), "#5F5F92");
         assert_eq!(lavender.icon, lavender.text);
         let github_body = site_toolbar_roles(RgbaColor::hex(0x0D1117));
         assert_eq!(github_body.text.with_alpha(1.0).to_hex_rgb(), "#C5CFDE");

@@ -236,6 +236,7 @@ impl Palette {
                 role(roles)
             }
         };
+        let theme_panel = crate::primitives::controls::theme_panel_fill(treatment);
         Palette {
             page_css: register_page_css(roles),
             text: c(roles.text_primary),
@@ -243,7 +244,7 @@ impl Palette {
             text_selected: c(theme.row_selected_text),
             tab_selected_text: c(roles.tab_selected_text),
             text_secondary: c(roles.text_secondary),
-            panel_text: PanelText::resolve(roles, theme.high_contrast_text),
+            panel_text: PanelText::resolve(roles, theme.high_contrast_text, theme_panel),
             text_tertiary: c(roles.text_tertiary),
             placeholder: c(roles.placeholder),
             icon: c(roles.icon),
@@ -342,7 +343,7 @@ impl Palette {
             )),
             glass_panel_tint: c(panel_glass_tint(theme, roles.panel, 0.0)),
             glass: false,
-            theme_panel: crate::primitives::controls::theme_panel_fill(treatment),
+            theme_panel,
             theme_backdrop: {
                 let nominal = crate::primitives::theme_bridge::NOMINAL_BACKDROP_SIZE;
                 crate::sidebar::peek_backdrop::peek_backdrop(
