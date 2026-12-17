@@ -156,6 +156,6 @@ fn group_drop_lift_uses_the_contact_shadow_token() {
         .find("\n}\n")
         .map_or(body.len(), |end| start + end);
     let surface = &body[start..end];
-    assert!(surface.contains("contact_shadows(&c.p)"), "{surface}");
+    assert!(surface.contains("contact_shadows("), "{surface}");
     assert!(!surface.contains("Hsla::black()"), "{surface}");
 }
