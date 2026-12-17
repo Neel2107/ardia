@@ -152,16 +152,33 @@ pub fn rise_over(
         .into_any_element()
 }
 
-pub fn fall(element: impl IntoElement, rise: Rise, t: f32, size: Option<(f32, f32)>) -> AnyElement {
-    let pose = pose(rise, t, size);
-    div()
-        .relative()
-        .opacity(pose.opacity)
+fn styled(el: gpui::Div, rise: Rise, pose: Pose) -> gpui::Div {
+    el.opacity(pose.opacity)
         .opacity_group()
         .when(rise.scaled, |el| el.scale(pose.scale))
         .left(px(pose.dx))
         .top(px(pose.dy))
+}
+
+pub fn fall(element: impl IntoElement, rise: Rise, t: f32, size: Option<(f32, f32)>) -> AnyElement {
+    styled(div().relative(), rise, pose(rise, t, size))
         .child(element)
+        .into_any_element()
+}
+
+pub fn posed(
+    id: impl Into<ElementId>,
+    element: impl IntoElement,
+    rise: Rise,
+    shown: f32,
+) -> AnyElement {
+    let id: ElementId = id.into();
+    let pose = pose(rise, shown, measured(&id));
+    div()
+        .relative()
+        .when(shown < 1.0, |el| styled(el, rise, pose))
+        .child(element)
+        .child(measure(id))
         .into_any_element()
 }
 

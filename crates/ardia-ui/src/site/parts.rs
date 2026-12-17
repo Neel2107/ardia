@@ -10,7 +10,6 @@ use gpui::{
 
 use crate::icon_picker::symbols::{SymbolWeight, symbol};
 use crate::primitives::a11y::Accessible;
-use crate::primitives::appear::{OriginX, Rise, rise};
 use crate::primitives::controls::{
     ButtonKind, Checkbox, CloseButton, IconButton, PANEL_CLOSE_BOX, PANEL_CLOSE_GLYPH, PushButton,
     glass_panel, tooltip,
@@ -187,19 +186,6 @@ pub fn sym_weight(
     color: Hsla,
 ) -> AnyElement {
     symbol(c.host.as_ref(), name, size, frame, weight, color)
-}
-
-pub fn appear(id: impl Into<ElementId>, element: impl IntoElement, upward: bool) -> AnyElement {
-    appear_from(id, element, OriginX::Left, upward)
-}
-
-pub fn appear_from(
-    id: impl Into<ElementId>,
-    element: impl IntoElement,
-    origin: OriginX,
-    upward: bool,
-) -> AnyElement {
-    rise(id, element, Rise::popover(origin, upward))
 }
 
 pub fn prompt_icon(c: &Chrome, name: &str) -> AnyElement {
