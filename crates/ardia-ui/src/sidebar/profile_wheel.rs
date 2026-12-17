@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use ardia_state::ProfileId;
 use ardia_theme::motion::{Spring, SpringCurve};
-use ardia_theme::tokens::radius;
+use ardia_theme::tokens::{radius, space};
 use gpui::{
     AnyElement, BoxShadow, FontWeight, Hsla, MouseButton, SharedString, deferred, div, point,
     prelude::*,
@@ -12,6 +12,9 @@ use gpui::{
 
 use crate::msg::{MenuTarget, Msg};
 use crate::primitives::a11y::Accessible;
+use crate::primitives::glass::{
+    CONTROL_GLASS_STRENGTH, GlassState, control_glass_tint_of, surface_glass,
+};
 use crate::primitives::theme_bridge::hsla;
 use crate::scale::px;
 use crate::sidebar::motion_clock;
@@ -20,7 +23,7 @@ use crate::window::chrome::Chrome;
 pub const TILE: f32 = 28.0;
 pub const SIDE_SLOTS: f32 = 3.0;
 const EDGE_GAP: f32 = 6.0;
-const STEP: f32 = 0.27;
+const STEP: f32 = 0.32;
 const RADIUS: f32 = 118.0;
 const TOP_LIFT: f32 = 110.0;
 const PAD: f32 = 20.0;
@@ -28,6 +31,10 @@ const LABEL_ROOM: f32 = 30.0;
 const NOTCH: f32 = 34.0;
 const LINE: f32 = 16.0;
 const SWELL: f32 = 0.22;
+const PROFILE_TINT: f32 = 0.45;
+const ACTIVE_DOT: f32 = 4.0;
+pub const VEIL_DEPTH: f32 = 170.0;
+pub const VEIL_BLUR: f32 = 10.0;
 const STAGGER: f32 = 0.016;
 const OPEN_AFTER: Duration = Duration::from_millis(50);
 const CLOSE_AFTER: Duration = Duration::from_millis(160);
@@ -311,6 +318,16 @@ pub fn shown(key: &str, now: Instant) -> bool {
     with_wheel(key, |w| w.shown(now))
 }
 
+pub fn veil(key: &str, now: Instant) -> f32 {
+    with_wheel(key, |w| {
+        w.reveal
+            .iter()
+            .map(|g| g.value(now))
+            .fold(0.0_f32, f32::max)
+            .clamp(0.0, 1.0)
+    })
+}
+
 pub fn moving(key: &str, now: Instant) -> bool {
     with_wheel(key, |w| w.moving(now))
 }
@@ -343,7 +360,8 @@ struct Face {
     name: SharedString,
     letter: SharedString,
     ring: Hsla,
-    fill: Hsla,
+    swatch: ardia_theme::color::RgbaColor,
+    emoji: bool,
 }
 
 fn faces(c: &Chrome, ids: &[ProfileId]) -> Vec<Face> {
@@ -351,26 +369,24 @@ fn faces(c: &Chrome, ids: &[ProfileId]) -> Vec<Face> {
         .map(|id| {
             let profile = c.state.profile(id.as_str());
             let name = profile.map_or_else(String::new, |p| p.name.clone());
-            let ring = profile.map_or(c.p.mark, |p| hsla(p.color.preset().spec().swatch));
-            let letter = profile
+            let swatch = profile.map(|p| p.color.preset().spec().swatch);
+            let ring = swatch.map_or(c.p.mark, hsla);
+            let icon = profile
                 .and_then(|p| p.switcher_icon().map(str::to_owned))
-                .filter(|icon| crate::icon_picker::symbols::icon_symbol(Some(icon)).is_none())
-                .unwrap_or_else(|| {
-                    name.chars()
-                        .next()
-                        .map_or_else(String::new, |ch| ch.to_uppercase().collect())
-                });
+                .filter(|icon| crate::icon_picker::symbols::icon_symbol(Some(icon)).is_none());
+            let emoji = icon.is_some();
+            let letter = icon.unwrap_or_else(|| {
+                name.chars()
+                    .next()
+                    .map_or_else(String::new, |ch| ch.to_uppercase().collect())
+            });
             Face {
                 id: id.clone(),
                 name: SharedString::from(name),
                 letter: SharedString::from(letter),
                 ring,
-                fill: Hsla {
-                    s: (ring.s * 0.9).min(0.9),
-                    l: 0.86,
-                    a: 1.0,
-                    ..ring
-                },
+                swatch: swatch.unwrap_or_else(|| c.look.theme.hue()),
+                emoji,
             }
         })
         .collect()
@@ -406,8 +422,9 @@ pub fn wheel(
     let center = (dots[0].x + dots[count - 1].x) / 2.0;
     let dot_y = dots[0].y;
     let faces = faces(c, ids);
-    let ink = gpui::hsla(0.0, 0.0, 0.15, 1.0);
     let dark = c.p.dark;
+    let glassy = crate::sidebar::pinned_grid::tile_glass(c);
+    let ink = crate::sidebar::pinned_grid::tile_ink(c);
     let placed: Vec<(usize, Slot, (f32, f32), f32, f32)> = (0..count)
         .map(|i| {
             let s = slot(i as f32 - scroll, center, dot_y, side);
@@ -441,43 +458,63 @@ pub fn wheel(
     let tiles = order.into_iter().map(|i| {
         let (_, s, at, size, t) = placed[i];
         let face = &faces[i];
-        let fill = blend(dots[i].color, face.fill, t);
         let corner = lerp(size / 2.0, radius::control() * size / TILE, t);
         let haze = s.haze * t;
-        let lifted = 1.0 + swell[i] * 3.0;
-        let mut shadows = vec![BoxShadow {
-            color: face.ring.opacity(t),
-            offset: point(px(0.), px(0.)),
-            blur_radius: px(0.),
-            spread_radius: px(2.0 * t),
-            inset: true,
-        }];
-        if i == active {
+        let lit = hot == Some(i);
+        let surface = if glassy {
+            let state = if lit {
+                GlassState::Lit
+            } else {
+                GlassState::Rest
+            };
+            let tint = control_glass_tint_of(
+                c.look.theme.roles.pinned_resting,
+                face.swatch,
+                state,
+                PROFILE_TINT,
+            );
+            surface_glass(
+                tint.with_alpha(tint.a * CONTROL_GLASS_STRENGTH),
+                dark,
+                corner,
+            )
+        } else {
+            let wash = if lit { ink.hover } else { ink.rest };
+            div()
+                .absolute()
+                .inset_0()
+                .rounded(px(corner))
+                .bg(blend(
+                    wash,
+                    face.ring.opacity(wash.a.max(0.5)),
+                    PROFILE_TINT * 0.5,
+                ))
+                .when_some(ink.stroke, |this, stroke| {
+                    this.border(px(crate::primitives::tokens::HAIRLINE))
+                        .border_color(stroke)
+                })
+        };
+        let mut shadows = Vec::new();
+        if lit {
             shadows.push(BoxShadow {
-                color: c.p.text.opacity(0.9 * t),
-                offset: point(px(0.), px(0.)),
-                blur_radius: px(0.),
-                spread_radius: px(1.5 * t),
+                color: gpui::black().opacity(if dark { 0.35 } else { 0.14 } * t),
+                offset: point(px(0.), px(4.0 * t)),
+                blur_radius: px(10.0 * t),
+                spread_radius: px(0.),
                 inset: false,
             });
         }
-        shadows.push(BoxShadow {
-            color: gpui::black().opacity(if dark { 0.4 } else { 0.18 } * t),
-            offset: point(px(0.), px(3.0 * t * lifted)),
-            blur_radius: px(8.0 * t * lifted),
-            spread_radius: px(0.),
-            inset: false,
-        });
         if haze > 0.01 {
             shadows.push(BoxShadow {
-                color: face.fill.opacity(0.55 * haze),
+                color: face.ring.opacity(0.35 * haze),
                 offset: point(px(0.), px(0.)),
                 blur_radius: px(10.0 * haze),
-                spread_radius: px(3.0 * haze),
+                spread_radius: px(2.0 * haze),
                 inset: false,
             });
         }
         let letter = ((t - 0.45) / 0.55).clamp(0.0, 1.0);
+        let glyph = if face.emoji { 17.0 } else { 13.0 } * size / TILE;
         let key = key.clone();
         let tile = div()
             .id(SharedString::from(format!("profile-wheel:{}", face.id)))
@@ -487,16 +524,35 @@ pub fn wheel(
             .top(px(at.1 - y0 - size / 2.0))
             .size(px(size))
             .rounded(px(corner))
-            .bg(fill)
+            .bg(dots[i].color.opacity(1.0 - t))
             .opacity(lerp(1.0, s.opacity, (t / 0.35).clamp(0.0, 1.0)))
             .shadow(shadows)
-            .flex()
-            .items_center()
-            .justify_center()
-            .text_size(px(13.0 * size / TILE))
-            .font_weight(FontWeight::BOLD)
-            .text_color(ink.opacity(letter))
-            .child(div().opacity(letter).child(face.letter.clone()));
+            .shadow_outside_only()
+            .child(div().absolute().inset_0().opacity(t).child(surface))
+            .when(i == active, |this| {
+                this.child(
+                    div()
+                        .absolute()
+                        .left(px(size / 2.0 - ACTIVE_DOT / 2.0))
+                        .bottom(px(-ACTIVE_DOT - space::XXS))
+                        .size(px(ACTIVE_DOT))
+                        .rounded_full()
+                        .bg(c.p.text.opacity(0.85 * t)),
+                )
+            })
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .text_size(px(glyph))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(c.p.text)
+                    .opacity(letter)
+                    .child(face.letter.clone()),
+            );
         if !open || s.opacity < 0.35 {
             return tile.into_any_element();
         }

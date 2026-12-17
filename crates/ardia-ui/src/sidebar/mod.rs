@@ -1232,7 +1232,8 @@ fn page(c: &Chrome, profile: &ProfileId, page_height: f32, top_apps_anchored: bo
         format!("edge-bottom:{key}"),
         hidden_below(span.offset, span.viewport, span.content),
     );
-    div()
+    let veil = profile_wheel::veil(c.window.id.as_str(), motion_clock::now());
+    let column = div()
         .size_full()
         .flex()
         .flex_col()
@@ -1316,8 +1317,13 @@ fn page(c: &Chrome, profile: &ProfileId, page_height: f32, top_apps_anchored: bo
                     .py(px(DOCKED_ROW_PAD))
                     .child(tab_row::new_tab_row(c, true)),
             )
-        })
-        .into_any_element()
+        });
+    crate::primitives::edge_fade::bottom_blur(
+        column,
+        veil * profile_wheel::VEIL_DEPTH,
+        veil * profile_wheel::VEIL_BLUR,
+    )
+    .into_any_element()
 }
 
 pub(crate) fn vertical_indicator_element(
