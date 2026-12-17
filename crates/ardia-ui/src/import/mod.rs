@@ -1547,7 +1547,7 @@ fn category_row(stage: &ImportStage, p: &crate::look::Palette) -> gpui::AnyEleme
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(icon(Icon::WarningFill, 15., p.warning))
+                .child(icon(Icon::WarningFill, 15., p.panel_text.warning))
                 .into_any_element(),
         })
         .into_any_element()

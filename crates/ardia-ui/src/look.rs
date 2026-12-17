@@ -244,7 +244,12 @@ impl Palette {
             text_selected: c(theme.row_selected_text),
             tab_selected_text: c(roles.tab_selected_text),
             text_secondary: c(roles.text_secondary),
-            panel_text: PanelText::resolve(roles, theme.high_contrast_text, theme_panel),
+            panel_text: PanelText::resolve(
+                roles,
+                theme.high_contrast_text,
+                theme_panel,
+                c(treatment.content_fill),
+            ),
             text_tertiary: c(roles.text_tertiary),
             placeholder: c(roles.placeholder),
             icon: c(roles.icon),

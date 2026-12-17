@@ -50,7 +50,7 @@ pub fn notice_look(p: &Palette, tone: NoticeTone) -> NoticeLook {
         NoticeTone::Warning => NoticeLook {
             fill: tint(p.warning),
             glyph: Icon::WarningFill,
-            ink: p.warning,
+            ink: p.panel_text.warning,
             text: p.text,
             role: Role::Status,
         },

@@ -63,6 +63,7 @@ pub struct PanelText {
     pub supporting: gpui::Hsla,
     pub link: gpui::Hsla,
     pub destructive: gpui::Hsla,
+    pub warning: gpui::Hsla,
 }
 
 impl PanelText {
@@ -70,11 +71,13 @@ impl PanelText {
         roles: &ardia_theme::ColorRoles,
         high_contrast: bool,
         tinted_panel: gpui::Hsla,
+        card: gpui::Hsla,
     ) -> Self {
         use crate::primitives::theme_bridge::{hsla, theme_color};
         let stock = ardia_theme::tokens::roles(roles.dark);
         let group = roles.group_fill.over(roles.panel);
         let tinted_panel = theme_color(tinted_panel).opaque();
+        let card = theme_color(card);
         let foreground =
             |ink: ardia_theme::RgbaColor, base, surfaces: &[ardia_theme::RgbaColor]| {
                 if ink != base && !high_contrast {
@@ -105,8 +108,54 @@ impl PanelText {
                 stock.destructive,
                 &[roles.prompt_fill.over(group), tinted_panel],
             ),
+            warning: warning_ink(roles, high_contrast, tinted_panel, card),
         }
     }
+}
+
+fn warning_ink(
+    roles: &ardia_theme::ColorRoles,
+    high_contrast: bool,
+    tinted_panel: ardia_theme::RgbaColor,
+    card: ardia_theme::RgbaColor,
+) -> gpui::Hsla {
+    use crate::primitives::controls::{NOTICE_TINT_DARK, NOTICE_TINT_LIGHT};
+    use crate::primitives::theme_bridge::hsla;
+    use ardia_theme::RgbaColor;
+    let ink = roles.warning;
+    if ink != ardia_theme::tokens::roles(roles.dark).warning && !high_contrast {
+        return hsla(ink);
+    }
+    let panel = roles.panel.over(tinted_panel);
+    let group = roles.group_fill.over(panel);
+    let notice = ink.with_alpha(if roles.dark {
+        NOTICE_TINT_DARK
+    } else {
+        NOTICE_TINT_LIGHT
+    });
+    let window = if roles.dark {
+        ardia_theme::tokens::system::WINDOW_GROUND_DARK
+    } else {
+        ardia_theme::tokens::system::WINDOW_GROUND_LIGHT
+    };
+    let (text_floor, glyph_floor) = if high_contrast { (7., 4.5) } else { (4.6, 3.1) };
+    let text_grounds = [panel, group, card.over(panel)];
+    let glyph_grounds = [notice.over(panel), notice.over(group), window];
+    let clears = |color: &RgbaColor, grounds: &[RgbaColor], floor: f32| {
+        grounds
+            .iter()
+            .all(|ground| color.over(*ground).contrast_ratio(*ground) >= floor)
+    };
+    let candidate = (0..=40)
+        .flat_map(|step| {
+            let shift = step as f32 / 80.;
+            [ink.lightened(-shift), ink.lightened(shift)]
+        })
+        .find(|color| {
+            clears(color, &text_grounds, text_floor) && clears(color, &glyph_grounds, glyph_floor)
+        })
+        .unwrap_or(roles.text_primary);
+    hsla(candidate)
 }
 
 #[cfg(test)]
@@ -121,7 +170,7 @@ mod tests {
         roles.form_accent = roles.text_primary;
         roles.destructive = roles.warning;
         roles.text_secondary = roles.text_tab;
-        let ink = PanelText::resolve(&roles, false, hsla(roles.panel));
+        let ink = PanelText::resolve(&roles, false, hsla(roles.panel), hsla(roles.card));
         assert_eq!(ink.supporting, hsla(roles.text_secondary));
         assert_eq!(ink.link, hsla(roles.form_accent));
         assert_eq!(ink.destructive, hsla(roles.destructive));

@@ -39,7 +39,12 @@ fn each_tone_takes_its_tint_glyph_and_role_from_the_palette() {
         assert!(warning.fill.a < p.warning.a);
         assert_eq!(
             (warning.glyph, warning.ink, warning.text, warning.role),
-            (Icon::WarningFill, p.warning, p.text, Role::Status)
+            (
+                Icon::WarningFill,
+                p.panel_text.warning,
+                p.text,
+                Role::Status
+            )
         );
         let error = notice_look(&p, NoticeTone::Error);
         assert_eq!(error.fill.h, p.destructive.h);

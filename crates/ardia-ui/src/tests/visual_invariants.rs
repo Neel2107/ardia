@@ -1473,6 +1473,111 @@ fn the_find_bars_no_results_text_reads_on_its_tinted_bar() {
     assert!(violations.is_empty(), "{}", violations.join("\n"));
 }
 
+fn warning_ink_palettes() -> Vec<(String, crate::look::Palette)> {
+    let mut themes = Vec::new();
+    for dark in [false, true] {
+        for color in ProfileColor::ALL {
+            themes.push((
+                format!("{color:?} dark={dark}"),
+                Theme::preset(ardia_theme::ThemeFamily::Preset(color), dark),
+            ));
+        }
+        for (name, hex, mode) in SATURATED_THEMES {
+            themes.push((
+                format!("custom-{name} dark={dark}"),
+                Theme::custom(
+                    &custom_theme(hex, mode),
+                    ProfileColor::Neutral,
+                    dark,
+                    LookSource::Own,
+                    true,
+                ),
+            ));
+        }
+    }
+    themes
+        .into_iter()
+        .flat_map(|(name, theme)| {
+            [
+                (name.clone(), theme.clone()),
+                (format!("{name} increased contrast"), theme.high_contrast()),
+            ]
+        })
+        .map(|(name, theme)| {
+            let p = crate::look::Palette::new(&theme, &theme.treatment(), theme.roles.text_primary);
+            (name, p)
+        })
+        .collect()
+}
+
+#[test]
+fn warning_text_and_glyphs_read_on_every_ground_they_draw_on() {
+    use crate::primitives::controls::{NoticeTone, notice_look};
+    let mut violations = Vec::new();
+    for (name, p) in warning_ink_palettes() {
+        let base = hsla_to_rgba(p.theme_panel).opaque();
+        let panel = hsla_to_rgba(p.panel).over(base);
+        let group = hsla_to_rgba(p.group_fill).over(panel);
+        let card = hsla_to_rgba(p.card).over(panel);
+        let window = if p.dark {
+            ardia_theme::tokens::system::WINDOW_GROUND_DARK
+        } else {
+            ardia_theme::tokens::system::WINDOW_GROUND_LIGHT
+        };
+        let notice = notice_look(&p, NoticeTone::Warning);
+        let notice_fill = hsla_to_rgba(notice.fill);
+        let live = crate::live::card::live_colors(&p);
+        let ink = hsla_to_rgba(p.panel_text.warning);
+        let uses = [
+            (
+                "notice glyph on group",
+                hsla_to_rgba(notice.ink),
+                notice_fill.over(group),
+                LARGE_UI_CONTRAST,
+            ),
+            (
+                "notice glyph on panel",
+                hsla_to_rgba(notice.ink),
+                notice_fill.over(panel),
+                LARGE_UI_CONTRAST,
+            ),
+            (
+                "live pending clock",
+                hsla_to_rgba(live.pending),
+                panel,
+                LARGE_UI_CONTRAST,
+            ),
+            (
+                "live conflict glyph",
+                hsla_to_rgba(live.conflict),
+                panel,
+                LARGE_UI_CONTRAST,
+            ),
+            ("settings warning note", ink, group, NORMAL_TEXT_CONTRAST),
+            (
+                "inspector stderr and warn lines",
+                ink,
+                card,
+                NORMAL_TEXT_CONTRAST,
+            ),
+            ("sync iCloud glyph", ink, group, LARGE_UI_CONTRAST),
+            ("import failed stage glyph", ink, window, LARGE_UI_CONTRAST),
+        ];
+        for (site, fg, ground, minimum) in uses {
+            if let Err(err) = check_wcag_contrast(&format!("{name}: {site}"), fg, ground, minimum) {
+                violations.push(err);
+            }
+        }
+        let hue = ink.to_hsl();
+        if !(20.0 / 360.0..=50.0 / 360.0).contains(&hue.h) || hue.s < 0.6 {
+            violations.push(format!(
+                "{name}: warning ink {ink:?} no longer reads as amber ({hue:?})"
+            ));
+        }
+    }
+    assert!(violations.is_empty(), "{}", violations.join("\n"));
+}
+
 fn field_looks() -> Vec<(String, Look)> {
     let mut looks = Vec::new();
     for dark in [false, true] {

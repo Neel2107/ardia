@@ -159,3 +159,25 @@ fn group_drop_lift_uses_the_contact_shadow_token() {
     assert!(surface.contains("contact_shadows("), "{surface}");
     assert!(!surface.contains("Hsla::black()"), "{surface}");
 }
+
+#[test]
+fn warning_text_and_glyphs_draw_in_the_readable_warning_ink() {
+    let fill_only =
+        |line: &str| line.contains(".bg(p.warning)") || line.contains("(\"warning\", p.warning)");
+    let found: Vec<String> = feature_sources()
+        .iter()
+        .flat_map(|(relative, source)| {
+            source
+                .lines()
+                .enumerate()
+                .filter(|(_, line)| line.contains("p.warning") && !fill_only(line))
+                .map(|(at, _)| format!("{relative}:{}", at + 1))
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    assert!(
+        found.is_empty(),
+        "p.warning is a fill; draw warning text and glyphs with p.panel_text.warning:\n{}",
+        found.join("\n")
+    );
+}

@@ -52,10 +52,10 @@ pub fn live_colors(p: &Palette) -> LiveColors {
         tokens::MERGED_LIGHT
     };
     LiveColors {
-        pending: p.warning,
+        pending: p.panel_text.warning,
         merged: rgba(merged).into(),
         draft: p.text_secondary,
-        conflict: p.warning,
+        conflict: p.panel_text.warning,
         ci_track: p.switch_off,
         badge_ring: p.card,
         avatar_fill: p.favicon_tile,

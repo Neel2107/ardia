@@ -171,7 +171,7 @@ fn process_row(
     let process = row.id;
     let tail = row.tail.iter().rev().take(TAIL_SHOWN).rev().map(|tail| {
         let color = if tail.stream == super::model::Stream::Stderr {
-            p.warning
+            p.panel_text.warning
         } else {
             p.text_secondary
         };
@@ -375,7 +375,7 @@ fn plugin_card(
     for row in report.console.iter().rev().take(CONSOLE_SHOWN).rev() {
         let color = match row.level {
             ConsoleLevel::Error => p.destructive,
-            ConsoleLevel::Warn => p.warning,
+            ConsoleLevel::Warn => p.panel_text.warning,
             ConsoleLevel::Debug => p.text_secondary,
             ConsoleLevel::Log => p.text,
         };
