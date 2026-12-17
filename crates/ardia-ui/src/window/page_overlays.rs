@@ -2532,6 +2532,7 @@ mod tests {
             trailing: false,
             dock: 1.0,
             peek: 0.0,
+            docks_from_peek: 0.0,
             compact: false,
             full_screen: false,
             titled_by_desktop: false,

@@ -4599,6 +4599,7 @@ pub fn strip_peek(c: &Chrome, controls: Vec<AnyElement>, surface: StripPeekSurfa
                         window: [c.layout.width, c.layout.height],
                         rect,
                         radius,
+                        lift: 1.0,
                         keep_active: surface.keep_active,
                         painted: surface.painted,
                     },

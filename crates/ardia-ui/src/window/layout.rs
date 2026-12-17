@@ -1,3 +1,4 @@
+mod dock_morph;
 mod traffic_lights;
 
 use crate::content::held_viewport::HeldPageSpans;
@@ -50,6 +51,7 @@ pub struct LayoutInput {
     pub trailing: bool,
     pub dock: f32,
     pub peek: f32,
+    pub docks_from_peek: f32,
     pub compact: bool,
     pub full_screen: bool,
     pub titled_by_desktop: bool,
@@ -86,6 +88,7 @@ pub struct ChromeLayout {
     pub controls: Option<[f32; 2]>,
     pub caption_corner: Option<[f32; 2]>,
     pub peek: Option<Rect>,
+    pub docking: Option<f32>,
     pub edge_band: f32,
     pub resize: Option<Rect>,
 }
@@ -211,6 +214,9 @@ impl ChromeLayout {
     }
 
     pub fn peek_shown(&self) -> f32 {
+        if self.docking.is_some() {
+            return 1.0;
+        }
         let Some(peek) = self.peek else {
             return 0.0;
         };
@@ -453,12 +459,18 @@ fn docked_layout(input: LayoutInput) -> ChromeLayout {
             })
             .flatten(),
             peek: None,
+            docking: None,
             edge_band: frame.edge_watch_band(),
             resize: None,
         };
     }
     let dock = ease(input.dock);
-    let peek = ease(input.peek);
+    let docking = dock_morph::docking(&input, dock);
+    let peek = ease(if docking.is_some() {
+        input.docks_from_peek
+    } else {
+        input.peek
+    });
     let docked_left = frame.card_left_at(dock, sidebar_width);
     let (card_x, card_right) = if input.trailing {
         (inset, width - docked_left)
@@ -472,13 +484,14 @@ fn docked_layout(input: LayoutInput) -> ChromeLayout {
         height - 2.0 * inset,
     );
     let offset = (1.0 - dock) * sidebar_width;
-    let sidebar_rect = (dock > 0.0).then(|| {
+    let sidebar_at = |offset: f32| {
         if input.trailing {
             Rect::new(width - sidebar_width + offset, 0.0, sidebar_width, height)
         } else {
             Rect::new(-offset, 0.0, sidebar_width, height)
         }
-    });
+    };
+    let sidebar_rect = (dock > 0.0 && docking.is_none()).then(|| sidebar_at(offset));
     let lights_center = if arc {
         lights::ARC_CENTER
     } else {
@@ -497,6 +510,10 @@ fn docked_layout(input: LayoutInput) -> ChromeLayout {
             ..rest
         }
     });
+    let peek_rect = peek_rect.map(|rect| match docking {
+        Some(dock) => dock_morph::toward(rect, sidebar_at(0.0), dock),
+        None => rect,
+    });
     if let Some(rect) = peek_rect
         && light_spot.is_none()
     {
@@ -504,7 +521,7 @@ fn docked_layout(input: LayoutInput) -> ChromeLayout {
     }
     let resize = sidebar_rect
         .filter(|_| dock >= 1.0)
-        .or(peek_rect.filter(|_| peek >= 1.0))
+        .or(peek_rect.filter(|_| peek >= 1.0 && docking.is_none()))
         .map(|rect| {
             let edge = if input.trailing { rect.x } else { rect.right() };
             Rect::new(
@@ -565,6 +582,7 @@ fn docked_layout(input: LayoutInput) -> ChromeLayout {
         .then(|| caption_corner(card, row, input.full_screen))
         .flatten(),
         peek: peek_rect,
+        docking,
         edge_band: frame.edge_watch_band(),
         resize,
     }
@@ -716,6 +734,7 @@ mod fixtures {
                 trailing: false,
                 dock: 0.0,
                 peek: 0.0,
+                docks_from_peek: 0.0,
                 compact: false,
                 full_screen: false,
                 titled_by_desktop: false,

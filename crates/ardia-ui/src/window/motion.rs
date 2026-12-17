@@ -21,11 +21,14 @@ pub enum DockMove {
     Jump,
     ArcDock,
     Slide,
+    FromPeek,
 }
 
 pub fn dock_move(open: bool, animated: bool, arc: bool, peek_out: bool) -> DockMove {
-    if !animated || (arc && open && peek_out) {
+    if !animated {
         DockMove::Jump
+    } else if open && peek_out {
+        DockMove::FromPeek
     } else if arc {
         DockMove::ArcDock
     } else {
@@ -159,9 +162,12 @@ mod tests {
     }
 
     #[test]
-    fn arc_uses_the_same_move_in_both_directions_and_jumps_from_a_peek() {
+    fn arc_uses_the_same_move_in_both_directions_and_docks_a_peek_in_one_motion() {
         assert_eq!(dock_move(true, false, false, false), DockMove::Jump);
-        assert_eq!(dock_move(true, true, true, true), DockMove::Jump);
+        assert_eq!(dock_move(true, false, true, true), DockMove::Jump);
+        assert_eq!(dock_move(true, true, true, true), DockMove::FromPeek);
+        assert_eq!(dock_move(true, true, false, true), DockMove::FromPeek);
+        assert_eq!(dock_move(false, true, true, true), DockMove::ArcDock);
         assert_eq!(dock_move(false, true, true, false), DockMove::ArcDock);
         assert_eq!(dock_move(false, true, false, false), DockMove::Slide);
         assert_eq!(dock_move(true, true, true, false), DockMove::ArcDock);

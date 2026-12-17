@@ -1369,6 +1369,7 @@ impl LittleArdiaWindowView {
             trailing: false,
             dock: 0.0,
             peek: 0.0,
+            docks_from_peek: 0.0,
             compact: false,
             full_screen: false,
             titled_by_desktop: crate::window::caption_buttons::titled_by_desktop(window),

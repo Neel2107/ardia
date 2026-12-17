@@ -156,6 +156,7 @@ pub struct BrowserWindowView {
     dock_slide: Option<DockSlide>,
     slide_frames: Option<crate::window::slide_frames::SlideFrames>,
     pub(crate) peek: Motion,
+    docks_from_peek: f32,
     pub(crate) peek_motion: crate::content::peek_motion::PeekDriver,
     pub(crate) capture: crate::window::capture::CaptureUi,
     pub(crate) sidebar_edge: crate::window::sidebar_peek::SidebarEdge,
@@ -565,6 +566,7 @@ impl BrowserWindowView {
             dock_slide: None,
             slide_frames: None,
             peek: Motion::rest(0.0),
+            docks_from_peek: 0.0,
             peek_motion: Default::default(),
             capture: crate::window::capture::CaptureUi::new(cx.focus_handle()),
             sidebar_edge,
@@ -1168,13 +1170,21 @@ impl BrowserWindowView {
             let lands_from_strip_peek = shown
                 && layout == EffectiveLayout::TopStrip
                 && crate::sidebar::tab_strip::with_peek(&self.window_id, |peek| peek.out);
-            let (duration, curve) = match dock_move(
+            let peek_shown = self.peek.value(now);
+            let movement = dock_move(
                 shown,
                 !self.reduce_motion(cx) && !lands_from_strip_peek,
                 arc,
-                self.peek.target() > 0.5,
-            ) {
+                peek_shown > 0.0,
+            );
+            self.docks_from_peek = if movement == DockMove::FromPeek {
+                peek_shown
+            } else {
+                0.0
+            };
+            let (duration, curve) = match movement {
                 DockMove::Jump => (Duration::ZERO, Curve::Linear),
+                DockMove::FromPeek => crate::window::motion::PEEK_MOVE,
                 DockMove::ArcDock => (Duration::from_millis(ARC_DOCK_MS), Curve::EaseOut),
                 DockMove::Slide => (Duration::from_millis(DOCK_SLIDE_MS), Curve::DockSlide),
             };
@@ -4462,6 +4472,7 @@ impl BrowserWindowView {
             trailing: self.state.sidebar_side(id) == SidebarSide::Right,
             dock: self.dock.value(now),
             peek: self.peek.value(now),
+            docks_from_peek: self.docks_from_peek,
             compact: self.state.settings.compact_toolbar,
             full_screen: self.window_full_screen(window),
             titled_by_desktop: crate::window::caption_buttons::titled_by_desktop(window),

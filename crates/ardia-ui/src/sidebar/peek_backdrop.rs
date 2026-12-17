@@ -45,9 +45,11 @@ impl SidebarBackdrop {
         }
     }
 
-    fn sidebar_tint(mut self, glass: bool) -> Self {
+    fn sidebar_tint(mut self, glass: bool, lift: f32) -> Self {
         if glass {
-            self.treatment.base_tint.a = crate::primitives::glass::GlassRole::Sidebar.opacity();
+            let docked = self.treatment.base_tint.a;
+            let floating = crate::primitives::glass::GlassRole::Sidebar.opacity();
+            self.treatment.base_tint.a = docked + (floating - docked) * lift.clamp(0.0, 1.0);
         }
         self
     }
@@ -133,6 +135,7 @@ pub struct FloatingCard {
     pub window: [f32; 2],
     pub rect: Rect,
     pub radius: f32,
+    pub lift: f32,
     pub keep_active: bool,
     pub painted: Option<PanelFallback>,
 }
@@ -148,23 +151,28 @@ pub fn floating_card(
         window,
         rect,
         radius,
+        lift,
         keep_active,
         painted,
     } = card;
+    let shadow = panel_shadow(look).into_iter().map(|shadow| BoxShadow {
+        color: shadow.color.opacity(lift),
+        ..shadow
+    });
     shell
         .place_at(rect)
         .rounded(px(radius))
         .occlude()
         .child(crate::content::web_slot::page_hole(radius))
-        .shadow(panel_shadow(look))
+        .shadow(shadow.collect::<Vec<_>>())
         .child(
             SidebarBackdrop::new(backdrop_id, look, window, rect, radius)
-                .sidebar_tint(look.glass)
+                .sidebar_tint(look.glass, lift)
                 .keep_active(keep_active)
                 .painted(painted),
         )
         .child(body)
-        .child(panel_rim(look, radius))
+        .child(panel_rim(look, radius).opacity(lift))
 }
 
 pub const UNMEASURED_HEIGHT: f32 = 120.0;
@@ -386,5 +394,39 @@ mod tests {
             assert!(backdrop.layers.tint.is_some());
             assert!(!backdrop.layers.gradients.is_empty());
         }
+    }
+
+    #[test]
+    fn a_docking_glass_card_takes_the_docked_window_tint_as_it_lands() {
+        let treatment = Theme::preset(ThemeFamily::Preset(ProfileColor::Plum), false).treatment();
+        let docked = treatment.base_tint.a;
+        let floating = crate::primitives::glass::GlassRole::Sidebar.opacity();
+        let card = |lift: f32| {
+            SidebarBackdrop {
+                id: "card",
+                treatment: treatment.clone(),
+                dark: false,
+                window: [1512.0, 949.0],
+                panel: Rect::new(4.0, 4.0, 233.0, 941.0),
+                radius: 0.0,
+                keep_active: false,
+                painted: None,
+            }
+            .sidebar_tint(true, lift)
+            .treatment
+            .base_tint
+            .a
+        };
+        assert!((card(1.0) - floating).abs() < 1e-6);
+        assert!((card(0.0) - docked).abs() < 1e-6);
+        let steps: Vec<f32> = (0..=10)
+            .map(|step| card(1.0 - step as f32 / 10.0))
+            .collect();
+        let toward = (docked - floating).signum();
+        assert!(
+            steps
+                .windows(2)
+                .all(|pair| (pair[1] - pair[0]) * toward >= 0.0)
+        );
     }
 }

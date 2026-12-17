@@ -2165,7 +2165,8 @@ pub fn floating_sidebar(
     painted_backdrop: Option<crate::window::backdrop_fallback::PanelFallback>,
 ) -> AnyElement {
     drag::note_sidebar(c.window.id.as_str(), Some((rect.x, rect.w)));
-    let radius = c.layout.frame.peek.radius;
+    let lift = 1.0 - c.layout.docking.unwrap_or(0.0);
+    let radius = c.layout.frame.peek.radius * lift;
     let emit = c.emit.clone();
     let fades = !c.layout.sidebar_shows_address();
     let shown = c.layout.peek_shown();
@@ -2179,6 +2180,7 @@ pub fn floating_sidebar(
             window: [c.layout.width, c.layout.height],
             rect,
             radius,
+            lift,
             keep_active: keep_vibrancy_active,
             painted: painted_backdrop,
         },

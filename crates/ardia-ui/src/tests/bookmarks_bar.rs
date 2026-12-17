@@ -855,7 +855,12 @@ fn the_dialog_hangs_under_the_sidebar_field_docked_and_floating(cx: &mut TestApp
     browser.click(cx, "bookmark-dialog-button:Remove");
     assert!(browser.bounds(cx, "bookmark-dialog").is_none());
 
-    browser.keys(cx, "cmd-s");
+    browser.act(
+        cx,
+        ardia_state::Action::ToggleSidebar {
+            window: browser.window.clone(),
+        },
+    );
     browser.update(cx, |view, _, _| view.dock.snap(0.0));
     browser.update(cx, |view, window, cx| {
         view.handle(crate::msg::Msg::EdgeHover(true), window, cx);
@@ -869,6 +874,8 @@ fn the_dialog_hangs_under_the_sidebar_field_docked_and_floating(cx: &mut TestApp
     point_at(&browser, cx, "bookmark-dialog-button:Done");
     browser.update(cx, |view, window, cx| {
         view.handle(crate::msg::Msg::EdgeHover(false), window, cx);
+        let (duration, curve) = crate::window::motion::PEEK_MOVE;
+        view.peek.go(0.0, duration, curve, motion_clock::now());
     });
     let step = std::time::Duration::from_millis(20);
     for _ in 0..25 {
