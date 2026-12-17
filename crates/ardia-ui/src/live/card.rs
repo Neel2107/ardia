@@ -46,15 +46,19 @@ pub struct LiveColors {
 }
 
 pub fn live_colors(p: &Palette) -> LiveColors {
-    let c = |dark: u32, light: u32| -> Hsla { rgba(if p.dark { dark } else { light }).into() };
+    let merged = if p.dark {
+        tokens::MERGED_DARK
+    } else {
+        tokens::MERGED_LIGHT
+    };
     LiveColors {
-        pending: c(tokens::PENDING_DARK, tokens::PENDING_LIGHT),
-        merged: c(tokens::MERGED_DARK, tokens::MERGED_LIGHT),
-        draft: c(tokens::DRAFT_DARK, tokens::DRAFT_LIGHT),
-        conflict: c(tokens::CONFLICT_DARK, tokens::CONFLICT_LIGHT),
-        ci_track: c(tokens::CI_TRACK_DARK, tokens::CI_TRACK_LIGHT),
-        badge_ring: c(tokens::BADGE_RING_DARK, tokens::BADGE_RING_LIGHT),
-        avatar_fill: c(tokens::AVATAR_FILL_DARK, tokens::AVATAR_FILL_LIGHT),
+        pending: p.warning,
+        merged: rgba(merged).into(),
+        draft: p.text_secondary,
+        conflict: p.warning,
+        ci_track: p.switch_off,
+        badge_ring: p.card,
+        avatar_fill: p.favicon_tile,
         success: p.success,
         failure: p.destructive,
     }
@@ -289,6 +293,24 @@ fn avatar(ctx: &CardContext, uri: Option<&str>, name: &str, colors: &LiveColors)
         .into_any_element()
 }
 
+fn label_chip(
+    border: Hsla,
+    fill: Option<Hsla>,
+    ink: Hsla,
+    text: impl Into<SharedString>,
+) -> gpui::Div {
+    div()
+        .px(px(space::XS))
+        .rounded(px(radius::badge()))
+        .border(px(crate::primitives::tokens::THICK_HAIRLINE))
+        .border_color(border)
+        .when_some(fill, |chip, fill| chip.bg(fill))
+        .text_size(px(crate::primitives::tokens::type_size::tiny()))
+        .line_height(px(crate::primitives::tokens::line_height::tiny()))
+        .text_color(ink)
+        .child(text.into())
+}
+
 fn ci_bar(checks: &[PullRequestCheck], colors: &LiveColors) -> AnyElement {
     let success = checks
         .iter()
@@ -390,17 +412,12 @@ fn pr_preview(ctx: &CardContext, folder: &str, item: &LiveItem) -> AnyElement {
                 ),
         )
         .when(pr.draft, |this| {
-            this.child(
-                div()
-                    .px(px(5.))
-                    .rounded(px(radius::badge()))
-                    .border(px(1.))
-                    .border_color(colors.draft)
-                    .text_size(px(crate::primitives::tokens::type_size::tiny()))
-                    .line_height(px(crate::primitives::tokens::line_height::tiny()))
-                    .text_color(colors.draft)
-                    .child(crate::i18n::t("Draft")),
-            )
+            this.child(label_chip(
+                colors.draft,
+                None,
+                colors.draft,
+                crate::i18n::t("Draft"),
+            ))
         });
     let checks = summary.map(|summary| {
         let (name, color) = match summary.tone {
@@ -541,30 +558,15 @@ fn pr_preview(ctx: &CardContext, folder: &str, item: &LiveItem) -> AnyElement {
                     .map(|c| c.opacity(if p.dark { 0.22 } else { 0.14 }))
                     .unwrap_or(p.chip_fill);
                 let border = parsed.map(|c| c.opacity(0.45)).unwrap_or(colors.badge_ring);
-                div()
-                    .px(px(5.))
-                    .rounded(px(radius::badge()))
-                    .border(px(1.))
-                    .border_color(border)
-                    .bg(fill)
-                    .text_size(px(crate::primitives::tokens::type_size::tiny()))
-                    .line_height(px(crate::primitives::tokens::line_height::tiny()))
-                    .text_color(p.text)
-                    .child(label.name.clone())
+                label_chip(border, Some(fill), p.text, label.name.clone())
             }))
             .when(extra > 0, |this| {
-                this.child(
-                    div()
-                        .px(px(5.))
-                        .rounded(px(radius::badge()))
-                        .border(px(1.))
-                        .border_color(colors.badge_ring)
-                        .bg(p.chip_fill)
-                        .text_size(px(crate::primitives::tokens::type_size::tiny()))
-                        .line_height(px(crate::primitives::tokens::line_height::tiny()))
-                        .text_color(p.text_secondary)
-                        .child(format!("+{extra}")),
-                )
+                this.child(label_chip(
+                    colors.badge_ring,
+                    Some(p.chip_fill),
+                    p.text_secondary,
+                    format!("+{extra}"),
+                ))
             })
     });
     let show_comments = !pr.comments_unknown || pr.unresolved_threads > 0;
