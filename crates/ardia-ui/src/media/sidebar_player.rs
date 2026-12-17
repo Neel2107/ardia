@@ -1276,7 +1276,7 @@ fn row(
         return element.into_any_element();
     };
     let holds = (step.expanded && step.slot_expanded).then(|| (motion_key.to_owned(), PILL_HOLD));
-    keyboard_switch(c, id, element, true, radius::badge(), holds)
+    keyboard_switch(c, id, element, true, radius::control(), holds)
 }
 
 fn sidebar_tick_ms(
@@ -1327,7 +1327,7 @@ fn time_left(c: &Chrome, key: &str, tab: &TabId, session: &Session, enabled: boo
             TypeSize::Caption,
             tokens.secondary,
         ));
-    keyboard_switch(c, id, element, enabled, radius::badge(), None)
+    keyboard_switch(c, id, element, enabled, radius::toolbar(), None)
 }
 
 fn shown_players(c: &Chrome, profile: &ProfileId) -> Vec<Player> {

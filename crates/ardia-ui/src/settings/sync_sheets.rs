@@ -1741,34 +1741,16 @@ pub fn row(
     detail: Option<String>,
     buttons: Vec<AnyElement>,
 ) -> AnyElement {
-    div()
-        .min_h(px(crate::settings::panes::ROW_MIN_HEIGHT))
-        .px(px(crate::settings::panes::ROW_PAD_X))
-        .py(px(crate::settings::panes::ROW_PAD_Y))
-        .flex()
-        .items_center()
-        .gap(px(space::L))
-        .children(glyph)
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .flex()
-                .flex_col()
-                .when_some(title, |this, title| {
-                    this.child(crate::settings::panes::body_text().child(SharedString::from(title)))
-                })
-                .when_some(detail, |this, detail| {
-                    this.child(
-                        div()
-                            .mt(px(space::XXS))
-                            .text_size(px(crate::primitives::tokens::type_size::caption()))
-                            .line_height(px(crate::primitives::tokens::line_height::caption()))
-                            .text_color(p.text_secondary)
-                            .child(SharedString::from(detail)),
-                    )
-                }),
-        )
+    let id = SharedString::from(format!(
+        "sync-row:{}",
+        title.as_deref().or(detail.as_deref()).unwrap_or_default()
+    ));
+    crate::primitives::list::Row::new(id, p)
+        .when_some(glyph, |row, glyph| row.icon(glyph))
+        .when_some(title, |row, title| {
+            row.title_element(crate::settings::panes::body_text().child(SharedString::from(title)))
+        })
+        .when_some(detail, |row, detail| row.description(detail))
         .children(buttons)
         .into_any_element()
 }
@@ -1787,7 +1769,8 @@ pub fn sync_icon(on: bool, p: &Palette) -> AnyElement {
         .rounded_full()
         .bg(if on { p.form_accent } else { p.control })
         .when(!on, |this| {
-            this.border(px(0.5)).border_color(p.control_border)
+            this.border(px(crate::primitives::tokens::HAIRLINE))
+                .border_color(p.control_border)
         })
         .flex()
         .items_center()

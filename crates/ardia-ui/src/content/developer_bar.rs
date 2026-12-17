@@ -15,7 +15,6 @@ use crate::window::chrome::Chrome;
 
 pub const HEIGHT: f32 = 34.0;
 pub const BUTTON: f32 = 24.0;
-pub const BUTTON_RADIUS: f32 = ardia_theme::tokens::radius::TOOLBAR;
 pub fn url_size() -> f32 {
     crate::primitives::tokens::type_size::caption()
 }
@@ -338,7 +337,7 @@ pub fn developer_bar(c: &Chrome, tab: &Tab, width: f32) -> AnyElement {
                 icon,
                 glyph,
                 square: BUTTON,
-                radius: BUTTON_RADIUS,
+                radius: ardia_theme::tokens::radius::toolbar(),
                 ink,
                 toggled,
                 tip,
@@ -453,7 +452,14 @@ pub fn developer_bar(c: &Chrome, tab: &Tab, width: f32) -> AnyElement {
                     ],
                 ))
                 .child(divider(c.p, ink.divider))
-                .children(tools_buttons(c, tab, ink, BUTTON, BUTTON_RADIUS, GLYPH))
+                .children(tools_buttons(
+                    c,
+                    tab,
+                    ink,
+                    BUTTON,
+                    ardia_theme::tokens::radius::toolbar(),
+                    GLYPH,
+                ))
                 .child(divider(c.p, ink.divider))
                 .child(button(
                     "extensions",

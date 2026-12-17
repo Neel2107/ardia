@@ -478,7 +478,7 @@ impl LittleSearchView {
         .mx(px(LIST_PADDING))
         .px(px(ardia_theme::tokens::space::L))
         .gap(px(ardia_theme::tokens::space::ML))
-        .rounded(px(crate::omnibox::view::ROW_RADIUS))
+        .rounded(px(ardia_theme::tokens::radius::control()))
         .cursor_pointer()
         .on_click(cx.listener(move |this, _, window, cx| this.pick(index, window, cx)))
         .child(

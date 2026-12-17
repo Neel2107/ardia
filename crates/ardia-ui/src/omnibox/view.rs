@@ -75,7 +75,6 @@ pub const DROPDOWN_LIST_BELOW: f32 = 6.0;
 pub const ROW_HEIGHT: f32 = 36.0;
 pub const ROW_GAP_Y: f32 = space::XXS;
 const ROW_PITCH: f32 = ROW_HEIGHT + 2.0 * ROW_GAP_Y;
-pub const ROW_RADIUS: f32 = ardia_theme::tokens::radius::CONTROL;
 pub const ROW_PAD_X: f32 = 13.0;
 pub const ROW_GAP: f32 = 11.0;
 pub const ROW_ICON: f32 = 13.0;
@@ -83,15 +82,13 @@ pub const ROW_CALC_ICON: f32 = 14.0;
 pub const ROW_ICON_BOX: f32 = 16.0;
 pub const SCOPE_HEIGHT: f32 = 26.0;
 pub const SCOPE_HERO_HEIGHT: f32 = 28.0;
-pub const SCOPE_RADIUS: f32 = ardia_theme::tokens::radius::CONTROL;
 pub const SCOPE_LEFT: f32 = 7.0;
 pub const SCOPE_RIGHT: f32 = 9.0;
 pub const SCOPE_GAP: f32 = ardia_theme::tokens::space::S;
 pub const SCOPE_FAVICON: f32 = 14.0;
 pub const SCOPE_MAX_WIDTH: f32 = 220.0;
 pub const HERO_RADIUS: f32 = ardia_theme::layout::command_bar::NTP_RADIUS;
-pub const DROPDOWN_RADIUS: f32 = ardia_theme::tokens::radius::CARD;
-pub const HAIRLINE: f32 = 0.5;
+pub const HAIRLINE: f32 = crate::primitives::tokens::HAIRLINE;
 pub const HERO_INSET: f32 = 0.5;
 pub const DIALOG_SHADOW_Y: f32 = 10.0;
 pub const DIALOG_SHADOW_BLUR: f32 = 24.0;
@@ -393,7 +390,7 @@ fn scope_chip(c: &Chrome, scope: &SearchScope, large: bool) -> AnyElement {
         } else {
             SCOPE_HEIGHT
         }))
-        .rounded(px(SCOPE_RADIUS))
+        .rounded(px(ardia_theme::tokens::radius::control()))
         .pl(px(SCOPE_LEFT))
         .pr(px(SCOPE_RIGHT))
         .gap(px(SCOPE_GAP))
@@ -558,7 +555,7 @@ fn suggestion_row(
         .group(group.clone())
         .h(px(ROW_HEIGHT))
         .my(px(ROW_GAP_Y))
-        .rounded(px(ROW_RADIUS))
+        .rounded(px(ardia_theme::tokens::radius::control()))
         .px(px(ROW_PAD_X))
         .gap(px(ROW_GAP))
         .when(live, |this| {
@@ -790,7 +787,7 @@ fn surface(c: &Chrome, variant: Variant) -> gpui::Div {
     let p = c.p;
     let black = crate::primitives::theme_bridge::hsla(ardia_theme::RgbaColor::BLACK);
     let radius = if variant == Variant::Dropdown {
-        DROPDOWN_RADIUS
+        ardia_theme::tokens::radius::card()
     } else {
         HERO_RADIUS
     };
@@ -845,7 +842,7 @@ pub fn command_panel(c: &Chrome, panel: &CommandPanel) -> AnyElement {
     let variant = panel.variant;
     let frame = panel_frame(c, variant, panel.list_shown());
     let radius = if variant == Variant::Dropdown {
-        DROPDOWN_RADIUS
+        ardia_theme::tokens::radius::card()
     } else {
         HERO_RADIUS
     };

@@ -907,7 +907,7 @@ fn folder_tree(
                     let marker = probe.marker();
                     div()
                         .flex_none()
-                        .rounded(px(radius::badge()))
+                        .rounded(px(radius::control()))
                         .when(highlighted, |this| this.bg(drop_target(&p)))
                         .child(tree_row(
                             ctx.host.as_ref(),
@@ -951,80 +951,73 @@ pub fn tree_row(
 ) -> AnyElement {
     let p = *p;
     let id: ElementId = id.into();
-    let fill = crate::primitives::list::list_row_fill(
-        selected,
-        crate::primitives::list::SelectedTone::Row,
-        &p,
-    );
     let selector = format!("bookmarks-folder:{}", row.title);
-    crate::primitives::list::ListRow::surface(
-        id.clone(),
-        row.title.clone(),
-        radius::badge(),
-        move |_, window, cx| on_select(window, cx),
-    )
-    .debug_selector(move || selector)
-    .h(px(height))
-    .pl(px(space::XS + row.depth as f32 * model::TREE_INDENT))
-    .pr(px(space::M))
-    .cursor_pointer()
-    .when_some(fill, |this, fill| this.bg(fill))
-    .when(!selected, |this| {
-        this.hover(move |style| style.bg(p.row_hover))
-    })
-    .child(
-        div()
-            .id(ElementId::NamedChild(Arc::new(id), "chevron".into()))
-            .w(px(model::TREE_CHEVRON_BOX))
-            .h(px(height))
-            .flex_none()
-            .flex()
-            .items_center()
-            .justify_center()
-            .when(row.has_children, |this| {
-                this.on_click(move |_, window, cx| {
-                    cx.stop_propagation();
-                    on_toggle(window, cx);
-                })
-                .child(crate::bookmarks_bar::sf_semibold(
-                    host,
-                    if expanded {
-                        "chevron.down"
-                    } else {
-                        "chevron.right"
-                    },
-                    model::TREE_CHEVRON,
-                    model::TREE_CHEVRON_BOX,
-                    p.text_secondary,
-                ))
-            }),
-    )
-    .child(
-        div()
-            .size(px(model::TREE_FOLDER_BOX))
-            .flex_none()
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(crate::bookmarks_bar::sf(
-                host,
-                "folder",
-                model::TREE_FOLDER_ICON,
-                model::TREE_FOLDER_BOX,
-                p.icon,
-            )),
-    )
-    .child(
-        div()
-            .flex_1()
-            .min_w_0()
-            .ml(px(space::S))
-            .truncate()
-            .text_size(px(crate::primitives::tokens::type_size::body()))
-            .text_color(p.text)
-            .child(SharedString::from(row.title.clone())),
-    )
-    .into_any_element()
+    crate::primitives::list::ListRow::new(id.clone(), &p)
+        .label(row.title.clone())
+        .selected(selected)
+        .height(height)
+        .on_click(move |_, window, cx| on_select(window, cx))
+        .debug_selector(move || selector)
+        .cursor_pointer()
+        .child(
+            div()
+                .flex_none()
+                .flex()
+                .items_center()
+                .ml(px(row.depth as f32 * model::TREE_INDENT))
+                .child(
+                    div()
+                        .id(ElementId::NamedChild(Arc::new(id), "chevron".into()))
+                        .w(px(model::TREE_CHEVRON_BOX))
+                        .h(px(height))
+                        .flex_none()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .when(row.has_children, |this| {
+                            this.on_click(move |_, window, cx| {
+                                cx.stop_propagation();
+                                on_toggle(window, cx);
+                            })
+                            .child(crate::bookmarks_bar::sf_semibold(
+                                host,
+                                if expanded {
+                                    "chevron.down"
+                                } else {
+                                    "chevron.right"
+                                },
+                                model::TREE_CHEVRON,
+                                model::TREE_CHEVRON_BOX,
+                                p.text_secondary,
+                            ))
+                        }),
+                )
+                .child(
+                    div()
+                        .size(px(model::TREE_FOLDER_BOX))
+                        .flex_none()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(crate::bookmarks_bar::sf(
+                            host,
+                            "folder",
+                            model::TREE_FOLDER_ICON,
+                            model::TREE_FOLDER_BOX,
+                            p.icon,
+                        )),
+                ),
+        )
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .truncate()
+                .text_size(px(crate::primitives::tokens::type_size::body()))
+                .text_color(p.text)
+                .child(SharedString::from(row.title.clone())),
+        )
+        .into_any_element()
 }
 
 fn aims_drops(
@@ -1216,7 +1209,7 @@ fn list_card(
         .flex_col()
         .rounded(px(radius::card()))
         .bg(p.group_box)
-        .border(px(0.5))
+        .border(px(crate::primitives::tokens::HAIRLINE))
         .border_color(p.group_stroke)
         .overflow_hidden()
         .child(
@@ -1378,7 +1371,7 @@ fn bookmark_row(
             .left(px(space::M))
             .right(px(space::M))
             .h(px(model::DROP_LINE))
-            .rounded(px(model::DROP_LINE / 2.))
+            .rounded(px(ardia_theme::tokens::capsule(model::DROP_LINE)))
             .bg(p.form_accent)
             .when(top, |this| this.top(px(-model::DROP_LINE / 2.)))
             .when(!top, |this| this.bottom(px(-model::DROP_LINE / 2.)))

@@ -225,15 +225,15 @@ impl Render for TabDragGhost {
         div()
             .relative()
             .w(px(200.))
-            .h(px(34.))
-            .px(px(9.))
+            .h(px(ardia_theme::layout::sidebar::ROW_HEIGHT))
+            .px(px(ardia_theme::layout::sidebar::ROW_CONTENT_LEFT))
             .rounded(px(corner))
             .bg(crate::primitives::theme_bridge::hsla(ardia_theme::RgbaColor::WHITE).opacity(0.15))
             .border(px(TAB_DRAG_GHOST_BORDER))
             .border_color(p.tab_selected_border)
             .flex()
             .items_center()
-            .gap(px(7.))
+            .gap(px(ardia_theme::layout::sidebar::DIA_ROW_TITLE_GAP))
             .text_size(px(crate::primitives::tokens::type_size::body()))
             .font_weight(FontWeight::MEDIUM)
             .text_color(p.text)
@@ -244,7 +244,11 @@ impl Render for TabDragGhost {
                     TAB_DRAG_GHOST_BORDER,
                 ))
             })
-            .child(render_favicon(&self.drag.favicon, 16., p))
+            .child(render_favicon(
+                &self.drag.favicon,
+                ardia_theme::layout::sidebar::ROW_FAVICON,
+                p,
+            ))
             .child(
                 div()
                     .flex_1()

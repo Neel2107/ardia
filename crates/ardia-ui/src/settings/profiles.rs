@@ -26,13 +26,13 @@ use crate::primitives::controls::{
 };
 use crate::primitives::icons::Icon;
 use crate::primitives::theme_bridge::hsla;
-use crate::primitives::tokens::space;
 use crate::primitives::tokens::{Curve, SpringPair, Tween, duration};
+use crate::primitives::tokens::{capsule, space};
 use crate::profiles::layer::{PeopleMsg, ProfilePlace};
 use crate::profiles::{PROFILE_SYMBOLS, profile_badge, tokens as profile_tokens};
 use crate::scale::px;
 use crate::settings::SettingsWindowView;
-use crate::settings::panes::{ROW_MIN_HEIGHT, ROW_PAD_X, ROW_PAD_Y, selected_profile};
+use crate::settings::panes::selected_profile;
 use crate::sidebar::motion_clock;
 
 pub const PILL_HEIGHT: f32 = ardia_theme::tokens::pill_height::PROMPT;
@@ -188,38 +188,18 @@ fn extra_row(
 ) -> AnyElement {
     let selector = id.clone();
     div()
-        .id(SharedString::from(id))
         .debug_selector(move || selector)
-        .min_h(px(ROW_MIN_HEIGHT))
-        .px(px(ROW_PAD_X))
-        .py(px(ROW_PAD_Y))
-        .flex()
-        .items_center()
-        .gap(px(space::L))
-        .children(leading)
         .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .flex()
-                .flex_col()
-                .child(
+            crate::primitives::list::Row::new(SharedString::from(id), p)
+                .title_element(
                     crate::settings::panes::body_text()
                         .text_color(p.text)
                         .child(title),
                 )
-                .when_some(detail, |this, detail| {
-                    this.child(
-                        div()
-                            .mt(px(space::XXS))
-                            .text_size(px(crate::primitives::tokens::type_size::caption()))
-                            .line_height(px(crate::primitives::tokens::line_height::caption()))
-                            .text_color(p.text_secondary)
-                            .child(detail),
-                    )
-                }),
+                .when_some(leading, |row, leading| row.icon(leading))
+                .when_some(detail, |row, detail| row.description(detail))
+                .children(control.map(|control| div().flex_none().child(control))),
         )
-        .children(control.map(|control| div().flex_none().child(control)))
         .into_any_element()
 }
 
@@ -878,7 +858,7 @@ pub fn profile_bar(view: &SettingsWindowView) -> AnyElement {
         emit: view.emit.clone(),
     };
     let create = IconButton::new("profile-create", Icon::Plus, &p)
-        .square(PILL_HEIGHT, PILL_HEIGHT / 2.)
+        .square(PILL_HEIGHT, capsule(PILL_HEIGHT))
         .tooltip("Create Profile", &p)
         .on_click({
             let create = view.emit.click(Msg::People(PeopleMsg::CreateProfile));
@@ -1048,7 +1028,6 @@ impl RenderOnce for ProfileTray {
             let measure_id = id.clone();
             let anchor_key = pill_anchor_key(id.as_str());
             let press_state = state.clone();
-            let hover = p.row_hover;
             let fill = if chosen {
                 None
             } else if is_lifted {
@@ -1061,6 +1040,8 @@ impl RenderOnce for ProfileTray {
                 found.name.clone(),
                 chosen,
                 PILL_HEIGHT,
+                !dragging,
+                &p,
             )
             .debug_selector({
                 let id = id.clone();
@@ -1069,9 +1050,6 @@ impl RenderOnce for ProfileTray {
             .left(px(offset))
             .when(chosen && thumb.is_none(), |this| this.bg(p.form_accent))
             .when_some(fill, |this, fill| this.bg(fill))
-            .when(!chosen && !dragging, |this| {
-                this.hover(move |style| style.bg(hover))
-            })
             .track_focus(&focus[index])
             .on_key_down({
                 let focus = Rc::clone(&focus);
@@ -1160,7 +1138,7 @@ impl RenderOnce for ProfileTray {
                         .debug_selector(|| "profile-pill-ring".into())
                         .absolute()
                         .inset_0()
-                        .child(focus_ring(p.form_accent, PILL_HEIGHT / 2., true)),
+                        .child(focus_ring(p.form_accent, capsule(PILL_HEIGHT), true)),
                 )
             });
             if is_lifted {
@@ -1174,7 +1152,7 @@ impl RenderOnce for ProfileTray {
             .debug_selector(|| "profile-tray".into())
             .flex_1()
             .min_w_0()
-            .rounded(px((PILL_HEIGHT + TRAY_PAD * 2.) / 2.))
+            .rounded(px(capsule(PILL_HEIGHT + TRAY_PAD * 2.)))
             .bg(p.group_fill)
             .border(px(crate::primitives::tokens::THICK_HAIRLINE))
             .border_color(p.group_border)
@@ -1248,7 +1226,7 @@ impl RenderOnce for ProfileTray {
                                             .left(px(x))
                                             .w(px(width))
                                             .h(px(PILL_HEIGHT))
-                                            .rounded(px(PILL_HEIGHT / 2.))
+                                            .rounded(px(capsule(PILL_HEIGHT)))
                                             .bg(p.form_accent),
                                     )
                                 })

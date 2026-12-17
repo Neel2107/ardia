@@ -896,7 +896,12 @@ fn stock_footer(c: &Chrome, position: f32) -> Option<AnyElement> {
                         .flex()
                         .items_center()
                         .gap(px(crate::sidebar::update_button::GAP))
-                        .when(footer_downloads, |this| this.child(downloads_button(c)))
+                        .when(footer_downloads, |this| {
+                            this.child(downloads_button(
+                                c,
+                                crate::popovers::downloads::ButtonSpot::Footer,
+                            ))
+                        })
                         .when(footer_update, |this| {
                             this.children(crate::sidebar::update_button::update_button(
                                 c,

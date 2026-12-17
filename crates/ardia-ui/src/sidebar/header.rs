@@ -40,6 +40,7 @@ pub fn indicator_font() -> f32 {
     crate::primitives::tokens::type_size::body()
 }
 pub const HEADER_RIGHT: f32 = 8.0;
+pub const PROFILE_BUTTON_ANCHOR: &str = "profile-button";
 pub const DOWNLOADS_SIZE: f32 = ardia_theme::tokens::icon_button::TOOLBAR.box_size;
 pub const DOWNLOADS_GLYPH: f32 = ardia_theme::tokens::icon_button::TOOLBAR.glyph;
 pub const DOWNLOADS_RADIUS: f32 = ardia_theme::tokens::radius::TOOLBAR;
@@ -411,6 +412,11 @@ fn indicator_plate(c: &Chrome, id: &'static str, incognito: bool) -> gpui::State
     let tip = "Switch between profiles";
     IconButton::toolbar_surface(id, tip, INDICATOR_HEIGHT, INDICATOR_RADIUS, false, c.p)
         .w(gpui::auto())
+        .child(crate::popovers::drawn_anchor::probe(
+            &c.window.id,
+            PROFILE_BUTTON_ANCHOR,
+            false,
+        ))
         .tooltip(tooltip(tip.into(), c.p))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .on_mouse_down(MouseButton::Right, {
@@ -517,7 +523,7 @@ fn toggle_downloads_panel(
     emit.send(Msg::command("downloads"), window, cx);
 }
 
-pub fn downloads_button(c: &Chrome) -> AnyElement {
+pub fn downloads_button(c: &Chrome, spot: crate::popovers::downloads::ButtonSpot) -> AnyElement {
     let p = *c.p;
     let progress = c.state.downloads.active_progress();
     let open = c.window.chrome.downloads_open
@@ -581,6 +587,11 @@ pub fn downloads_button(c: &Chrome) -> AnyElement {
             toggle_downloads_panel(&emit, &window_id, open, true, window, cx);
         }
     })
+    .child(crate::popovers::drawn_anchor::probe(
+        &c.window.id,
+        spot.anchor(),
+        open,
+    ))
     .child(icon(
         Icon::ArrowDownCircle,
         DOWNLOADS_GLYPH,
@@ -992,7 +1003,12 @@ pub fn header(c: &Chrome) -> AnyElement {
                     .child(update),
             )
         })
-        .when(downloads_here, |this| this.child(downloads_button(c)))
+        .when(downloads_here, |this| {
+            this.child(downloads_button(
+                c,
+                crate::popovers::downloads::ButtonSpot::Header,
+            ))
+        })
         .when(header_menu(c), |this| {
             this.child(
                 div()

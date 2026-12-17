@@ -1184,14 +1184,11 @@ pub(crate) fn agent_mark(c: &Chrome, tab: &TabId, radius: f32) -> AnyElement {
         .into_any_element()
 }
 
-pub fn group_drop_ring(c: &Chrome, shown: f32) -> AnyElement {
+pub fn group_drop_surface(c: &Chrome, corner: f32) -> gpui::Div {
     let tokens = row_look::tokens_of(c);
     let (alpha, y, blur) = GROUP_LIFT;
     div()
-        .absolute()
-        .inset_0()
-        .debug_selector(|| "group-drop-ring".into())
-        .rounded(px(row_look::chrome_radius()))
+        .rounded(px(corner))
         .border(px(GROUP_RING_WIDTH))
         .border_color(tokens.drop_mark)
         .bg(tokens.folder_drop_fill)
@@ -1200,6 +1197,14 @@ pub fn group_drop_ring(c: &Chrome, shown: f32) -> AnyElement {
             y,
             blur,
         )])
+}
+
+pub fn group_drop_ring(c: &Chrome, shown: f32) -> AnyElement {
+    let tokens = row_look::tokens_of(c);
+    group_drop_surface(c, row_look::chrome_radius())
+        .absolute()
+        .inset_0()
+        .debug_selector(|| "group-drop-ring".into())
         .opacity(shown)
         .flex()
         .items_center()
@@ -2085,16 +2090,7 @@ pub fn new_tab_row(c: &Chrome, at_list_end: bool) -> AnyElement {
     let tokens = row_look::tokens_of(c);
     let quiet = row_look::quiet(c);
     let emit = c.emit.clone();
-    let hover = if quiet {
-        tokens.quiet_hover
-    } else {
-        p.tab_hover
-    };
-    let pressed = if quiet {
-        tokens.quiet_pressed
-    } else {
-        p.tab_pressed
-    };
+    let fill = row_look::row_fill(c, false, false);
     let label_ink = if quiet {
         p.text_tab.alpha(tokens.quiet_faint_text)
     } else {
@@ -2228,8 +2224,7 @@ pub fn new_tab_row(c: &Chrome, at_list_end: bool) -> AnyElement {
                         .pl(px(sidebar::ROW_CONTENT_LEFT))
                         .pr(px(new_tab_press_right(show_tab_menu_button)))
                         .gap(px(TITLE_GAP))
-                        .when(row_hovered, |d| d.bg(hover))
-                        .active(move |style| style.bg(pressed))
+                        .map(|row| paint_row(row, fill, Vec::new(), true, Some(row_hovered)))
                         .tooltip(tooltip(new_tab_tooltip(c).into(), c.p))
                         .on_mouse_down(MouseButton::Left, move |_, window, cx| {
                             hover_card::dismiss(&new_tab_key, window, cx)

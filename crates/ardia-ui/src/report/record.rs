@@ -189,8 +189,8 @@ fn recorded_row(
         .child(
             div()
                 .absolute()
-                .top(px(4.))
-                .right(px(4.))
+                .top(px(space::XS))
+                .right(px(space::XS))
                 .px(px(space::XS))
                 .rounded(px(radius::badge()))
                 .bg(p.scrim)

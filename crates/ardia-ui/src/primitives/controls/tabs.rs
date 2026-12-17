@@ -1,7 +1,7 @@
 use crate::look::Palette;
 use crate::primitives::a11y::Accessible;
 use crate::scale::px;
-use gpui::{Div, ElementId, SharedString, Stateful, div, prelude::*};
+use gpui::{Div, ElementId, Hsla, SharedString, Stateful, div, prelude::*};
 
 pub(crate) struct TabControl;
 
@@ -62,7 +62,10 @@ impl TabControl {
     }
 
     pub(crate) fn interactive(row: Stateful<Div>, p: &Palette) -> Stateful<Div> {
-        let hover = p.tab_hover;
+        Self::interactive_with(row, p.tab_hover, p)
+    }
+
+    pub(crate) fn interactive_with(row: Stateful<Div>, hover: Hsla, p: &Palette) -> Stateful<Div> {
         let pressed = p.tab_pressed;
         row.hover(move |s| s.bg(hover))
             .active(move |s| s.bg(pressed))

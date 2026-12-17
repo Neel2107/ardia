@@ -775,10 +775,14 @@ impl Render for BarDrag {
             .debug_selector(|| "bookmarks-bar-ghost".into())
             .w(px(self.width.max(fit::ITEM)))
             .h(px(fit::ITEM))
-            .when(titled, |this| this.px(px(fit::PADDING)))
-            .rounded(px(ardia_theme::tokens::radius::badge()))
+            .when(titled, |this| this.px(px(fit::CHIP_PADDING)))
+            .rounded(px(ardia_theme::tokens::radius::toolbar()))
             .bg(p.panel)
-            .border(px(if to_sidebar { fit::DROP_RING } else { 0.5 }))
+            .border(px(if to_sidebar {
+                fit::DROP_RING
+            } else {
+                crate::primitives::tokens::HAIRLINE
+            }))
             .border_color(if to_sidebar {
                 p.accent
             } else {
@@ -1004,7 +1008,7 @@ impl RenderOnce for BarView {
         let spot = ui.spot.clone();
         let dragging = ui.dragging.clone();
         let other_width = if has_other {
-            1.0 + 12.0
+            1.0 + space::S * 2.0
                 + fit::chip_width(
                     Some(text_width(crate::i18n::t("Other Bookmarks"), window)),
                     fit::ICON_BOX,
@@ -1161,6 +1165,7 @@ impl RenderOnce for BarView {
             .h(px(fit::ITEM))
             .flex()
             .items_center()
+            .gap(px(fit::ITEM_GAP))
             .overflow_hidden();
         if children.is_empty() && !self.import_dismissed {
             row = row.child(import_button(&ctx, ink, self.window_handle));
@@ -1384,55 +1389,45 @@ fn chip(
     };
     let titled = title.is_some();
     let label = title.clone().or_else(|| tip.clone()).unwrap_or_default();
-    let base = div()
-        .id(id)
-        .a11y_raw(Role::Button, label)
-        .h(px(fit::ITEM))
-        .flex_none()
-        .max_w(px(fit::ITEM_MAX_WIDTH))
-        .rounded(px(ardia_theme::tokens::radius::badge()))
-        .flex()
-        .items_center()
-        .justify_center()
-        .gap(px(fit::TITLE_GAP))
-        .cursor_pointer();
-    let base = match width {
-        Some(width) => base.w(px(width)),
-        None if titled => base.px(px(fit::PADDING)),
-        None => base.min_w(px(fit::ITEM)),
-    };
+    let base = crate::primitives::controls::IconButton::toolbar_chip_on(
+        div(),
+        id,
+        fit::ITEM,
+        titled && width.is_none(),
+        active,
+        (ink.hover, ink.pressed),
+    )
+    .a11y_raw(Role::Button, label)
+    .max_w(px(fit::ITEM_MAX_WIDTH))
+    .cursor_pointer()
+    .when_some(width, |this, width| this.w(px(width)));
     let icon_el = match (favicon, glyph) {
         (Some(f), _) => Some(render_favicon(f, fit::FAVICON, &site_scoped(&p, &ink))),
         (None, Some(g)) => Some(sf(host, g, fit::ICON, fit::ICON_BOX, ink.icon)),
         _ => None,
     };
-    base.when(active, |this| this.bg(ink.pressed))
-        .when(!active, |this| {
-            this.hover(move |style| style.bg(ink.hover))
-                .active(move |style| style.bg(ink.pressed))
-        })
-        .when(ring, |this| {
-            this.bg(ink.hover)
-                .border(px(fit::DROP_RING))
-                .border_color(p.accent)
-        })
-        .children(icon_el)
-        .when_some(title, |this, title| {
-            this.child(
-                div()
-                    .min_w_0()
-                    .truncate()
-                    .text_size(px(fit::text()))
-                    .text_color(if ink.fill.is_some() {
-                        ink.text
-                    } else {
-                        p.text_tab
-                    })
-                    .child(title),
-            )
-        })
-        .when_some(tip, |this, tip| this.tooltip(tooltip_raw(tip, &p)))
-        .on_click(on_click)
+    base.when(ring, |this| {
+        this.bg(ink.hover)
+            .border(px(fit::DROP_RING))
+            .border_color(p.accent)
+    })
+    .children(icon_el)
+    .when_some(title, |this, title| {
+        this.child(
+            div()
+                .min_w_0()
+                .truncate()
+                .text_size(px(fit::text()))
+                .text_color(if ink.fill.is_some() {
+                    ink.text
+                } else {
+                    p.text_tab
+                })
+                .child(title),
+        )
+    })
+    .when_some(tip, |this, tip| this.tooltip(tooltip_raw(tip, &p)))
+    .on_click(on_click)
 }
 
 #[allow(clippy::too_many_arguments)]

@@ -1730,7 +1730,7 @@ fn nav_buttons(
             left: nav_left(c.layout.window_frame) + slot * nav_pitch(),
             top,
             button: SMALL_BAR_BUTTON,
-            radius: small_chrome::SMALL_BUTTON_RADIUS,
+            radius: ardia_theme::tokens::radius::toolbar(),
             glyph: small_chrome::SMALL_BUTTON_GLYPH,
         },
         ink,
@@ -1832,7 +1832,7 @@ fn little_bar(
                     .right(px(field_right))
                     .top(px((height - SMALL_FIELD_HEIGHT) / 2.0))
                     .h(px(SMALL_FIELD_HEIGHT))
-                    .rounded(px(small_chrome::FIELD_RADIUS))
+                    .rounded(px(ardia_theme::tokens::radius::field()))
                     .when(bar.panel_open, |this| this.opacity(0.0))
                     .hover(move |style| style.bg(p.toolbar_hover))
                     .map(|field| {
@@ -1865,7 +1865,7 @@ fn little_bar(
                             "little-profile",
                             format!("Profile: {}", profile.name),
                             SMALL_BAR_BUTTON,
-                            small_chrome::SMALL_BUTTON_RADIUS,
+                            ardia_theme::tokens::radius::toolbar(),
                             false,
                             &p,
                         )

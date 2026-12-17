@@ -13,6 +13,7 @@ use gpui::{
 };
 
 use crate::look::Palette;
+use crate::primitives::glass::GlassRole;
 
 pub fn shadow(color: Hsla, y: f32, blur: f32) -> BoxShadow {
     BoxShadow {
@@ -384,12 +385,13 @@ impl Palette {
     fn role_panel(
         &self,
         id: impl Into<ElementId>,
-        role: crate::primitives::glass::GlassRole,
+        role: GlassRole,
         radius: f32,
+        hits: PanelHits,
     ) -> PagePanel {
         let mut palette = *self;
         palette.glass_panel_tint = role.tint(self.glass_panel_tint);
-        glass_panel(id, self.glass, radius, &palette)
+        panel_shell(id, self.glass, radius, &palette, hits, PanelGlass::Underlay)
     }
 
     pub(crate) fn popover_panel(&self, id: impl Into<ElementId>, radius: f32) -> PagePanel {
@@ -401,29 +403,23 @@ impl Palette {
     }
 
     pub(crate) fn sheet_panel(&self, id: impl Into<ElementId>, radius: f32) -> PagePanel {
-        self.role_panel(id, crate::primitives::glass::GlassRole::Sheet, radius)
+        self.role_panel(id, GlassRole::Sheet, radius, PanelHits::Occlude)
     }
 
     pub(crate) fn passive_command_panel(&self, id: impl Into<ElementId>, radius: f32) -> PagePanel {
-        let mut palette = *self;
-        palette.glass_panel_tint =
-            crate::primitives::glass::GlassRole::Command.tint(self.glass_panel_tint);
-        panel_shell(
-            id,
-            self.glass,
-            radius,
-            &palette,
-            PanelHits::PassThrough,
-            PanelGlass::Underlay,
-        )
+        self.role_panel(id, GlassRole::Command, radius, PanelHits::PassThrough)
+    }
+
+    pub(crate) fn passive_control_panel(&self, id: impl Into<ElementId>, radius: f32) -> PagePanel {
+        self.role_panel(id, GlassRole::Control, radius, PanelHits::PassThrough)
     }
 
     pub(crate) fn command_panel(&self, id: impl Into<ElementId>, radius: f32) -> PagePanel {
-        self.role_panel(id, crate::primitives::glass::GlassRole::Command, radius)
+        self.role_panel(id, GlassRole::Command, radius, PanelHits::Occlude)
     }
 
     pub(crate) fn control_panel(&self, id: impl Into<ElementId>, radius: f32) -> PagePanel {
-        self.role_panel(id, crate::primitives::glass::GlassRole::Control, radius)
+        self.role_panel(id, GlassRole::Control, radius, PanelHits::Occlude)
     }
 
     pub(crate) fn hover_panel(&self, id: impl Into<ElementId>, radius: f32) -> PagePanel {

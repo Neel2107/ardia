@@ -4633,7 +4633,7 @@ impl Render for GhostView {
             (
                 ghost.tile_width,
                 sidebar::pinned_tile_height(),
-                sidebar::PINNED_TILE_RADIUS,
+                ardia_theme::tokens::radius::pinned(),
             )
         } else if let Some((width, _)) = chip.filter(|_| in_capsule) {
             (
@@ -4675,7 +4675,7 @@ impl Render for GhostView {
                 (
                     tile_target.unwrap_or(ghost.tile_width),
                     sidebar::pinned_tile_height(),
-                    sidebar::PINNED_TILE_RADIUS,
+                    ardia_theme::tokens::radius::pinned(),
                 )
             } else {
                 (
@@ -4855,7 +4855,7 @@ pub fn pin_slot_zone(c: &Chrome) -> AnyElement {
     div()
         .w_full()
         .h(px(sidebar::pinned_tile_height()))
-        .rounded(px(sidebar::PINNED_TILE_RADIUS))
+        .rounded(px(ardia_theme::tokens::radius::pinned()))
         .border(px(1.5))
         .border_dashed()
         .border_color(tokens.drop_mark)
@@ -5044,7 +5044,7 @@ pub fn pin_slot_overlay(c: &Chrome) -> Option<AnyElement> {
                     .top(px(first_row_top))
                     .h(px(sidebar::pinned_tile_height()))
                     .opacity((gap / pin_slot_pitch()).clamp(0.0, 1.0))
-                    .rounded(px(sidebar::PINNED_TILE_RADIUS))
+                    .rounded(px(ardia_theme::tokens::radius::pinned()))
                     .border(px(1.5))
                     .border_dashed()
                     .border_color(tokens.drop_mark)

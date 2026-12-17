@@ -613,7 +613,7 @@ fn the_downloads_popover_without_its_sidebar_button_opens_below_the_corner_plate
             let case = format!("{desktop}, sidebar on the right {trailing}");
             let plate = page_corner_plate(&layout).unwrap_or_else(|| panic!("{case}: a plate"));
             let fallback = place((layout.width, layout.height), None, false, trailing, false);
-            let placed = clear_of_corner_plate(fallback, Some(plate));
+            let placed = clear_of_corner_plate(fallback, Some(plate), 0.0);
             let top = placed.top.expect("the fallback opens downward");
             let opening = Rect::new(placed.left, top - MARGIN / 2.0, placed.width, 120.0);
             assert!(

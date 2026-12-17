@@ -1000,23 +1000,13 @@ fn local_commit(
 
 fn strip_group_drop_ring(c: &Chrome, shown: f32) -> AnyElement {
     let tokens = crate::sidebar::row_look::tokens_of(c);
-    let (alpha, y, blur) = crate::sidebar::tab_row::GROUP_LIFT;
-    div()
+    crate::sidebar::tab_row::group_drop_surface(c, tab_radius())
         .absolute()
         .left_0()
         .right_0()
         .top(px(ITEM_TOP))
         .h(px(ITEM_HEIGHT))
         .debug_selector(|| "strip-group-drop-ring".into())
-        .rounded(px(tab_radius()))
-        .border(px(crate::sidebar::tab_row::GROUP_RING_WIDTH))
-        .border_color(tokens.drop_mark)
-        .bg(tokens.folder_drop_fill)
-        .shadow(vec![crate::primitives::controls::shadow(
-            hsla(SHADE).opacity(alpha),
-            y,
-            blur,
-        )])
         .opacity(shown)
         .flex()
         .items_center()
@@ -1799,8 +1789,7 @@ fn folder_member(c: &Chrome, id: &GroupId, tabs: &[TabId], tab_width: f32) -> An
             p.pinned_resting_stroke
         })
         .bg(rest)
-        .hover(move |s| s.bg(hover))
-        .active(move |s| s.bg(p.tab_pressed))
+        .map(|this| TabControl::interactive_with(this, hover, &p))
         .tooltip(tooltip(format!("{label}\nShow Folder").into(), c.p))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .on_click(move |event, window, cx| {
@@ -2332,22 +2321,11 @@ fn strip_group(c: &Chrome, g: GroupView, ctx: &StripCtx, measures: &Measures) ->
                         crate::sidebar::motion_clock::now(),
                     ),
                     |this, (shown_ring, _)| {
-                        let tokens = crate::sidebar::row_look::tokens_of(c);
-                        let (alpha, y, blur) = crate::sidebar::tab_row::GROUP_LIFT;
                         this.child(
-                            div()
+                            crate::sidebar::tab_row::group_drop_surface(c, tab_radius())
                                 .absolute()
                                 .inset_0()
                                 .debug_selector(|| "strip-into-group-ring".into())
-                                .rounded(px(tab_radius()))
-                                .border(px(crate::sidebar::tab_row::GROUP_RING_WIDTH))
-                                .border_color(tokens.drop_mark)
-                                .bg(tokens.folder_drop_fill)
-                                .shadow(vec![crate::primitives::controls::shadow(
-                                    hsla(SHADE).opacity(alpha),
-                                    y,
-                                    blur,
-                                )])
                                 .opacity(shown_ring),
                         )
                     },
@@ -2618,10 +2596,7 @@ fn pinned_dock(c: &Chrome, ids: &[TabId]) -> AnyElement {
                     this.children(strip_glass_ring(c, tab, outline))
                 })
                 .when(!glass && active, |this| this.bg(p.pinned_selected_fill))
-                .when(!glass && !active, |this| {
-                    this.hover(move |s| s.bg(p.tab_hover))
-                        .active(move |s| s.bg(p.tab_pressed))
-                })
+                .when(!glass && !active, |this| TabControl::interactive(this, &p))
                 .child(
                     div()
                         .relative()
@@ -2939,10 +2914,7 @@ fn dock_folder_cell(
                 GlassBacking::Native,
             ))
         })
-        .when(!glass, |this| {
-            this.hover(move |s| s.bg(p.tab_hover))
-                .active(move |s| s.bg(p.tab_pressed))
-        })
+        .when(!glass, |this| TabControl::interactive(this, &p))
         .tooltip(tooltip(format!("{label}\nShow Folder").into(), c.p))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .on_click(move |event, window, cx| {
@@ -4317,7 +4289,10 @@ pub fn tab_strip(c: &Chrome, rect: Rect) -> AnyElement {
                     ))
                     .children(update)
                     .when(downloads, |this| {
-                        this.child(crate::sidebar::header::downloads_button(c))
+                        this.child(crate::sidebar::header::downloads_button(
+                            c,
+                            crate::popovers::downloads::ButtonSpot::Strip,
+                        ))
                     })
                     .into_any_element(),
             ),
