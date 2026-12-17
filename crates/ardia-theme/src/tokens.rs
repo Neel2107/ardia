@@ -854,12 +854,11 @@ pub mod space {
     pub const HUGE: f32 = 32.0;
 }
 
-pub mod illustration;
+mod groups;
 pub mod media;
 pub mod radius;
 pub mod system;
-
-pub mod postcard;
+pub use groups::*;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum TypeSize {
