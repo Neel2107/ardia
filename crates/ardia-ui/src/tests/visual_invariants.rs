@@ -1472,3 +1472,102 @@ fn the_find_bars_no_results_text_reads_on_its_tinted_bar() {
     }
     assert!(violations.is_empty(), "{}", violations.join("\n"));
 }
+
+fn field_looks() -> Vec<(String, Look)> {
+    let mut looks = Vec::new();
+    for dark in [false, true] {
+        for preset in ProfileColor::ALL {
+            let theme = Theme::preset(ardia_theme::ThemeFamily::Preset(preset), dark);
+            looks.push((
+                format!("preset-{preset:?}/dark={dark}"),
+                Look::gallery(theme, None),
+            ));
+        }
+        for (name, hex, mode) in SATURATED_THEMES {
+            let theme = Theme::custom(
+                &custom_theme(hex, mode),
+                ProfileColor::Neutral,
+                dark,
+                LookSource::Own,
+                true,
+            );
+            looks.push((
+                format!("custom-{name}/dark={dark}"),
+                Look::gallery(theme, None),
+            ));
+        }
+    }
+    looks
+}
+
+#[test]
+fn field_placeholders_read_against_the_field_fill_in_every_theme() {
+    let mut violations = Vec::new();
+    for (name, look) in field_looks() {
+        let p = &look.p;
+        let fill = hsla_to_rgba(p.field).over(hsla_to_rgba(p.canvas()).opaque());
+        let ink = crate::primitives::controls::field_inks(p);
+        for (role, fg, min) in [
+            ("placeholder", ink.placeholder, LARGE_UI_CONTRAST),
+            ("text", ink.text, NORMAL_TEXT_CONTRAST),
+        ] {
+            if let Err(err) =
+                check_wcag_contrast(&format!("{name}/field {role}"), hsla_to_rgba(fg), fill, min)
+            {
+                violations.push(err);
+            }
+        }
+    }
+    assert!(
+        violations.is_empty(),
+        "field ink violations:\n{}",
+        violations.join("\n")
+    );
+}
+
+struct FramedField {
+    input: gpui::Entity<crate::primitives::text_input::TextInput>,
+    p: crate::look::Palette,
+}
+
+impl gpui::Render for FramedField {
+    fn render(
+        &mut self,
+        _: &mut gpui::Window,
+        _: &mut gpui::Context<Self>,
+    ) -> impl gpui::IntoElement {
+        use gpui::ParentElement as _;
+        crate::primitives::controls::search_field_box(&self.input, &self.p)
+            .child(self.input.clone())
+    }
+}
+
+#[gpui::test]
+fn a_framed_field_repaints_its_inks_when_the_palette_changes(cx: &mut TestAppContext) {
+    use crate::primitives::text_input::{InputStyle, TextInput};
+    let theme = |dark| {
+        Theme::preset(
+            ardia_theme::ThemeFamily::Preset(ProfileColor::Neutral),
+            dark,
+        )
+    };
+    let light = Look::gallery(theme(false), None).p;
+    let dark = Look::gallery(theme(true), None).p;
+    let (view, cx) = cx.add_window_view(|_, cx| {
+        let input = cx.new(|cx| {
+            let mut input = TextInput::new("Search history", cx);
+            input.set_style(InputStyle::palette(&light), cx);
+            input
+        });
+        FramedField { input, p: light }
+    });
+    cx.run_until_parked();
+    view.update(cx, |field, cx| {
+        field.p = dark;
+        cx.notify();
+    });
+    cx.run_until_parked();
+    let style = view.read_with(cx, |field, cx| *field.input.read(cx).style());
+    let ink = crate::primitives::controls::field_inks(&dark);
+    assert_eq!([style.text, style.placeholder], [ink.text, ink.placeholder]);
+}

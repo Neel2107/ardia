@@ -22,7 +22,7 @@ use super::shell::{PAGE_WIDTH, page_frame_with, page_header};
 use crate::host::{HostCommand, NativeMenuItem, UiHost};
 use crate::look::Palette;
 use crate::primitives::controls::{
-    ButtonKind, IconButton, MenuRow, PushButton, popover, progress_bar, search_box, separator,
+    ButtonKind, IconButton, MenuRow, PushButton, popover, progress_bar, search_field_box, separator,
 };
 use crate::primitives::icons::{Icon, icon};
 use crate::primitives::list::{self, ListRow, group_frame};
@@ -531,7 +531,7 @@ impl RenderOnce for DownloadsPage {
                 )
                 .into_any_element()
         });
-        let header = page_header("Downloads", Some(search_box(&p, None, search)), action, &p);
+        let header = page_header("Downloads", Some(search_field_box(&search, &p)), action, &p);
         let body = if indices.is_empty() {
             list::empty_state(
                 Icon::ArrowDownCircle,

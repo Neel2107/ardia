@@ -632,7 +632,7 @@ impl RenderOnce for HistoryPage {
             "History",
             Some(crate::primitives::controls::search_box(
                 &p,
-                None,
+                Some(&search),
                 header_search,
             )),
             Some(actions),

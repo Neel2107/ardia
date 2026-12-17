@@ -1,10 +1,23 @@
 use super::*;
-use crate::primitives::text_input::{TextInput, focus_input};
+use crate::primitives::text_input::{InputStyle, TextInput, focus_input};
 use gpui::Entity;
 
 pub mod field_metrics {
     pub const TEXT_HEIGHT: f32 = super::PUSH_HEIGHT;
     pub const MULTILINE_HEIGHT: f32 = 96.;
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FieldInk {
+    pub text: Hsla,
+    pub placeholder: Hsla,
+}
+
+pub fn field_inks(p: &Palette) -> FieldInk {
+    FieldInk {
+        text: p.text,
+        placeholder: p.placeholder,
+    }
 }
 
 pub fn field_box(p: &Palette) -> gpui::Div {
@@ -27,17 +40,27 @@ fn field_frame(p: &Palette, corner: f32) -> gpui::Div {
 #[derive(IntoElement)]
 struct FieldFocus {
     input: Entity<TextInput>,
-    ink: Hsla,
+    ring: Hsla,
+    ink: FieldInk,
     corner: f32,
 }
 
 impl RenderOnce for FieldFocus {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let FieldInk { text, placeholder } = self.ink;
+        self.input.update(cx, |input, cx| {
+            let style = InputStyle {
+                text,
+                placeholder,
+                ..*input.style()
+            };
+            input.set_style(style, cx);
+        });
         div()
             .absolute()
             .inset_0()
             .when(self.input.read(cx).is_focused(window), |this| {
-                this.child(focus_ring(self.ink, self.corner, false))
+                this.child(focus_ring(self.ring, self.corner, false))
             })
     }
 }
@@ -93,7 +116,8 @@ fn input_box(input: &Entity<TextInput>, p: &Palette, invalid: bool, corner: f32)
         .child(FieldFocus {
             input: input.clone(),
             corner,
-            ink: if invalid {
+            ink: field_inks(p),
+            ring: if invalid {
                 p.destructive
             } else {
                 p.form_accent

@@ -14,7 +14,7 @@ use serde_json::{Map, Value, json};
 use super::OnboardingWindowView;
 use super::copy::{self, Choice};
 use super::flow::{self, QuestionId, SetupMode, Source};
-use super::parts::{self, Ink, Segment, TILE_WIDTH};
+use super::parts::{self, Ink, Segment};
 use super::plugins_step;
 use super::source::SourceTile;
 use crate::primitives::a11y::Accessible;
@@ -792,13 +792,9 @@ impl OnboardingWindowView {
             "onboarding-sources:{}",
             tiles.first().map_or("fresh", |tile| tile.name.as_str())
         );
-        div()
+        parts::tile_grid()
             .id(SharedString::from(group))
             .role(crate::primitives::a11y::Role::RadioGroup)
-            .flex()
-            .flex_row()
-            .flex_wrap()
-            .gap(px(space::M))
             .children(items.into_iter().map(|(source, name, tile)| {
                 let click = self.listen(cx, move |this, _, cx| {
                     this.flow.choose_source(Some(source));
@@ -814,7 +810,6 @@ impl OnboardingWindowView {
                 parts::ringed_tile(
                     SharedString::from(format!("onboarding-source-{}", source.key())),
                     &name,
-                    TILE_WIDTH,
                     super::source::SOURCE_TILE_HEIGHT,
                     selected == Some(source),
                     ring,
@@ -875,13 +870,9 @@ impl OnboardingWindowView {
             .filter(|e| copy::ENGINES.contains(&e.id.as_str()) || e.id == current)
             .collect();
         let dark = self.look.dark;
-        let grid = div()
+        let grid = parts::tile_grid()
             .id("onboarding-engines")
             .a11y(crate::primitives::a11y::Role::RadioGroup, "Search engine")
-            .flex()
-            .flex_row()
-            .flex_wrap()
-            .gap(px(space::M))
             .children(engines.into_iter().map(|engine| {
                 let id: &'static str = copy::ENGINES
                     .iter()
@@ -899,7 +890,6 @@ impl OnboardingWindowView {
                 parts::select_tile(
                     SharedString::from(format!("onboarding-engine-{}", engine.id)),
                     &engine.name,
-                    TILE_WIDTH,
                     64.,
                     engine.id == current,
                     logo,
@@ -935,11 +925,7 @@ impl OnboardingWindowView {
         let ink = self.ink();
         let selected = self.chosen_pins();
         let dark = self.look.dark;
-        let grid = div()
-            .flex()
-            .flex_row()
-            .flex_wrap()
-            .gap(px(space::M))
+        let grid = parts::tile_grid()
             .children(copy::PINNABLE_SITES.iter().map(|site| {
                 let on = selected.iter().any(|s| s == site.id);
                 let id = site.id;
@@ -961,7 +947,6 @@ impl OnboardingWindowView {
                 parts::check_tile(
                     SharedString::from(format!("onboarding-pin-{}", site.id)),
                     site.title,
-                    80.,
                     70.,
                     on,
                     logo,

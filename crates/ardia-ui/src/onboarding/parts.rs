@@ -24,7 +24,9 @@ pub const MOCK_MAX_WIDTH: f32 = 760.0;
 pub const BAR_HEIGHT: f32 = 84.0;
 pub const PANEL_BORDER: f32 = 0.5;
 pub const CONTENT_WIDTH: f32 = 368.0;
-pub const TILE_WIDTH: f32 = (CONTENT_WIDTH - space::M * 3.0) / 4.0;
+pub const TILE_GAP: f32 = space::M;
+pub const TILE_COLUMNS: f32 = 4.0;
+pub const TILE_WIDTH: f32 = (CONTENT_WIDTH - TILE_GAP * (TILE_COLUMNS - 1.0)) / TILE_COLUMNS;
 use crate::primitives::tokens::DISABLED_OPACITY;
 pub const SECTION_SCROLL_MS: f32 = 600.0;
 
@@ -334,27 +336,25 @@ pub struct TileRing {
     pub fill: Hsla,
 }
 
-#[allow(clippy::too_many_arguments)]
+pub fn tile_grid() -> gpui::Div {
+    div().flex().flex_row().flex_wrap().gap(px(TILE_GAP))
+}
+
 pub fn select_tile(
     id: impl Into<SharedString>,
     title: &str,
-    width: f32,
     height: f32,
     selected: bool,
     content: AnyElement,
     ink: &Ink,
     on_click: Click,
 ) -> AnyElement {
-    ringed_tile(
-        id, title, width, height, selected, None, content, ink, on_click,
-    )
+    ringed_tile(id, title, height, selected, None, content, ink, on_click)
 }
 
-#[allow(clippy::too_many_arguments)]
 pub fn check_tile(
     id: impl Into<SharedString>,
     title: &str,
-    width: f32,
     height: f32,
     selected: bool,
     content: AnyElement,
@@ -365,7 +365,6 @@ pub fn check_tile(
         Role::CheckBox,
         id,
         title,
-        width,
         height,
         selected,
         None,
@@ -379,7 +378,6 @@ pub fn check_tile(
 pub fn ringed_tile(
     id: impl Into<SharedString>,
     title: &str,
-    width: f32,
     height: f32,
     selected: bool,
     ring: Option<TileRing>,
@@ -391,7 +389,6 @@ pub fn ringed_tile(
         Role::RadioButton,
         id,
         title,
-        width,
         height,
         selected,
         ring,
@@ -406,7 +403,6 @@ fn role_tile(
     role: Role,
     id: impl Into<SharedString>,
     title: &str,
-    width: f32,
     height: f32,
     selected: bool,
     ring: Option<TileRing>,
@@ -425,7 +421,7 @@ fn role_tile(
         .debug_selector(move || face)
         .relative()
         .flex_none()
-        .w(px(width))
+        .w(px(TILE_WIDTH))
         .h(px(height))
         .flex()
         .flex_col()
@@ -459,7 +455,7 @@ fn role_tile(
     .child(content)
     .child(
         div()
-            .max_w(px(width - space::XS * 2.))
+            .max_w(px(TILE_WIDTH - space::XS * 2.))
             .overflow_hidden()
             .whitespace_nowrap()
             .text_ellipsis()
