@@ -888,7 +888,7 @@ mod tests {
         let mut between = 0;
         for n in 1..=8 {
             let now = frame_at(start, n);
-            if now >= start + SWIPE_DISMISS_DELAY {
+            if now >= start + SWIPE_DISMISS_SETTLE {
                 break;
             }
             let f = o.frames(PANE_W, now)[0];
@@ -905,7 +905,7 @@ mod tests {
             last = f.left;
         }
         assert!(between >= 2, "only {between} frames between edge and inset");
-        let settled = o.frames(PANE_W, start + SWIPE_DISMISS_DELAY)[0];
+        let settled = o.frames(PANE_W, start + SWIPE_DISMISS_SETTLE)[0];
         assert!((settled.left - CAPSULE_INSET).abs() < 1e-3);
     }
 
