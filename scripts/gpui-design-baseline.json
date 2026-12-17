@@ -1,14 +1,6 @@
 {
   "raw-radius": {},
   "badge-radius-on-control": {},
-  "hand-state-fill": {
-    "crates/ardia-ui/src/onboarding/parts.rs": 2,
-    "crates/ardia-ui/src/settings/panes.rs": 1
-  },
-  "raw-spacing": {
-    "crates/ardia-ui/src/live/card.rs": 3,
-    "crates/ardia-ui/src/ntp/personalize.rs": 2,
-    "crates/ardia-ui/src/onboarding/preview/desktop/surface.rs": 3,
-    "crates/ardia-ui/src/settings/panes.rs": 2
-  }
+  "hand-state-fill": {},
+  "raw-spacing": {}
 }

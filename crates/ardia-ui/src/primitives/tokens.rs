@@ -57,6 +57,10 @@ pub mod type_size {
     pub fn hero() -> f32 {
         26.0
     }
+
+    pub fn wordmark() -> f32 {
+        64.0
+    }
 }
 
 pub mod line_height {

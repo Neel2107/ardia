@@ -679,14 +679,15 @@ fn version_details(view: &SettingsWindowView) -> AnyElement {
         .map(|about| about.app_version)
         .unwrap_or_default();
     let link = |id: &'static str, label: &'static str, msg: Msg| {
-        crate::primitives::controls::PushButton::link(
+        crate::primitives::controls::PushButton::sized_link(
             id,
             crate::i18n::t(label),
+            ardia_theme::tokens::TypeSize::Caption,
+            crate::primitives::controls::LinkTone::Form,
+            &p,
             view.emit.click(msg),
         )
         .debug_selector(move || id.into())
-        .text_size(px(crate::primitives::tokens::type_size::caption()))
-        .text_color(p.form_accent)
     };
     div()
         .flex()
@@ -1225,19 +1226,6 @@ struct Card {
     msg: Msg,
 }
 
-fn picture_frame(group: SharedString, selected: bool, p: &Palette) -> gpui::Stateful<gpui::Div> {
-    let hover_fill = p.row_hover;
-    PushButton::choice_ring(div().id("picture"), selected, p)
-        .rounded(px(radius::card()))
-        .overflow_hidden()
-        .when(!selected, |this| {
-            this.group_hover(group.clone(), move |style| style.bg(hover_fill))
-        })
-        .when(!crate::sidebar::motion_clock::still(), |this| {
-            this.group_active(group, |style| style.scale(PICTURE_PRESS_SCALE))
-        })
-}
-
 fn picture_card(view: &SettingsWindowView, card: Card) -> AnyElement {
     let Card {
         id,
@@ -1269,7 +1257,7 @@ fn picture_card(view: &SettingsWindowView, card: Card) -> AnyElement {
         .gap(px(space::M))
         .on_click(view.emit.click(msg))
         .child(
-            picture_frame(group_name, selected, &p)
+            PushButton::picture_frame("picture", group_name, selected, &p)
                 .debug_selector(move || format!("{picture_selector}:picture"))
                 .w_full()
                 .h(px(height))
@@ -1750,8 +1738,9 @@ fn amount_slider(
                 .on_click(view.emit.click(msg))
         }))
         .child(
-            div().w(px(160.)).px(px(7.)).child(
+            div().w(px(160.)).child(
                 Slider::new(SharedString::from(format!("slider:{id}")), fraction, &p)
+                    .contained()
                     .keyboard(title_of(view, row), label.clone())
                     .on_change(move |fraction, window, cx| emit.send(change(fraction), window, cx)),
             ),
@@ -2545,7 +2534,7 @@ fn app_icon_picker(view: &SettingsWindowView, row: &'static Row) -> AnyElement {
                 "settings:appIcon:{id}"
             )))))
             .child(
-                picture_frame(group_name, selected, &p)
+                PushButton::picture_frame("picture", group_name, selected, &p)
                     .size(px(APP_ICON_CARD))
                     .flex()
                     .items_center()
@@ -4016,9 +4005,9 @@ fn sidebar_text_size(view: &SettingsWindowView, row: &'static Row) -> AnyElement
             div()
                 .debug_selector(|| "slider:sidebarTextSize".into())
                 .w(px(120.))
-                .px(px(7.))
                 .child(
                     Slider::new("slider:sidebarTextSize", size.fraction(), &p)
+                        .contained()
                         .steps(steps)
                         .keyboard("Sidebar text size", format!("{} pt", size.pt()))
                         .on_change(move |fraction, window, cx| {

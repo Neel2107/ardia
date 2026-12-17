@@ -74,17 +74,5 @@ no-raw-spacing-const crates/ardia-ui/src/sidebar/strip_layout.rs::GROUP_TITLE_GA
 no-raw-spacing-const crates/ardia-ui/src/sidebar/strip_layout.rs::MEMBERS_INSET the sidebar strip's Dia-measured geometry
 no-raw-spacing-const crates/ardia-ui/src/sidebar/drag.rs::SPLIT_GAP the split drop target's distance, not a spacing step
 no-raw-spacing-const crates/ardia-ui/src/onboarding/tour.rs::GAP the coach card's gap from its target, kept where the old tour put it
-no-raw-color-const crates/ardia-ui/src/live/mod.rs::PENDING_DARK a GitHub pull request state colour in live::tokens; awaiting a Palette role
-no-raw-color-const crates/ardia-ui/src/live/mod.rs::PENDING_LIGHT a GitHub pull request state colour in live::tokens; awaiting a Palette role
-no-raw-color-const crates/ardia-ui/src/live/mod.rs::MERGED_DARK a GitHub pull request state colour in live::tokens; awaiting a Palette role
-no-raw-color-const crates/ardia-ui/src/live/mod.rs::MERGED_LIGHT a GitHub pull request state colour in live::tokens; awaiting a Palette role
-no-raw-color-const crates/ardia-ui/src/live/mod.rs::DRAFT_DARK a GitHub pull request state colour in live::tokens; awaiting a Palette role
-no-raw-color-const crates/ardia-ui/src/live/mod.rs::DRAFT_LIGHT a GitHub pull request state colour in live::tokens; awaiting a Palette role
-no-raw-color-const crates/ardia-ui/src/live/mod.rs::CONFLICT_DARK a GitHub pull request state colour in live::tokens; awaiting a Palette role
-no-raw-color-const crates/ardia-ui/src/live/mod.rs::CONFLICT_LIGHT a GitHub pull request state colour in live::tokens; awaiting a Palette role
-no-raw-color-const crates/ardia-ui/src/live/mod.rs::CI_TRACK_DARK a GitHub pull request state colour in live::tokens; awaiting a Palette role
-no-raw-color-const crates/ardia-ui/src/live/mod.rs::CI_TRACK_LIGHT a GitHub pull request state colour in live::tokens; awaiting a Palette role
-no-raw-color-const crates/ardia-ui/src/live/mod.rs::BADGE_RING_DARK a GitHub pull request state colour in live::tokens; awaiting a Palette role
-no-raw-color-const crates/ardia-ui/src/live/mod.rs::BADGE_RING_LIGHT a GitHub pull request state colour in live::tokens; awaiting a Palette role
-no-raw-color-const crates/ardia-ui/src/live/mod.rs::AVATAR_FILL_DARK a GitHub pull request state colour in live::tokens; awaiting a Palette role
-no-raw-color-const crates/ardia-ui/src/live/mod.rs::AVATAR_FILL_LIGHT a GitHub pull request state colour in live::tokens; awaiting a Palette role
+no-raw-color-const crates/ardia-ui/src/live/mod.rs::MERGED_DARK the GitHub merged-state purple in live::tokens; no Palette role names a done or merged status yet
+no-raw-color-const crates/ardia-ui/src/live/mod.rs::MERGED_LIGHT the GitHub merged-state purple in live::tokens; no Palette role names a done or merged status yet

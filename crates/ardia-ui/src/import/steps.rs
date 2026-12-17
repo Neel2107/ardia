@@ -508,9 +508,12 @@ pub fn listing_body(view: &ImportWindowView, listing: &ExtensionListing) -> gpui
                                     ),
                             )
                             .child(
-                                crate::primitives::controls::PushButton::link(
+                                crate::primitives::controls::PushButton::sized_link(
                                     SharedString::from(format!("import-store:{}", extension.id)),
                                     crate::i18n::t("Store Page"),
+                                    TypeSize::Small,
+                                    crate::primitives::controls::LinkTone::Accent,
+                                    &p,
                                     move |_, _, _| {
                                         host.import_command(
                                             crate::host::ImportCommand::OpenExtensionStorePages {
@@ -518,9 +521,7 @@ pub fn listing_body(view: &ImportWindowView, listing: &ExtensionListing) -> gpui
                                                 urls: vec![url.clone()],
                                             },
                                         );
-                                    })
-                                    .text_size(px(TypeSize::Small.points()))
-                                    .text_color(p.accent),
+                                    }),
                             )
                     }))
             }))

@@ -4,7 +4,7 @@ use ardia_state::model::{SidebarSide, TabLayout};
 use ardia_state::settings::SettingsPatch;
 use ardia_state::{Action, ProfileId, ProfilePatch, WindowId};
 use ardia_theme::ProfileColor;
-use ardia_theme::tokens::{bar_button, capsule, concentric, icon_button, radius, swatch};
+use ardia_theme::tokens::{bar_button, capsule, concentric, icon_button, radius};
 use gpui::{
     AnyElement, App, ElementId, IntoElement, MouseButton, ParentElement, RenderOnce, SharedString,
     Styled, Window, div, prelude::*,
@@ -28,8 +28,6 @@ pub const PANEL_GAP_ABOVE_BUTTON: f32 = space::M;
 pub const PANEL_PAD: f32 = ardia_theme::tokens::space::XL;
 pub const SWATCH: f32 = 28.0;
 pub const SWATCH_GAP: f32 = ardia_theme::tokens::space::XS;
-pub const SWATCH_RING: f32 = swatch::RING;
-pub const SWATCH_INSET: f32 = swatch::INSET;
 pub const LAYOUT_PREVIEW: f32 = 64.0;
 pub const OFF_OPACITY: f32 = 0.4;
 pub const TITLE: &str = "Make it yours";
@@ -103,7 +101,7 @@ fn swatch(
 ) -> AnyElement {
     let fill = hsla(color.spec().swatch);
     let emit = emit.clone();
-    crate::primitives::controls::PushButton::swatch(
+    crate::primitives::controls::PushButton::solid_swatch(
         SharedString::from(format!("personalize-color:{}", color.key())),
         color.spec().name,
         fill,
@@ -112,16 +110,6 @@ fn swatch(
     )
     .debug_selector(move || format!("personalize-color:{}", color.key()))
     .tooltip(tooltip(color.spec().name.into(), p))
-    .active(|style| style.opacity(0.9))
-    .when(selected, |this| {
-        this.child(
-            div()
-                .size(px(SWATCH - 2.0 * (SWATCH_RING + SWATCH_INSET)))
-                .rounded_full()
-                .bg(fill),
-        )
-    })
-    .when(!selected, |this| this.bg(fill))
     .on_click(move |_, window, cx| {
         if let Some(profile) = profile.clone() {
             emit.send(
@@ -150,7 +138,7 @@ fn mini_window(kind: TabLayout, side: SidebarSide, p: &Palette) -> AnyElement {
         .flex_none()
         .w(px(30.))
         .h_full()
-        .p(px(5.))
+        .p(px(space::XS))
         .flex()
         .flex_col()
         .gap(px(space::XS))
@@ -165,7 +153,7 @@ fn mini_window(kind: TabLayout, side: SidebarSide, p: &Palette) -> AnyElement {
         .flex_none()
         .h(px(12.))
         .w_full()
-        .px(px(5.))
+        .px(px(space::XS))
         .flex()
         .items_center()
         .gap(px(space::XS))
@@ -217,10 +205,9 @@ fn layout_card(
     p: &Palette,
 ) -> AnyElement {
     let emit = emit.clone();
-    crate::primitives::controls::PushButton::card(id, title, selected, p)
+    crate::primitives::controls::PushButton::card_tile(id, title, selected, p)
         .debug_selector(move || id.into())
         .flex_1()
-        .p(px(space::ML))
         .gap(px(space::ML))
         .flex()
         .flex_col()

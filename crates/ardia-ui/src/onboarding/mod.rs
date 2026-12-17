@@ -1188,7 +1188,7 @@ impl OnboardingWindowView {
                         div()
                             .mt(px(intro::LETTER_RISE * (1.0 - t)))
                             .opacity(t)
-                            .text_size(px(64. * scale))
+                            .text_size(px(crate::primitives::tokens::type_size::wordmark() * scale))
                             .font_weight(FontWeight::EXTRA_LIGHT)
                             .text_color(ink.title)
                             .child(SharedString::from(ch.to_string()))
@@ -1198,7 +1198,7 @@ impl OnboardingWindowView {
                 div()
                     .mt(px(intro::TAGLINE_RISE * (1.0 - tagline_t)))
                     .opacity(tagline_t)
-                    .text_size(px(17. * scale))
+                    .text_size(px(crate::primitives::tokens::type_size::large() * scale))
                     .font_weight(FontWeight::LIGHT)
                     .text_color(ink.subtitle)
                     .child(intro::TAGLINE),
