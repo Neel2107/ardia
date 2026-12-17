@@ -21,8 +21,7 @@ use ardia_state::tabs::Tab;
 use ardia_state::{GroupId, TabId, WindowId};
 use gpui::{
     AnyElement, FontWeight, Hsla, IntoElement, MouseButton, ParentElement, ScrollHandle,
-    SharedString, Styled, TextRun, canvas, div, linear_color_stop, linear_gradient, point,
-    prelude::*,
+    SharedString, Styled, TextRun, canvas, div, linear_color_stop, linear_gradient, prelude::*,
 };
 
 use crate::msg::{MenuTarget, Msg};
@@ -723,7 +722,7 @@ fn press_handlers_in(
         );
     })
     .when(!in_folder, |this| {
-        this.on_drag(payload, move |drag, _, window, cx| {
+        this.on_drag(payload, move |drag, grab, window, cx| {
             crate::content::split_view::note_strip_drag(&strip_key, &drag.tab);
             let drag = drag.clone();
             let pointer = crate::scale::logical_point(window.mouse_position());
@@ -741,6 +740,7 @@ fn press_handlers_in(
                     &drag.tab,
                     drag_split_members.clone(),
                     pointer,
+                    crate::scale::points(grab.x),
                 );
             }
             let inner = cx.new(|_| TabDragGhost::new(drag));
@@ -3125,6 +3125,7 @@ fn reveal_reason(
 }
 
 fn user_took_the_strip(window: &WindowId) {
+    crate::sidebar::strip_motion::stop_scroll(window);
     SCROLLS.with(|s| {
         let mut scrolls = s.borrow_mut();
         if let Some(revealed) = scrolls.get_mut(window).and_then(|entry| entry.1.as_mut()) {
@@ -3383,6 +3384,7 @@ fn strip_items(c: &Chrome, frame: &StripFrame) -> AnyElement {
         .unwrap_or(0);
     tile_transition::strip_composed(c, dock > 0);
     let (scroll, revealed) = scroll_of(&c.window.id);
+    let scroll_gliding = crate::sidebar::strip_motion::step_scroll(&c.window.id, &scroll, now);
     let scrolled = -crate::scale::points(scroll.offset().x);
     let max_scroll = crate::sidebar::strip_modes::max_scroll(&scroll);
     let home = crate::sidebar::strip_modes::with(&c.window.id, |s| {
@@ -3436,9 +3438,13 @@ fn strip_items(c: &Chrome, frame: &StripFrame) -> AnyElement {
     };
     let mut keep_until = None;
     let mut aimed = None;
-    if let Some(x) = home {
+    let glide = |to: f32, track: bool| {
         crate::sidebar::strip_modes::cancel_snap(&c.window.id);
-        scroll.set_offset(point(px(-x), px(0.)));
+        let still = strip_still() || (track && !scroll_gliding);
+        crate::sidebar::strip_motion::glide_scroll(&c.window.id, &scroll, to, now, still);
+    };
+    if let Some(x) = home {
+        glide(x, false);
     } else {
         let reason = reveal_reason(revealed.as_ref(), &active, span, viewport, now);
         keep_until = match reason {
@@ -3453,8 +3459,7 @@ fn strip_items(c: &Chrome, frame: &StripFrame) -> AnyElement {
         if keep_until.is_some()
             && let Some(to) = target(scrolled)
         {
-            crate::sidebar::strip_modes::cancel_snap(&c.window.id);
-            scroll.set_offset(point(px(-to), px(0.)));
+            glide(to, reason != Some(RevealReason::Selected));
             aimed = Some(to);
             if reason == Some(RevealReason::LayoutMoved) {
                 ardia_telemetry::counts::count("strip_selected_kept_in_view");
@@ -3486,7 +3491,7 @@ fn strip_items(c: &Chrome, frame: &StripFrame) -> AnyElement {
         && was_count == count
         && (was_width - page_width).abs() <= 0.5;
     let end = dock_span(dock) + layout.slots.last().map_or(0.0, |s| s.left + s.width);
-    let (offsets, shown, structural_running) =
+    let (reflows, shown, structural_running) =
         crate::sidebar::strip_motion::with(&c.window.id, |m| {
             let mut landed_shown: Vec<(String, f32)> = Vec::new();
             if let Some(landed) = &landed {
@@ -3535,6 +3540,7 @@ fn strip_items(c: &Chrome, frame: &StripFrame) -> AnyElement {
                             tabs: slot.tabs.clone(),
                             shown,
                             group,
+                            sized: matches!(e, Entry::Member(Member::Tab(_))),
                         })
                     })
                     .collect();
@@ -3546,6 +3552,7 @@ fn strip_items(c: &Chrome, frame: &StripFrame) -> AnyElement {
                         tabs: Vec::new(),
                         shown: Vec::new(),
                         group: false,
+                        sized: false,
                     });
                 }
                 m.advance(
@@ -3564,36 +3571,20 @@ fn strip_items(c: &Chrome, frame: &StripFrame) -> AnyElement {
                 });
             }
             if !still {
-                for (key, shown_x) in landed_shown {
-                    if !m.slides.contains_key(&key)
-                        && let Some((new_x, _)) = m.xs.get(&key)
-                        && (shown_x - *new_x).abs() >= 0.5
-                    {
-                        m.slides.insert(
-                            key,
-                            crate::sidebar::strip_motion::Slide {
-                                from: shown_x - *new_x,
-                                start: now,
-                            },
-                        );
-                    }
-                }
-            }
-            if let Some(dragged) = landed.as_ref().and_then(|l| l.dragged.as_ref()) {
-                m.slides.remove(dragged);
+                m.settle_landed(landed_shown, now);
             }
             m.remember(layout.widths, end);
-            let offsets: HashMap<String, f32> = m
+            let reflows: HashMap<String, (f32, f32)> = m
                 .slides
                 .keys()
-                .map(|k| (k.clone(), m.offset(k, now)))
+                .filter_map(|k| Some((k.clone(), m.reflow(k, now)?)))
                 .collect();
             let shown: HashMap<String, f32> = m
                 .appears
                 .keys()
                 .map(|k| (k.clone(), m.shown(k, now)))
                 .collect();
-            (offsets, shown, m.structural_running(now))
+            (reflows, shown, m.structural_running(now))
         });
     let strip_bottom = if frame.floating {
         c.layout.resting_strip_peek().bottom()
@@ -3704,14 +3695,16 @@ fn strip_items(c: &Chrome, frame: &StripFrame) -> AnyElement {
         }),
     );
     let (gliding, resizing) = crate::sidebar::strip_motion::with(&c.window.id, |m| {
-        let glide_widths = glide_widths && m.slid_at != Some(now);
         let widths = entries
             .iter()
             .filter(|e| !matches!(e, Entry::Dock(_)))
             .zip(layout.slots.iter())
             .map(|(e, slot)| match e {
                 Entry::Member(Member::Tab(id)) => {
-                    m.chip_width(id.as_str(), ctx.width_of(id), now, glide_widths)
+                    let reflow = reflows.get(id.as_str());
+                    let glide = glide_widths && reflow.is_none();
+                    let glided = m.chip_width(id.as_str(), ctx.width_of(id), now, glide);
+                    reflow.map_or(glided, |reflow| reflow.1.max(0.0))
                 }
                 Entry::Group {
                     id,
@@ -3732,7 +3725,7 @@ fn strip_items(c: &Chrome, frame: &StripFrame) -> AnyElement {
     let active_tab_id = c.active.map(|t| &t.id);
     let mut active_strip_span: Option<(f32, f32, Option<GroupId>)> = None;
     let mut active_group_at: Option<f32> = None;
-    let drawn_bounds = {
+    let drawn_bounds: Vec<(f32, f32)> = {
         let mut shift = 0.0;
         entries
             .iter()
@@ -3815,7 +3808,15 @@ fn strip_items(c: &Chrome, frame: &StripFrame) -> AnyElement {
         }
         (None, _) => None,
     };
-    crate::sidebar::strip_motion::with(&c.window.id, |m| m.drawn_bounds = drawn_bounds);
+    let mut keys: Vec<Option<String>> = entries.iter().map(top_key).collect();
+    keys.retain(Option::is_some);
+    let mut placed = drawn_bounds;
+    if !pinned {
+        let at = placed.last().map_or(dock_span(dock), |(x, w)| x + w + GAP);
+        placed.push((at, room_for_new_tab));
+        keys.push(Some(NEW_TAB_SLOT.to_owned()));
+    }
+    let offsets = crate::sidebar::strip_motion::with(&c.window.id, |m| m.place(placed, &keys, now));
     let mut items: Vec<AnyElement> = Vec::new();
     let mut slot_index = 0usize;
     let reach = crate::primitives::virtual_list::OVERSCAN;
@@ -4124,6 +4125,7 @@ fn strip_items(c: &Chrome, frame: &StripFrame) -> AnyElement {
         ))
         .child(crate::sidebar::strip_motion::frame_driver(
             running
+                || scroll_gliding
                 || revealing
                 || local_moving
                 || strip_glide.is_some()
@@ -4268,19 +4270,21 @@ pub fn tab_strip(c: &Chrome, rect: Rect) -> AnyElement {
         )
     }
     .max(first_tab_clear_of_card(c.layout, rect));
-    let downloads = crate::sidebar::header::has_downloads(c);
+    let (downloads, presence_running) = crate::sidebar::header_room::downloads_presence(
+        &c.window.id,
+        crate::sidebar::header_room::DownloadsHome::Strip,
+        crate::sidebar::header::has_downloads(c),
+        strip_still(),
+    );
     let fit = if rect.w < STRIP_LABEL_FROM {
         crate::sidebar::update_button::Fit::Icon
     } else {
         crate::sidebar::update_button::Fit::Label
     };
     let update = crate::sidebar::update_button::update_button(c, fit);
-    let controls =
-        96.0 + if downloads {
-            CONTROLS_GAP + DOWNLOADS_BOX
-        } else {
-            0.0
-        } + if update.is_some() {
+    let controls = 96.0
+        + downloads * (CONTROLS_GAP + DOWNLOADS_BOX)
+        + if update.is_some() {
             CONTROLS_GAP + crate::sidebar::update_button::width(c, fit)
         } else {
             0.0
@@ -4293,6 +4297,8 @@ pub fn tab_strip(c: &Chrome, rect: Rect) -> AnyElement {
         .on_mouse_down(MouseButton::Left, |event, window, _| {
             crate::sidebar::header::titlebar_press(event, window)
         })
+        .child(disarm_peek_at_edge(c.window.id.clone(), c.layout.width))
+        .child(crate::sidebar::strip_motion::frame_driver(presence_running))
         .child(strip_body(
             c,
             StripFrame {
@@ -4305,6 +4311,7 @@ pub fn tab_strip(c: &Chrome, rect: Rect) -> AnyElement {
             Some(
                 div()
                     .id("tab-strip-controls")
+                    .debug_selector(|| "tab-strip-controls".into())
                     .absolute()
                     .right(px(8. + corner_room))
                     .top(px(MID - 17.0))
@@ -4314,11 +4321,16 @@ pub fn tab_strip(c: &Chrome, rect: Rect) -> AnyElement {
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .child(crate::sidebar::header::profile_indicator(c, PROFILE_ROOM))
                     .children(update)
-                    .when(downloads, |this| {
-                        this.child(crate::sidebar::header::downloads_button(
+                    .when(downloads > 0.0, |this| {
+                        let button = crate::sidebar::header::downloads_button(
                             c,
                             crate::popovers::downloads::ButtonSpot::Strip,
-                        ))
+                        );
+                        let room = CONTROLS_GAP + DOWNLOADS_BOX;
+                        this.child(
+                            crate::sidebar::header_room::downloads_slot(button, downloads, room)
+                                .ml(px(-CONTROLS_GAP)),
+                        )
                     })
                     .into_any_element(),
             ),
@@ -4340,6 +4352,7 @@ pub struct PeekState {
     pub moved_at: Option<std::time::Instant>,
     pub from: f32,
     pub leave_by_drag: bool,
+    pub disarmed: bool,
 }
 
 impl PeekState {
@@ -4427,6 +4440,7 @@ pub fn forget_window(window: &WindowId) {
     crate::sidebar::strip_motion::forget(window);
     crate::sidebar::strip_modes::forget(window);
     crate::sidebar::strip_counts::forget(window);
+    crate::sidebar::header_room::forget_downloads(window);
 }
 
 pub fn over_peek_edge(x: f32, y: f32, window_width: f32) -> bool {
@@ -4446,9 +4460,31 @@ pub fn over_peek_panel(x: f32, y: f32, rest: Rect) -> bool {
     on_panel || bridging_from_the_edge
 }
 
+fn disarm_peek_at_edge(window: WindowId, window_width: f32) -> AnyElement {
+    let watch =
+        move |_: gpui::Bounds<gpui::Pixels>, _: (), w: &mut gpui::Window, _: &mut gpui::App| {
+            let window = window.clone();
+            w.on_mouse_event(move |event: &gpui::MouseMoveEvent, phase, _, _| {
+                if phase == gpui::DispatchPhase::Capture {
+                    let (x, y) = crate::scale::logical_point(event.position);
+                    with_peek(&window, |p| p.disarmed = over_peek_edge(x, y, window_width));
+                }
+            });
+        };
+    canvas(|_, _, _| {}, watch)
+        .absolute()
+        .size_0()
+        .into_any_element()
+}
+
 pub fn reset_peek(window: &WindowId) {
     PEEKS.with(|p| {
-        p.borrow_mut().remove(window);
+        if let Some(peek) = p.borrow_mut().get_mut(window) {
+            *peek = PeekState {
+                disarmed: peek.disarmed,
+                ..PeekState::default()
+            };
+        }
     });
 }
 
@@ -4541,7 +4577,10 @@ pub fn strip_peek(c: &Chrome, controls: Vec<AnyElement>, surface: StripPeekSurfa
                         }
                         let inside = over_peek(event.position, rest, window_width);
                         let dragging = event.pressed_button.is_some() || cx.has_active_drag();
+                        let (x, y) = crate::scale::logical_point(event.position);
+                        let edge = over_peek_edge(x, y, window_width);
                         let changed = with_peek(&pointer_window, |p| {
+                            p.disarmed &= edge;
                             p.pointer_moved(inside, dragging, crate::sidebar::motion_clock::now())
                         });
                         if changed {
@@ -4575,7 +4614,8 @@ pub fn strip_peek(c: &Chrome, controls: Vec<AnyElement>, surface: StripPeekSurfa
                 .top_0()
                 .h(px(PEEK_HOVER_HEIGHT))
                 .on_mouse_move(move |event, w, cx| {
-                    if event.pressed_button.is_some() || cx.has_active_drag() {
+                    let disarmed = with_peek(&enter_window, |p| p.disarmed);
+                    if event.pressed_button.is_some() || cx.has_active_drag() || disarmed {
                         return;
                     }
                     let (changed, opened) = reveal_peek(&enter_window);

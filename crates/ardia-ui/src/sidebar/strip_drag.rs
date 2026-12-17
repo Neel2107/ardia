@@ -120,6 +120,7 @@ pub struct LocalDrag {
     pub from_split: Vec<TabId>,
     pub drag_width: f32,
     pub pointer: (f32, f32),
+    pub grab: f32,
     pub lifted: bool,
     pub gap: Option<usize>,
     pub spot: Option<StripSpot>,
@@ -146,7 +147,6 @@ pub struct LocalDrop {
 #[derive(Clone, Debug, Default)]
 pub struct LandedMotion {
     pub offsets: HashMap<String, f32>,
-    pub dragged: Option<String>,
 }
 
 #[derive(Default)]
@@ -299,7 +299,13 @@ pub fn take_landed(window: &WindowId) -> Option<LandedMotion> {
     with(|c| c.landed.remove(window))
 }
 
-pub fn begin_local(window: &WindowId, tab: &TabId, from_split: Vec<TabId>, pointer: (f32, f32)) {
+pub fn begin_local(
+    window: &WindowId,
+    tab: &TabId,
+    from_split: Vec<TabId>,
+    pointer: (f32, f32),
+    grab: f32,
+) {
     with(|c| {
         let Some(snapshot) = c.snapshots.remove(window) else {
             return;
@@ -323,6 +329,7 @@ pub fn begin_local(window: &WindowId, tab: &TabId, from_split: Vec<TabId>, point
                 from_split,
                 drag_width,
                 pointer,
+                grab,
                 lifted: false,
                 gap: from,
                 spot: from.map(StripSpot::Move),
@@ -364,19 +371,18 @@ pub fn take_local_drop(window: &WindowId, now: Instant) -> Option<LocalDrop> {
             return None;
         }
         let spot = drag.spot?;
+        let ghost = drag.pointer.0 - drag.grab - drag.origin_x;
         let offsets = drag
             .slots
             .iter()
             .enumerate()
-            .filter(|(i, _)| Some(*i) != drag.from)
-            .map(|(i, slot)| (slot.key.clone(), drag.shifts[i].value(now)))
+            .filter(|(i, _)| drag.from_split.len() < 2 || Some(*i) != drag.from)
+            .map(|(i, slot)| match drag.from {
+                Some(from) if from == i => (slot.key.clone(), ghost - slot.left),
+                _ => (slot.key.clone(), drag.shifts[i].value(now)),
+            })
             .collect();
-        let dragged = drag
-            .from
-            .and_then(|i| drag.slots.get(i))
-            .map(|slot| slot.key.clone());
-        c.landed
-            .insert(window.clone(), LandedMotion { offsets, dragged });
+        c.landed.insert(window.clone(), LandedMotion { offsets });
         Some(LocalDrop {
             tab: drag.tab,
             from: drag.from,
@@ -1048,7 +1054,7 @@ mod tests {
     fn start_local(name: &str, snap: StripSnapshot) -> (WindowId, Instant) {
         let w = WindowId::new(name);
         defer_strip(&w, move || snap);
-        begin_local(&w, &TabId::new("a"), Vec::new(), (150.0, 20.0));
+        begin_local(&w, &TabId::new("a"), Vec::new(), (150.0, 20.0), 50.0);
         (w, Instant::now())
     }
 
@@ -1136,7 +1142,7 @@ mod tests {
         defer_strip(&w, || panic!("superseded layout"));
         defer_strip(&w, || tab_snapshot(&["a", "b", "c"], false));
         assert!(!active(&w));
-        begin_local(&w, &TabId::new("a"), Vec::new(), (150., 20.));
+        begin_local(&w, &TabId::new("a"), Vec::new(), (150., 20.), 50.);
         assert!(active(&w));
         let mut scrolled = tab_snapshot(&["a", "b", "c"], false);
         scrolled.origin_x -= 104.;

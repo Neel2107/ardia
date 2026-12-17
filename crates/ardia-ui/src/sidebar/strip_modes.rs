@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use ardia_state::settings::TabStripMode;
 use ardia_state::{BrowserState, ProfileId, TabId, WindowId};
-use gpui::{AnyElement, IntoElement, ParentElement, ScrollHandle, Styled, div, point, prelude::*};
+use gpui::{AnyElement, IntoElement, ParentElement, ScrollHandle, Styled, div, prelude::*};
 
 use crate::msg::Msg;
 use crate::primitives::controls::{IconButton, TabControl, tooltip};
@@ -20,7 +20,8 @@ pub const EVEN_CHIP_MIN: f32 = 120.0;
 pub const STRIP_COUNT_BOX: f32 = 36.0;
 pub const EDGE_PLAYING_BOX: f32 = ardia_theme::tokens::icon_button::S.box_size;
 pub const COUNT_HEIGHT: f32 = 22.0;
-pub const SNAP_QUIET: Duration = Duration::from_millis(260);
+pub const COUNT_PAD: f32 = ardia_theme::tokens::space::XS;
+pub const SNAP_QUIET: Duration = ardia_theme::motion::STRIP_SNAP_QUIET;
 pub const STRIP_LIST_COMMAND: &str = "ardia.stripListFromCount";
 
 pub const EVEN_LIMITS: WidthLimits = WidthLimits {
@@ -537,8 +538,9 @@ pub fn user_scrolled(
     };
     let key = window.clone();
     let scroll = scroll.clone();
+    let due = crate::sidebar::motion_clock::now() + SNAP_QUIET;
     w.spawn(cx, async move |cx| {
-        cx.background_executor().timer(SNAP_QUIET).await;
+        crate::sidebar::motion_clock::sleep_until(cx.background_executor().clone(), due).await;
         let _ = cx.update(|window, cx| {
             let dragging = cx.has_active_drag();
             let target = with(&key, |s| {
@@ -552,7 +554,9 @@ pub fn user_scrolled(
             });
             if let Some(x) = target {
                 with(&key, |s| s.snapping = true);
-                scroll.set_offset(point(px(-x), px(0.)));
+                let now = crate::sidebar::motion_clock::now();
+                let still = crate::sidebar::motion_clock::still();
+                crate::sidebar::strip_motion::glide_scroll(&key, &scroll, x, now, still);
                 window.refresh();
                 with(&key, |s| s.snapping = false);
             }
