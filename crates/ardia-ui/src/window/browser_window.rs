@@ -5407,11 +5407,13 @@ impl BrowserWindowView {
                 .backdrop_gradients([f32::from(viewport.width), f32::from(viewport.height)]),
         );
         let fading = self.backdrop.apply(window, now);
+        let alpha = layout.lights_alpha(strip_cover);
         let origin = layout
             .shown_lights(strip_cover)
+            .filter(|_| alpha > 0.0)
             .map(traffic_light_origin)
             .unwrap_or_else(|| tucked_traffic_lights(ardia_theme::layout::lights::CENTER[1]));
-        window.set_traffic_light_alpha(layout.lights_alpha(strip_cover));
+        window.set_traffic_light_alpha(alpha);
         self.backdrop.place_lights(origin, window);
         fading
     }

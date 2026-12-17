@@ -200,6 +200,20 @@ fn auto_hidden_top_strip_reveals_above_toolbar_and_sidebar_location_moves_tabs(
             .is_none(),
         "the page under the peeked toolbar does not take the click"
     );
+    let card_fill = browser.view(cx, |view| view.look().p.card);
+    let under_page = point(page.left() + px(40.0), slid.bottom() + px(40.0));
+    cx.in_window(browser.handle.into(), |_, window, _| {
+        let scene = window.rendered_scene().flatten_groups();
+        let at = under_page.scale(window.scale_factor());
+        assert!(
+            scene.quads.iter().any(|q| {
+                q.bounds.contains(&at)
+                    && q.content_mask.bounds.contains(&at)
+                    && q.background.as_solid() == Some(card_fill)
+            }),
+            "the page keeps its card fill beneath it while the toolbar is peeked over it"
+        );
+    });
     crate::sidebar::tab_strip::reset_peek(&browser.window);
     browser
         .visual(cx)

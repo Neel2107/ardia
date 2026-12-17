@@ -53,9 +53,25 @@ impl ChromeLayout {
         })
     }
 
+    fn lights_beside_the_card(&self, [center, _]: [f32; 2]) -> f32 {
+        let Some(clip) = self.sidebar_clip.filter(|_| !self.lights_in_toolbar()) else {
+            return 1.0;
+        };
+        let left = center - crate::sidebar::header::mac_lights_lead();
+        let right =
+            center + crate::sidebar::header::mac_lights_end() - ardia_theme::layout::lights::X;
+        let shown = if self.trailing {
+            right - clip.x
+        } else {
+            clip.right() - left
+        };
+        (shown / (right - left).max(1.0)).clamp(0.0, 1.0)
+    }
+
     pub fn lights_alpha(&self, cover: f32) -> f32 {
         match (self.strip, self.lights) {
             (Some(_), Some([_, center])) => uncovered_share(cover, center),
+            (None, Some(spot)) => self.lights_beside_the_card(spot),
             (None, None) if self.strip_hidden() => {
                 uncovered_share(cover, ardia_theme::layout::lights::TOP_STRIP_CENTER[1])
             }

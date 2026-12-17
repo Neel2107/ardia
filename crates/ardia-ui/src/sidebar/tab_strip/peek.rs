@@ -300,7 +300,24 @@ pub fn cover_page(
                 .child(crate::content::web_slot::page_hole(0.0)),
         )
         .into_any_element();
-    [None, Some(over)]
+    let under_page = Rect::new(0.0, page.y, layout.width, (layout.height - page.y).max(0.0));
+    let under = div()
+        .place_at(under_page)
+        .overflow_hidden()
+        .child(crate::content::split_view::card_fill(
+            div()
+                .id("strip-peek-card-under")
+                .place_at(Rect {
+                    y: card.y - page.y,
+                    ..card
+                })
+                .rounded(px(layout.frame.radius)),
+            c,
+            card,
+            c.p.card,
+        ))
+        .into_any_element();
+    [Some(under), Some(over)]
 }
 
 fn peek_reach(c: &Chrome) -> Rect {
