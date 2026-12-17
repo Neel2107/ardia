@@ -3413,7 +3413,7 @@ fn block(k: Kit, t: &Tracker, opts: &SceneOpts, on: bool) -> AnyElement {
                     SMALL,
                     k.look.t.text_primary,
                     FontWeight::NORMAL,
-                    "We use cookies to personalise ads and measure traffic.",
+                    "We use cookies to personalize ads and measure traffic.",
                 )))
                 .child(
                     div()

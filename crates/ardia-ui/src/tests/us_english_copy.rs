@@ -1,0 +1,179 @@
+use std::path::{Path, PathBuf};
+
+const UK_SPELLINGS: [&str; 26] = [
+    "colour",
+    "colours",
+    "coloured",
+    "colourful",
+    "behaviour",
+    "behaviours",
+    "centre",
+    "centres",
+    "centred",
+    "favourite",
+    "favourites",
+    "personalise",
+    "personalised",
+    "personalising",
+    "personalisation",
+    "organise",
+    "organised",
+    "organising",
+    "organisation",
+    "cancelled",
+    "cancelling",
+    "licence",
+    "catalogue",
+    "neighbour",
+    "neighbours",
+    "neighbouring",
+];
+
+const WIRE_VALUES: [(&str, &str); 2] = [
+    ("onboarding/plugins_step.rs", "Cancelled"),
+    ("settings/extras.rs", "Cancelled"),
+];
+
+const SEARCH_SYNONYMS: &str = ".keys(";
+
+fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
+    for entry in std::fs::read_dir(dir).expect("the source folder reads") {
+        let path = entry.expect("an entry").path();
+        if path.is_dir() {
+            if !path.ends_with("tests") {
+                sources(&path, out);
+            }
+        } else if path.extension().is_some_and(|ext| ext == "rs") && !path.ends_with("tests.rs") {
+            out.push(path);
+        }
+    }
+}
+
+fn shipped(source: &str) -> &str {
+    source
+        .find("#[cfg(test)]")
+        .map_or(source, |cut| &source[..cut])
+}
+
+fn string_literals(source: &str) -> Vec<(usize, String)> {
+    let bytes = source.as_bytes();
+    let mut found = Vec::new();
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'/' if bytes.get(i + 1) == Some(&b'/') => {
+                i = source[i..].find('\n').map_or(bytes.len(), |end| i + end);
+            }
+            b'\'' => {
+                i += match (bytes.get(i + 1), bytes.get(i + 2)) {
+                    (Some(b'\\'), _) => source[i + 2..].find('\'').map_or(1, |end| end + 3),
+                    (Some(_), Some(b'\'')) => 3,
+                    _ => 1,
+                };
+            }
+            b'r' if (bytes.get(i + 1) == Some(&b'#') || bytes.get(i + 1) == Some(&b'"'))
+                && (i == 0 || !(bytes[i - 1].is_ascii_alphanumeric() || bytes[i - 1] == b'_')) =>
+            {
+                let hashes = bytes[i + 1..].iter().take_while(|b| **b == b'#').count();
+                let open = i + 1 + hashes;
+                if bytes.get(open) != Some(&b'"') {
+                    i += 1;
+                    continue;
+                }
+                let close = format!("\"{}", "#".repeat(hashes));
+                let end = source[open + 1..]
+                    .find(&close)
+                    .map_or(bytes.len(), |end| open + 1 + end);
+                found.push((i, source[open + 1..end].to_owned()));
+                i = end + close.len();
+            }
+            b'"' => {
+                let mut j = i + 1;
+                while j < bytes.len() && bytes[j] != b'"' {
+                    j += if bytes[j] == b'\\' { 2 } else { 1 };
+                }
+                found.push((i, source[i + 1..j.min(bytes.len())].to_owned()));
+                i = j + 1;
+            }
+            _ => i += 1,
+        }
+    }
+    found
+}
+
+fn is_copy(literal: &str) -> bool {
+    literal.chars().any(char::is_whitespace) || literal.chars().any(char::is_uppercase)
+}
+
+fn uk_words(literal: &str) -> Vec<String> {
+    literal
+        .split(|c: char| !c.is_ascii_alphabetic())
+        .map(str::to_ascii_lowercase)
+        .filter(|word| UK_SPELLINGS.contains(&word.as_str()))
+        .collect()
+}
+
+fn misspelled(relative: &str, source: &str) -> Vec<String> {
+    let shipped = shipped(source);
+    string_literals(shipped)
+        .into_iter()
+        .filter(|(at, literal)| {
+            is_copy(literal)
+                && !shipped[..*at].trim_end().ends_with(SEARCH_SYNONYMS)
+                && !WIRE_VALUES.contains(&(relative, literal.as_str()))
+        })
+        .flat_map(|(at, literal)| {
+            let line = shipped[..at].matches('\n').count() + 1;
+            uk_words(&literal)
+                .into_iter()
+                .map(move |word| format!("{relative}:{line}: {word:?}"))
+        })
+        .collect()
+}
+
+#[test]
+fn shipped_copy_uses_us_english() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut files = Vec::new();
+    sources(&root, &mut files);
+    assert!(files.len() > 100, "only {} source files", files.len());
+    let found: Vec<String> = files
+        .iter()
+        .flat_map(|file| {
+            let relative = file
+                .strip_prefix(&root)
+                .expect("under src")
+                .to_string_lossy()
+                .replace('\\', "/");
+            let source = std::fs::read_to_string(file).expect("a source file reads");
+            misspelled(&relative, &source)
+        })
+        .collect();
+    assert!(
+        found.is_empty(),
+        "use US English in shipped copy (color, canceled, personalize, center):\n{}",
+        found.join("\n")
+    );
+}
+
+#[test]
+fn the_us_english_guard_reads_copy_and_skips_keys_synonyms_and_tests() {
+    let source = concat!(
+        "fn a() -> &'static str { \"Cancelled\" }\n",
+        "fn b() { t(\"We personalise ads\"); }\n",
+        "fn c() { let s = '\"'; label(\"the coloured box\"); }\n",
+        "fn d() { key(\"centred\"); }\n",
+        "fn e() { row().keys(\"colour color\"); }\n",
+        "#[cfg(test)]\n",
+        "mod tests { fn f() { assert!(true, \"the colour\"); } }\n",
+    );
+    assert_eq!(
+        misspelled("a.rs", source),
+        vec![
+            "a.rs:1: \"cancelled\"",
+            "a.rs:2: \"personalise\"",
+            "a.rs:3: \"coloured\"",
+        ]
+    );
+    assert!(misspelled("onboarding/plugins_step.rs", "x(\"Cancelled\")").is_empty());
+}

@@ -98,7 +98,7 @@ pub fn download_status(download: &Download, exists: bool) -> String {
         }),
         DownloadState::Finished => "Deleted".into(),
         DownloadState::Failed => "Failed to Download".into(),
-        DownloadState::Cancelled => "Cancelled".into(),
+        DownloadState::Cancelled => "Canceled".into(),
         DownloadState::Downloading if awaits_keep(download) => danger_warning(download).into(),
         DownloadState::Downloading => {
             let progress = if download.total > 0.0 {

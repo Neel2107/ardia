@@ -5,8 +5,8 @@ use ardia_state::tabs::Tab;
 use ardia_state::windows::BrowserWindow;
 use ardia_state::{BrowserState, TabId};
 use gpui::{
-    Context, Entity, FontWeight, IntoElement, ParentElement, Pixels, Point, Render, SharedString,
-    Styled, Window, div, prelude::*,
+    Context, Entity, FontWeight, Hsla, IntoElement, ParentElement, Pixels, Point, Render,
+    SharedString, Styled, Window, div, prelude::*,
 };
 
 use crate::host::UiHost;
@@ -187,6 +187,7 @@ pub struct TabDrag {
     pub title: SharedString,
     pub favicon: Favicon,
     pub p: Palette,
+    pub fill: Hsla,
     pub whole: Option<WholeSplit>,
     pub container: Option<crate::sidebar::row_look::ContainerMark>,
 }
@@ -228,7 +229,7 @@ impl Render for TabDragGhost {
             .h(px(ardia_theme::layout::sidebar::ROW_HEIGHT))
             .px(px(ardia_theme::layout::sidebar::ROW_CONTENT_LEFT))
             .rounded(px(corner))
-            .bg(crate::primitives::theme_bridge::hsla(ardia_theme::RgbaColor::WHITE).opacity(0.15))
+            .bg(self.drag.fill)
             .border(px(TAB_DRAG_GHOST_BORDER))
             .border_color(p.tab_selected_border)
             .flex()

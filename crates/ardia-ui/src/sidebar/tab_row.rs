@@ -357,6 +357,7 @@ pub(super) fn drag_payload_with(
         title: tab_title(tab),
         favicon,
         p: *c.p,
+        fill: crate::sidebar::drag::ghost_fill(c),
         whole: None,
         container,
     }
