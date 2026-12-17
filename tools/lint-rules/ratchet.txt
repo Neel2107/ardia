@@ -75,7 +75,6 @@ no-raw-duration crates/ardia-ui/src/sidebar/drag_motion.rs 1 S3b moves these ont
 no-raw-duration crates/ardia-ui/src/sidebar/drag_profiles.rs 1 S3b moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/sidebar/drag.rs 8 S3b moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/sidebar/edge_peek.rs 1 S3b moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/sidebar/footer.rs 2 S3b moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/sidebar/hover_card.rs 2 S3b moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/sidebar/list_motion.rs 4 S3b moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/sidebar/mod.rs 3 S3b moves these onto the ardia_theme::motion::duration scale added by S0
@@ -87,7 +86,6 @@ no-raw-duration crates/ardia-ui/src/sidebar/strip_motion.rs 3 S3b moves these on
 no-raw-duration crates/ardia-ui/src/sidebar/tab_badge_motion.rs 2 S3b moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/sidebar/tab_strip.rs 3 S3b moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/sidebar/tab_switcher.rs 1 S1 moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/sidebar/update_button.rs 1 S3b moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/window/browser_window.rs 3 S6 moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/window/browser_window/switch_redraw.rs 1 S6 moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/window/capture/blocks.rs 1 S6 moves these onto the ardia_theme::motion::duration scale added by S0
@@ -103,7 +101,6 @@ no-raw-duration crates/ardia-ui/src/window/saved_frame.rs 1 S6 moves these onto 
 no-raw-duration crates/ardia-ui/src/window/swipe_overlay.rs 2 S6 moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/window/switch_hold.rs 2 S6 moves these onto the ardia_theme::motion::duration scale added by S0
 no-restyle-shell crates/ardia-ui/src/content/toolbar.rs 1 the URL field is a Dia-measured PushButton::target with its own pill; it moves onto read_only_field(.., ReadOnlyFace::Boxed, ..) (file under active edit elsewhere)
-no-restyle-shell crates/ardia-ui/src/sidebar/update_button.rs 1 the update pill moves onto PushButton::tinted with PushTint and tinted_label (file under active edit elsewhere)
 no-restyle-shell crates/ardia-ui/src/sidebar/tab_switcher/deck.rs 1 the switcher deck card is a PushButton::on_press carrying its rounded plate; it waits for a switcher card component built from tokens
 no-restyle-shell crates/ardia-ui/src/sidebar/tab_switcher.rs 1 the switcher list row is a PushButton::on_press with its own corner, inset and focus fill; it moves onto ListRow
 no-restyle-shell crates/ardia-ui/src/pages/components/glass.rs 2 the glass gallery builds control-glass samples on PushButton::surface to show the merge; they move onto a glass control variant
