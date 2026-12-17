@@ -2,7 +2,7 @@ use ardia_state::actions::NewTab;
 use ardia_state::model::TabLayout;
 use ardia_state::settings::SettingsPatch;
 use ardia_state::{Action, TabId};
-use gpui::{Bounds, Pixels, ScaledPixels, Scene, TestAppContext};
+use gpui::{Bounds, Pixels, ScaledPixels, Scene, TestAppContext, point};
 
 use super::support::{Browser, FRAME, InWindow, SteppedClock, tab_selector as selector};
 use crate::UiHost;
@@ -37,6 +37,25 @@ fn strip_scrolled_to_the_end(cx: &mut TestAppContext, mode: &str) -> (Browser, V
         browser.redraw(cx);
     }
     (browser, tabs)
+}
+
+fn scroll_a_favicon_onto_the_leading_edge(
+    cx: &mut TestAppContext,
+    browser: &Browser,
+    tabs: &[TabId],
+    edge: Pixels,
+) {
+    let hidden = tabs
+        .iter()
+        .filter_map(|tab| browser.bounds(cx, selector("strip-icon", tab)))
+        .filter(|icon| icon.center().x < edge)
+        .max_by(|a, b| f32::from(a.center().x).total_cmp(&f32::from(b.center().x)))
+        .expect("a favicon scrolled past the leading edge");
+    let strip = crate::sidebar::tab_strip::scroll_handle(&browser.window);
+    let offset = strip.offset();
+    strip.set_offset(point(offset.x + (edge - hidden.center().x), offset.y));
+    browser.redraw(cx);
+    browser.settle_strip(cx);
 }
 
 struct Piece {
@@ -132,6 +151,7 @@ fn a_tab_scrolled_partly_past_the_strips_leading_edge_dissolves_instead_of_being
     for mode in ["simple", "genius"] {
         let (browser, tabs) = strip_scrolled_to_the_end(cx, mode);
         let clip = browser.drawn(cx, "tab-strip-clip");
+        scroll_a_favicon_onto_the_leading_edge(cx, &browser, &tabs, clip.left());
         let cut = tabs
             .iter()
             .filter_map(|tab| {
