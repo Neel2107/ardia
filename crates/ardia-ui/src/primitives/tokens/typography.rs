@@ -10,22 +10,32 @@ pub enum TextRole {
     Heading,
     Title,
     Label,
+    BodyEmphasis,
     Body,
+    SupportingStrong,
+    SupportingEmphasis,
     Supporting,
+    CaptionStrong,
+    CaptionEmphasis,
     Caption,
     Tiny,
     Badge,
 }
 
 impl TextRole {
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 15] = [
         Self::Hero,
         Self::Display,
         Self::Heading,
         Self::Title,
         Self::Label,
+        Self::BodyEmphasis,
         Self::Body,
+        Self::SupportingStrong,
+        Self::SupportingEmphasis,
         Self::Supporting,
+        Self::CaptionStrong,
+        Self::CaptionEmphasis,
         Self::Caption,
         Self::Tiny,
         Self::Badge,
@@ -39,8 +49,13 @@ impl TextRole {
             Self::Heading => (TypeSize::Large, W::SEMIBOLD),
             Self::Title => (TypeSize::Title, W::SEMIBOLD),
             Self::Label => (TypeSize::Body, W::SEMIBOLD),
+            Self::BodyEmphasis => (TypeSize::Body, W::MEDIUM),
             Self::Body => (TypeSize::Body, W::NORMAL),
+            Self::SupportingStrong => (TypeSize::Small, W::SEMIBOLD),
+            Self::SupportingEmphasis => (TypeSize::Small, W::MEDIUM),
             Self::Supporting => (TypeSize::Small, W::NORMAL),
+            Self::CaptionStrong => (TypeSize::Caption, W::SEMIBOLD),
+            Self::CaptionEmphasis => (TypeSize::Caption, W::MEDIUM),
             Self::Caption => (TypeSize::Caption, W::NORMAL),
             Self::Tiny => (TypeSize::Tiny, W::MEDIUM),
             Self::Badge => (TypeSize::Badge, W::SEMIBOLD),
@@ -173,6 +188,36 @@ mod tests {
     use super::*;
     use crate::primitives::theme_bridge::hsla;
     use ardia_theme::tokens;
+    use ardia_theme::tokens::TypeSize;
+
+    #[test]
+    fn emphasis_roles_cover_the_common_size_and_weight_pairs() {
+        use gpui::FontWeight as W;
+        for (role, size, weight) in [
+            (TextRole::BodyEmphasis, TypeSize::Body, W::MEDIUM),
+            (TextRole::SupportingStrong, TypeSize::Small, W::SEMIBOLD),
+            (TextRole::SupportingEmphasis, TypeSize::Small, W::MEDIUM),
+            (TextRole::CaptionStrong, TypeSize::Caption, W::SEMIBOLD),
+            (TextRole::CaptionEmphasis, TypeSize::Caption, W::MEDIUM),
+        ] {
+            assert_eq!(
+                role.metrics(),
+                (size.points(), size.line_height(), weight),
+                "{role:?}"
+            );
+            assert!(TextRole::ALL.contains(&role));
+        }
+        let mut pairs: Vec<_> = TextRole::ALL
+            .iter()
+            .map(|role| {
+                let (size, _, weight) = role.metrics();
+                (size.to_bits(), weight.0.to_bits())
+            })
+            .collect();
+        pairs.sort_unstable();
+        pairs.dedup();
+        assert_eq!(pairs.len(), TextRole::ALL.len());
+    }
 
     #[test]
     fn component_gallery_panel_text_keeps_theme_overrides() {

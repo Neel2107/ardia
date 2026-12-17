@@ -258,6 +258,110 @@ impl RenderOnce for IconTile {
     }
 }
 
+pub mod avatar {
+    pub const SIDE: f32 = 20.0;
+    pub const LETTER_SCALE: f32 = 0.42;
+    pub const STACK_RING: f32 = 1.5;
+}
+
+#[derive(IntoElement)]
+pub struct Avatar {
+    letters: SharedString,
+    side: f32,
+    fill: Hsla,
+    ink: Hsla,
+    ring: Option<(f32, Hsla)>,
+    image: Option<SharedString>,
+}
+
+impl Avatar {
+    pub fn new(letters: impl Into<SharedString>, p: &Palette) -> Self {
+        Avatar {
+            letters: letters.into(),
+            side: avatar::SIDE,
+            fill: p.favicon_tile,
+            ink: p.text,
+            ring: None,
+            image: None,
+        }
+    }
+
+    pub fn side(mut self, side: f32) -> Self {
+        self.side = side;
+        self
+    }
+
+    pub fn fill(mut self, fill: Hsla) -> Self {
+        self.fill = fill;
+        self
+    }
+
+    pub fn ink(mut self, ink: Hsla) -> Self {
+        self.ink = ink;
+        self
+    }
+
+    pub fn ring(mut self, width: f32, color: Hsla) -> Self {
+        self.ring = Some((width, color));
+        self
+    }
+
+    pub fn image(mut self, uri: impl Into<SharedString>) -> Self {
+        self.image = Some(uri.into());
+        self
+    }
+
+    pub fn letter_size(&self) -> f32 {
+        self.side * avatar::LETTER_SCALE
+    }
+
+    pub fn colors(&self) -> (Hsla, Hsla) {
+        (self.fill, self.ink)
+    }
+
+    pub fn ring_spec(&self) -> Option<(f32, Hsla)> {
+        self.ring
+    }
+}
+
+impl RenderOnce for Avatar {
+    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
+        let side = self.side;
+        let letter = self.letter_size();
+        div()
+            .flex_none()
+            .relative()
+            .size(px(side))
+            .rounded(px(radius::capsule(side)))
+            .overflow_hidden()
+            .bg(self.fill)
+            .when_some(self.ring, |disc, (width, color)| {
+                disc.border(px(width)).border_color(color)
+            })
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(
+                div()
+                    .text_size(px(letter))
+                    .line_height(px(side))
+                    .font_weight(gpui::FontWeight::SEMIBOLD)
+                    .text_color(self.ink)
+                    .whitespace_nowrap()
+                    .child(self.letters),
+            )
+            .when_some(self.image, |disc, uri| {
+                disc.child(
+                    div().absolute().inset_0().child(
+                        gpui::img(uri)
+                            .size(px(side))
+                            .object_fit(gpui::ObjectFit::Cover),
+                    ),
+                )
+            })
+    }
+}
+
 pub const HOVER_SLOT_WIDTH: f32 = ardia_theme::tokens::icon_button::S.box_size;
 
 #[derive(IntoElement)]
@@ -345,5 +449,33 @@ impl RenderOnce for HoverSlot {
             })
             .children(rest)
             .when(showing, |this| this.children(hover))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn avatars_draw_a_letter_disc_from_the_palette() {
+        let state = crate::mock::fresh_state();
+        for appearance in [gpui::WindowAppearance::Dark, gpui::WindowAppearance::Light] {
+            let p = crate::look::Look::new(&state, "missing", appearance).p;
+            let stock = Avatar::new("OD", &p);
+            assert_eq!(stock.colors(), (p.favicon_tile, p.text));
+            assert_eq!(stock.side, avatar::SIDE);
+            assert!((stock.letter_size() - 8.4).abs() < 1e-5);
+            assert_eq!(stock.ring_spec(), None);
+            let tinted = Avatar::new("W", &p)
+                .side(32.0)
+                .fill(p.accent)
+                .ink(p.on_accent)
+                .ring(avatar::STACK_RING, p.popover_fill)
+                .image("https://example.com/a.png");
+            assert_eq!(tinted.colors(), (p.accent, p.on_accent));
+            assert!((tinted.letter_size() - 13.44).abs() < 1e-4);
+            assert_eq!(tinted.ring_spec(), Some((1.5, p.popover_fill)));
+            assert!(tinted.image.is_some());
+        }
     }
 }

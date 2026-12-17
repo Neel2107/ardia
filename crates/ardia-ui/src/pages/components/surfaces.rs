@@ -14,6 +14,9 @@ use ardia_theme::layout::{panel, sidebar};
 use ardia_theme::tokens::{icon_button, popover_width};
 use gpui::ClickEvent;
 
+#[path = "choices.rs"]
+mod choices;
+
 const WIDTHS: [f32; 3] = [popover_width::S, popover_width::M, popover_width::L];
 const SIZES: [SheetSize; 5] = [
     SheetSize::Xs,
@@ -191,6 +194,7 @@ impl Gallery {
             .gap(px(space::XXL))
             .debug_selector(|| "gallery-lists".into())
             .child(group(p, "List rows", "Select a folder", list))
+            .child(choices::examples(p, state.folder, cx))
             .child(group(
                 p,
                 "Dividers",

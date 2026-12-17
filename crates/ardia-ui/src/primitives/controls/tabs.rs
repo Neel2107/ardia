@@ -84,4 +84,91 @@ impl TabControl {
     ) -> E {
         element.group_hover(group, move |s| s.bg(hover))
     }
+
+    pub(crate) fn content_inset<E: Styled>(element: E, left: f32, right: f32) -> E {
+        element.pl(px(left)).pr(px(right))
+    }
+
+    pub(crate) fn backing<E: Styled>(element: E, fill: impl Into<Option<Hsla>>) -> E {
+        match fill.into() {
+            Some(fill) => element.bg(fill),
+            None => element,
+        }
+    }
+
+    pub(crate) fn selected_fill<E: Styled>(element: E, selected: bool, p: &Palette) -> E {
+        Self::backing(element, selected.then_some(p.pinned_selected_fill))
+    }
+
+    pub(crate) fn chip(
+        group: impl Into<SharedString>,
+        height: f32,
+        corner: f32,
+        p: &Palette,
+    ) -> Div {
+        let lit = p.text;
+        crate::primitives::tokens::typography::TextRole::SupportingStrong
+            .apply(div())
+            .min_w(px(height))
+            .h(px(height))
+            .px(px(chip::PAD))
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded(px(corner))
+            .bg(p.tab_hover)
+            .text_color(p.text_secondary)
+            .group_hover(group, move |s| s.text_color(lit))
+    }
+}
+
+pub(crate) mod chip {
+    pub const PAD: f32 = ardia_theme::tokens::space::XS;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn palette() -> Palette {
+        let state = crate::mock::fresh_state();
+        crate::look::Look::new(&state, "missing", gpui::WindowAppearance::Dark).p
+    }
+
+    #[test]
+    fn insets_backings_and_selected_fills_paint_only_what_they_name() {
+        let p = palette();
+        let mut inset = TabControl::content_inset(div(), 12.0, 8.0);
+        let style = inset.style();
+        assert_eq!(style.padding.left, Some(px(12.0).into()));
+        assert_eq!(style.padding.right, Some(px(8.0).into()));
+        assert_eq!(style.padding.top, None);
+        let mut backed = TabControl::backing(div(), p.tab_hover);
+        assert_eq!(backed.style().background, Some(p.tab_hover.into()));
+        let mut bare = TabControl::backing(div(), None);
+        assert_eq!(bare.style().background, None);
+        let mut selected = TabControl::selected_fill(div(), true, &p);
+        assert_eq!(
+            selected.style().background,
+            Some(p.pinned_selected_fill.into())
+        );
+        let mut resting = TabControl::selected_fill(div(), false, &p);
+        assert_eq!(resting.style().background, None);
+    }
+
+    #[test]
+    fn chips_take_the_tab_hover_fill_and_strong_supporting_text() {
+        let p = palette();
+        let mut chip = TabControl::chip("count", 22.0, 6.0, &p);
+        let style = chip.style();
+        assert_eq!(style.background, Some(p.tab_hover.into()));
+        assert_eq!(style.size.height, Some(px(22.0).into()));
+        assert_eq!(style.min_size.width, Some(px(22.0).into()));
+        assert_eq!(style.padding.left, Some(px(chip::PAD).into()));
+        assert_eq!(style.corner_radii.top_left, Some(px(6.0).into()));
+        let (size, _, weight) =
+            crate::primitives::tokens::typography::TextRole::SupportingStrong.metrics();
+        assert_eq!(size, crate::primitives::tokens::type_size::small());
+        assert_eq!(weight, gpui::FontWeight::SEMIBOLD);
+    }
 }
