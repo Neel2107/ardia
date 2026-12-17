@@ -1066,8 +1066,8 @@ float4 group_color(texture2d<float> content, GroupVertexOutput input, float2 pos
     constexpr sampler focus_sampler(coord::pixel, address::clamp_to_edge, filter::linear);
     float4 color = center;
     float total = 1.;
-    for (int i = 0; i < 24; ++i) {
-      float spread = sqrt((float(i) + 0.5) / 24.);
+    for (int i = 0; i < 32; ++i) {
+      float spread = sqrt((float(i) + 0.5) / 32.);
       float turn = float(i) * 2.3999632;
       float weight = exp(-2. * spread * spread);
       color += content.sample(focus_sampler, uv + radius * spread * float2(cos(turn), sin(turn))) * weight;
