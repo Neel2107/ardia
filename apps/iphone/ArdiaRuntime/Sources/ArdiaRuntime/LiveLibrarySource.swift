@@ -248,7 +248,7 @@ public nonisolated final class LiveLibrarySource: LibrarySource {
     let file = record.state == .finished ? directory?.appending(path: shownFileName(name: record.fileName)) : nil
     return DownloadItem(
       id: record.id, fileName: shownFileName(name: record.fileName), mimeType: record.mimeType, expectedBytes: record.expectedBytes,
-      receivedBytes: record.receivedBytes, state: state, failure: record.state == .cancelled ? String(localized: "Cancelled") : record.failure,
+      receivedBytes: record.receivedBytes, state: state, failure: record.state == .cancelled ? String(localized: "Canceled") : record.failure,
       startedAt: Date(unixMilliseconds: record.startedMs), finishedAt: record.finishedMs.map(Date.init(unixMilliseconds:)),
       fileURL: file.flatMap { FileManager.default.fileExists(atPath: $0.path(percentEncoded: false)) ? $0 : nil })
   }

@@ -377,7 +377,7 @@ impl Gallery {
         let folders = row().justify_around().children(
             [
                 ("Neutral", None),
-                ("Grey", Some(GroupColor::Grey)),
+                ("Gray", Some(GroupColor::Grey)),
                 ("Blue", Some(GroupColor::Blue)),
                 ("Red", Some(GroupColor::Red)),
                 ("Yellow", Some(GroupColor::Yellow)),

@@ -2268,7 +2268,7 @@ mod tests {
             Some("Version 0.7.0 is ready. Review what it gets to update.")
         );
         assert_eq!(ready.action, Some("update"));
-        let refused = official_view(&update, None, false, Some("Cancelled."), None);
+        let refused = official_view(&update, None, false, Some("Canceled."), None);
         assert_eq!(refused.action, Some("update"));
         assert!(refused.failed);
         let updating_on_its_own = official_view(

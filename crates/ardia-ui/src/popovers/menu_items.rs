@@ -1329,7 +1329,7 @@ const GROUP_COLOR_ORDER: [GroupColor; 9] = [
 
 pub(crate) fn color_name(color: GroupColor) -> &'static str {
     match color {
-        GroupColor::Grey => "Grey",
+        GroupColor::Grey => "Gray",
         GroupColor::Blue => "Blue",
         GroupColor::Red => "Red",
         GroupColor::Yellow => "Yellow",

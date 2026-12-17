@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-const UK_SPELLINGS: [&str; 26] = [
+const UK_SPELLINGS: [&str; 28] = [
     "colour",
     "colours",
     "coloured",
@@ -27,6 +27,8 @@ const UK_SPELLINGS: [&str; 26] = [
     "neighbour",
     "neighbours",
     "neighbouring",
+    "analysing",
+    "analysed",
 ];
 
 const WIRE_VALUES: [(&str, &str); 2] = [
@@ -176,4 +178,57 @@ fn the_us_english_guard_reads_copy_and_skips_keys_synonyms_and_tests() {
         ]
     );
     assert!(misspelled("onboarding/plugins_step.rs", "x(\"Cancelled\")").is_empty());
+}
+
+fn json_strings(value: &serde_json::Value, out: &mut Vec<String>) {
+    match value {
+        serde_json::Value::String(text) => out.push(text.clone()),
+        serde_json::Value::Array(items) => items.iter().for_each(|item| json_strings(item, out)),
+        serde_json::Value::Object(fields) => fields.iter().for_each(|(key, item)| {
+            out.push(key.clone());
+            json_strings(item, out);
+        }),
+        _ => {}
+    }
+}
+
+#[test]
+fn shipped_json_copy_uses_us_english() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let found: Vec<String> = ["settings/whats_sent.json", "i18n/zh_hans.json"]
+        .iter()
+        .flat_map(|relative| {
+            let text = std::fs::read_to_string(root.join(relative)).expect("a copy file reads");
+            let value: serde_json::Value =
+                serde_json::from_str(&text).expect("the copy file parses");
+            let mut strings = Vec::new();
+            json_strings(&value, &mut strings);
+            strings
+                .into_iter()
+                .flat_map(|text| {
+                    let mut words = uk_words(&text);
+                    words.extend(
+                        text.split(|c: char| !c.is_ascii_alphabetic())
+                            .filter(|word| word.eq_ignore_ascii_case("grey"))
+                            .map(str::to_owned),
+                    );
+                    words
+                })
+                .map(move |word| format!("{relative}: {word:?}"))
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    assert!(
+        found.is_empty(),
+        "use US English in shipped copy files:\n{}",
+        found.join("\n")
+    );
+}
+
+#[test]
+fn the_gray_group_color_reads_gray() {
+    assert_eq!(
+        crate::popovers::menu_items::color_name(ardia_state::groups::GroupColor::Grey),
+        "Gray"
+    );
 }

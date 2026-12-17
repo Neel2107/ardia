@@ -408,7 +408,7 @@ fn close_in(
         }
         if !answer.confirmed {
             return finish(Err(refused(format!(
-                "Window {w} stayed open: closing it was cancelled."
+                "Window {w} stayed open: closing it was canceled."
             ))));
         }
         let _ = crate::close_warnings::without_warnings(|| {
@@ -460,7 +460,7 @@ fn watch_close(c: &AppCoordinator, window: WindowId, serving: Serving, done: Don
             }
             if !closing_tabs(&coordinator, &window) {
                 return done(Err(refused(format!(
-                    "Window {window} stayed open: closing it was cancelled."
+                    "Window {window} stayed open: closing it was canceled."
                 ))));
             }
             if !serving.serving() {
