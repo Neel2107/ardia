@@ -547,29 +547,22 @@ fn passwords_page(view: &SettingsWindowView, profile: &ProfileId) -> AnyElement 
                 .debug_selector(|| "passwords-locked".into())
                 .mt(px(EMPTY_TOP))
                 .flex()
-                .flex_col()
-                .items_center()
-                .gap(px(space::M))
-                .child(icon(Icon::LockFill, 26., p.text_tertiary))
                 .child(
-                    div()
-                        .text_size(px(crate::primitives::tokens::type_size::title()))
-                        .font_weight(FontWeight::MEDIUM)
-                        .child(crate::i18n::t("Passwords are locked")),
+                    crate::primitives::list::empty_state(
+                        Icon::LockFill,
+                        crate::i18n::t("Passwords are locked"),
+                        Some(
+                            crate::i18n::t(passwords_locked_detail(crate::platform_copy::PLATFORM))
+                                .into(),
+                        ),
+                        &p,
+                    )
+                    .child(tagged(
+                        "passwords-unlock".into(),
+                        button(view, "passwords-unlock", "Unlock", sub("unlock"))
+                            .kind(ButtonKind::Primary),
+                    )),
                 )
-                .child(
-                    div()
-                        .text_size(px(crate::primitives::tokens::type_size::small()))
-                        .text_color(p.text_secondary)
-                        .child(crate::i18n::t(passwords_locked_detail(
-                            crate::platform_copy::PLATFORM,
-                        ))),
-                )
-                .child(tagged(
-                    "passwords-unlock".into(),
-                    button(view, "passwords-unlock", "Unlock", sub("unlock"))
-                        .kind(ButtonKind::Primary),
-                ))
                 .into_any_element(),
         );
         return div().children(out).into_any_element();

@@ -124,6 +124,7 @@ mod settings_reopen;
 mod settings_subpages;
 #[cfg(not(target_os = "macos"))]
 mod settings_sync_platform_copy;
+mod shared_dialogs;
 pub(crate) mod sharing;
 mod sheet_keys;
 mod shortcut_keywords;

@@ -2454,21 +2454,14 @@ fn shortcut_list(view: &SettingsWindowView) -> AnyElement {
         .debug_selector(|| "setting:shortcuts.menuCommands".into())
         .child(toolbar)
         .when(shown.indices.is_empty(), |this| {
-            this.child(
-                div()
-                    .mt(px(space::HUGE))
-                    .flex()
-                    .flex_col()
-                    .items_center()
-                    .gap(px(space::S))
-                    .text_color(p.text_secondary)
-                    .child(icon(Icon::Search, 22., p.text_tertiary))
-                    .child(
-                        div()
-                            .text_size(px(crate::primitives::tokens::type_size::body()))
-                            .child(crate::i18n::t("No matching commands")),
-                    ),
-            )
+            this.child(div().mt(px(space::HUGE)).flex().child(
+                crate::primitives::list::empty_state(
+                    Icon::Search,
+                    crate::i18n::t("No matching commands"),
+                    None,
+                    &p,
+                ),
+            ))
         })
         .child(
             virtual_list("settings:shortcuts", &view.scroll)

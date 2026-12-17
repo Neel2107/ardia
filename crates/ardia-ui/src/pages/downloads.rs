@@ -26,7 +26,7 @@ use crate::primitives::controls::{
     ButtonKind, IconButton, MenuRow, PushButton, popover, progress_bar, search_box, separator,
 };
 use crate::primitives::icons::{Icon, icon};
-use crate::primitives::list;
+use crate::primitives::list::{self, ListRow, group_frame};
 use crate::primitives::text_input::{InputEvent, InputStyle, TextInput};
 use crate::primitives::virtual_list::{self, VirtualItem, virtual_list};
 use crate::window::chrome::Chrome;
@@ -661,7 +661,6 @@ fn download_card(ctx: &Ctx, download: &Download) -> AnyElement {
     );
     let menu_download = download.clone();
     let menu = ctx.clone();
-    let menu_id = id.clone();
     let mut buttons: Vec<AnyElement> = Vec::new();
     if blocked {
         let keep = ctx.clone();
@@ -760,8 +759,19 @@ fn download_card(ctx: &Ctx, download: &Download) -> AnyElement {
     } else {
         div().id(name_id).child(name.clone())
     };
-    div()
-        .id(SharedString::from(format!("download-card:{id}")))
+    let bar_fill = if download.paused {
+        p.text_tertiary
+    } else {
+        p.accent
+    };
+    let status_ink = if blocked {
+        p.destructive
+    } else {
+        p.text_secondary
+    };
+    let row = ListRow::new(SharedString::from(format!("download-card:{id}")), &p)
+        .padding(CARD_PAD, CARD_PAD)
+        .corner(ardia_theme::tokens::radius::card())
         .a11y(crate::primitives::a11y::Role::Group, name)
         .debug_selector(|| "download-card".into())
         .when(done, |this| {
@@ -770,17 +780,7 @@ fn download_card(ctx: &Ctx, download: &Download) -> AnyElement {
                 .file_icon(&download.path, crate::primitives::file_drag::FILE_DRAG_ICON);
             crate::primitives::file_drag::drags_file(this, &download.path, download.file, drag_icon)
         })
-        .w_full()
-        .flex_none()
-        .flex()
-        .items_center()
         .gap(px(CARD_GAP))
-        .p(px(CARD_PAD))
-        .rounded(px(ardia_theme::tokens::radius::card()))
-        .bg(p.group_box)
-        .border(px(crate::primitives::tokens::HAIRLINE))
-        .border_color(p.group_stroke)
-        .hover(move |style| style.bg(p.row_hover))
         .child(
             div()
                 .flex_none()
@@ -835,15 +835,7 @@ fn download_card(ctx: &Ctx, download: &Download) -> AnyElement {
                 )
                 .when(downloading && !blocked, |this| {
                     this.child(div().mt(px(PROGRESS_TOP)).h(px(PROGRESS_HEIGHT)).child(
-                        progress_bar(
-                            progress as f32,
-                            p.progress_track.opacity(0.4),
-                            if download.paused {
-                                p.text_tertiary
-                            } else {
-                                p.accent
-                            },
-                        ),
+                        progress_bar(progress as f32, p.progress_track.opacity(0.4), bar_fill),
                     ))
                 })
                 .child(
@@ -851,11 +843,7 @@ fn download_card(ctx: &Ctx, download: &Download) -> AnyElement {
                         .truncate()
                         .text_size(px(crate::primitives::tokens::type_size::small()))
                         .line_height(px(crate::primitives::tokens::line_height::small()))
-                        .text_color(if blocked {
-                            p.destructive
-                        } else {
-                            p.text_secondary
-                        })
+                        .text_color(status_ink)
                         .child(download_status(download, exists)),
                 ),
         )
@@ -886,15 +874,16 @@ fn download_card(ctx: &Ctx, download: &Download) -> AnyElement {
                                     let at = event
                                         .mouse_position()
                                         .unwrap_or_else(|| window.mouse_position());
-                                    let id = menu_id.clone();
                                     open_download_menu(&menu, &menu_download, at, cx);
-                                    let _ = id;
                                 },
                             ),
                         ),
                 )
                 .children(remove),
-        )
+        );
+    group_frame(&p, true, true)
+        .w_full()
+        .child(row)
         .into_any_element()
 }
 

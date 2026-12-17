@@ -133,6 +133,7 @@ pub enum SheetSize {
     S,
     M,
     L,
+    Xl,
 }
 
 impl SheetSize {
@@ -142,6 +143,7 @@ impl SheetSize {
             SheetSize::S => sheet_width::S,
             SheetSize::M => sheet_width::M,
             SheetSize::L => sheet_width::L,
+            SheetSize::Xl => sheet_width::XL,
         }
     }
 }
@@ -326,6 +328,7 @@ mod tests {
         assert_eq!(radius::sheet(), 16.0);
         assert_eq!(SheetSize::Xs.width(), 320.0);
         assert_eq!(SheetSize::L.width(), 480.0);
+        assert_eq!(SheetSize::Xl.width(), 560.0);
         assert_eq!(toast_layout::CAPSULE_HEIGHT, 32.0);
         assert_eq!(toast_layout::STACK_GAP, 6.0);
         assert_eq!(toast_layout::EDGE, 12.0);

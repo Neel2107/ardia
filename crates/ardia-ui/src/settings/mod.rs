@@ -48,7 +48,7 @@ use crate::host_data::{HostLink, HostTopics, SyncStatus};
 use crate::keybindings::{self, Dismiss, RunCommand, RunReservedCommand};
 use crate::look::{Look, ui_font};
 use crate::msg::{Emit, Msg};
-use crate::primitives::icons::{Icon, icon};
+use crate::primitives::icons::Icon;
 use crate::primitives::text_input::{InputEvent, InputStyle, TextInput};
 use crate::primitives::tokens::{radius, space, type_size};
 use crate::primitives::{controls::NavigationCapsule, list::ListRow};
@@ -2306,39 +2306,26 @@ impl SettingsWindowView {
         let handle = crate::primitives::virtual_list::scroll_handle(RESULTS_LIST);
         if hits.is_empty() && key_hits.is_empty() {
             handle.set_offset(gpui::point(px(0.), px(0.)));
+            let detail = match Shortcut::parse_search(&self.query, Platform::current()) {
+                Some(combo) => crate::i18n::tf(
+                    "No command or setting uses {keys}.",
+                    &[("keys", &combo.format(Platform::current()))],
+                ),
+                None => crate::i18n::tf(
+                    "Nothing matches \u{201c}{query}\u{201d}. Try a setting's name or a shorter word, like \u{201c}dark\u{201d} or \u{201c}downloads\u{201d}.",
+                    &[("query", self.query.trim())],
+                ),
+            };
             return div()
                 .debug_selector(|| "settings-no-results".into())
-                .px(px(space::XL))
-                .pt(px(40.))
+                .size_full()
                 .flex()
-                .flex_col()
-                .items_center()
-                .gap(px(space::S))
-                .child(icon(Icon::Search, 24., p.text_tertiary))
-                .child(
-                    div()
-                        .text_size(px(crate::primitives::tokens::type_size::body()))
-                        .font_weight(gpui::FontWeight::SEMIBOLD)
-                        .child(crate::i18n::t("No Results")),
-                )
-                .child(
-                    div()
-                        .text_center()
-                        .text_size(px(crate::primitives::tokens::type_size::caption()))
-                        .text_color(p.text_secondary)
-                        .child(
-                            match Shortcut::parse_search(&self.query, Platform::current()) {
-                                Some(combo) => crate::i18n::tf(
-                                    "No command or setting uses {keys}.",
-                                    &[("keys", &combo.format(Platform::current()))],
-                                ),
-                                None => crate::i18n::tf(
-                                    "Nothing matches \u{201c}{query}\u{201d}. Try a setting's name or a shorter word, like \u{201c}dark\u{201d} or \u{201c}downloads\u{201d}.",
-                                    &[("query", self.query.trim())],
-                                ),
-                            },
-                        ),
-                )
+                .child(crate::primitives::list::empty_state(
+                    Icon::Search,
+                    crate::i18n::t("No Results"),
+                    Some(detail.into()),
+                    &p,
+                ))
                 .into_any_element();
         }
         let settings = &self.state.settings;

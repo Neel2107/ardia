@@ -1208,9 +1208,9 @@ fn list_card(
         .flex()
         .flex_col()
         .rounded(px(radius::card()))
-        .bg(p.group_box)
-        .border(px(crate::primitives::tokens::HAIRLINE))
-        .border_color(p.group_stroke)
+        .bg(p.group_fill)
+        .border(px(crate::primitives::tokens::THICK_HAIRLINE))
+        .border_color(p.group_border)
         .overflow_hidden()
         .child(
             div()
@@ -1556,7 +1556,7 @@ fn undo_toast(ctx: &PageCtx, count: usize) -> AnyElement {
         .flex()
         .justify_center()
         .child(
-            crate::primitives::sheets::toast_card(
+            crate::primitives::toasts::toast_card(
                 &p,
                 format!("{} deleted", model::plural(count, "item")),
                 None,

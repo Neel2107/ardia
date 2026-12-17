@@ -66,7 +66,7 @@ Prefer `TextRole` (`primitives/tokens/typography.rs`), which pairs each size wit
 
 ### Containers & Elevation (`shadow::*`, `sheet_width::*`, `popover_width::*`)
 - **Popovers, menus, hover cards, toasts**: `popover_width::S` (`300`), `M` (`340`), `L` (`360`) + `shadow::POPOVER` (`y=8, blur=18`, opacity `0.45` dark / `0.16` light).
-- **Dialogs / Sheets**: `SheetSize::Xs` (`320`), `S` (`420`), `M` (`440`), `L` (`480`) + `shadow::DIALOG` (`y=10, blur=24`, the theme's `panel_shadow_opacity`). `shadow::SHEET` is the same level today, kept as the sheet role.
+- **Dialogs / Sheets**: `SheetSize::Xs` (`320`), `S` (`420`), `M` (`440`), `L` (`480`), `Xl` (`560`, long forms such as Report a Problem) + `shadow::DIALOG` (`y=10, blur=24`, the theme's `panel_shadow_opacity`). `shadow::SHEET` is the same level today, kept as the sheet role.
 - There are only these two shadow levels; cards and grouped sections are flat (hairline, no shadow).
 - **Tooltips**: the tooltip plate owns its contact shadow, `TOOLTIP_SHADOW_Y` (`1`) and `TOOLTIP_SHADOW_RADIUS` (`4`) in `primitives/controls/surfaces.rs`.
 - **Hairlines**: `HAIRLINE` (`0.5`, from `ardia_theme::tokens::hairline::PANEL`) and `THICK_HAIRLINE` (`1.0`). Border roles build on them: `border::DIVIDER` (`HAIRLINE`), `border::FIELD` (`THICK_HAIRLINE`), `border::FOCUS` (`3`).

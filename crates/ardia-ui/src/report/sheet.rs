@@ -1,11 +1,9 @@
 use std::sync::Arc;
-use std::time::Duration;
 
 use ardia_state::WindowId;
 use gpui::{
-    Animation, AnimationExt, AnyElement, Context, Entity, FontWeight, Hsla, IntoElement,
-    MouseButton, ParentElement, Render, SharedString, Styled, Subscription, Window, deferred, div,
-    prelude::*,
+    AnyElement, Context, Entity, FontWeight, Hsla, IntoElement, ParentElement, Render,
+    SharedString, Styled, Subscription, Window, deferred, div, prelude::*,
 };
 
 use crate::host::UiHost;
@@ -17,7 +15,7 @@ use crate::primitives::controls::{ButtonKind, Checkbox, PushButton, Segmented, t
 use crate::primitives::text_input::{
     InputEvent, InputStyle, TextInput, focus_input, multiline_text_field,
 };
-use crate::primitives::tokens::radius;
+use crate::primitives::tokens::{SheetSize, radius};
 use crate::scale::px;
 
 use super::state::{
@@ -30,10 +28,7 @@ use super::{
 use crate::primitives::shapes::Divider;
 use crate::primitives::tokens::space;
 
-pub const WIDTH: f32 = 560.0;
-pub const SENT_WIDTH: f32 = ardia_theme::tokens::sheet_width::L;
 pub const PAD: f32 = ardia_theme::tokens::space::XXL;
-pub const APPEAR_MS: u64 = 150;
 pub const MAX_HEIGHT_SHARE: f32 = 0.9;
 
 pub fn sheet_max_height(window_height: f32) -> f32 {
@@ -347,9 +342,9 @@ impl ReportSheetView {
         let attached = div()
             .mt(px(space::L))
             .rounded(px(radius::card()))
-            .bg(p.group_box)
-            .border(px(1.))
-            .border_color(p.group_stroke)
+            .bg(p.group_fill)
+            .border(px(crate::primitives::tokens::THICK_HAIRLINE))
+            .border_color(p.group_border)
             .overflow_hidden()
             .child(
                 crate::primitives::list::ListRow::new("report-attached", p)
@@ -597,9 +592,9 @@ impl ReportSheetView {
                     .h(px(tokens::PREVIEW_HEIGHT))
                     .overflow_y_scroll()
                     .rounded(px(radius::control()))
-                    .bg(p.group_box)
-                    .border(px(1.))
-                    .border_color(p.group_stroke)
+                    .bg(p.group_fill)
+                    .border(px(crate::primitives::tokens::THICK_HAIRLINE))
+                    .border_color(p.group_border)
                     .p(px(space::L))
                     .child(div().text_size(px(crate::primitives::tokens::type_size::small())).font_weight(FontWeight::SEMIBOLD).text_color(p.text_secondary).child(crate::i18n::t("Report")))
                     .child(div().text_size(px(crate::primitives::tokens::type_size::small())).font_family(crate::look::mono_font()).text_color(p.text).child(view.payload_preview.clone().unwrap_or_else(|| "…".into())))
@@ -670,9 +665,9 @@ impl ReportSheetView {
                     .mt(px(space::XL))
                     .p(px(space::L))
                     .rounded(px(radius::card()))
-                    .bg(p.group_box)
-                    .border(px(1.))
-                    .border_color(p.group_stroke)
+                    .bg(p.group_fill)
+                    .border(px(crate::primitives::tokens::THICK_HAIRLINE))
+                    .border_color(p.group_border)
                     .flex()
                     .items_center()
                     .gap(px(space::L))
@@ -751,52 +746,28 @@ impl Render for ReportSheetView {
         let state = self.host.store().snapshot();
         let p = Look::new(&state, self.window_id.as_str(), window.appearance()).p;
         self.sync(&view, &p, window, cx);
-        let (width, body) = match (&view.sent, view.preview) {
-            (Some(sent), _) => (SENT_WIDTH, self.sent(sent, &p)),
-            (None, true) => (WIDTH, self.preview(&view, &p)),
-            (None, false) => (WIDTH, self.form(&view, &p, cx)),
+        let (size, body) = match (&view.sent, view.preview) {
+            (Some(sent), _) => (SheetSize::L, self.sent(sent, &p)),
+            (None, true) => (SheetSize::Xl, self.preview(&view, &p)),
+            (None, false) => (SheetSize::Xl, self.form(&view, &p, cx)),
         };
         let max_height = sheet_max_height(crate::scale::points(window.viewport_size().height));
-        let host = Arc::clone(&self.host);
         let escape = Arc::clone(&self.host);
         deferred(
-            crate::primitives::sheets::SheetFocus::new(
-                "report-scrim",
-                crate::primitives::sheets::Dialog::layer("report-scrim")
-                    .bg(p.scrim)
-                    .occlude()
-                    .on_mouse_down(MouseButton::Left, move |_, _, _| {
-                        host.report_command(ReportCommand::Close)
-                    })
-                    .child(
-                        crate::primitives::sheets::panel_surface(
-                            &p,
-                            crate::primitives::tokens::radius::sheet(),
-                            crate::primitives::tokens::shadow::DIALOG,
-                        )
-                        .id("report-sheet")
-                        .debug_selector(|| "report-sheet".into())
-                        .w(px(width))
-                        .max_h(px(max_height))
-                        .py(px(PAD))
-                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                        .child(
-                            div()
-                                .id("report-sheet-scroll")
-                                .max_h(px(max_height - PAD * 2.0))
-                                .overflow_y_scroll()
-                                .child(div().px(px(PAD)).child(body)),
-                        )
-                        .opacity_group()
-                        .with_animation(
-                            "report-appear",
-                            Animation::new(Duration::from_millis(APPEAR_MS))
-                                .with_easing(|t| crate::primitives::tokens::Curve::Enter.ease(t)),
-                            |d, t| d.opacity(t),
-                        ),
+            crate::primitives::sheets::Dialog::sheet("report-sheet", size, &p)
+                .selector("report-sheet")
+                .animated(true)
+                .pad(0.)
+                .on_dismiss(move |_, _| escape.report_command(ReportCommand::Close))
+                .child(
+                    div().py(px(PAD)).child(
+                        div()
+                            .id("report-sheet-scroll")
+                            .max_h(px(max_height - PAD * 2.0))
+                            .overflow_y_scroll()
+                            .child(div().px(px(PAD)).child(body)),
                     ),
-            )
-            .on_dismiss(move |_, _| escape.report_command(ReportCommand::Close)),
+                ),
         )
         .with_priority(3)
         .into_any_element()

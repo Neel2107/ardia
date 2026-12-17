@@ -34,9 +34,9 @@ use crate::primitives::controls::{
 use crate::primitives::favicon::{Favicon, favicon_of, render_favicon, resolve_favicon};
 use crate::primitives::icons::Icon;
 use crate::primitives::list::{self, ListRowState, Row, group};
-use crate::primitives::sheets::{dialog_actions, dialog_title, panel_surface};
+use crate::primitives::sheets::{dialog_actions, dialog_title};
 use crate::primitives::text_input::{InputEvent, InputStyle, TextInput};
-use crate::primitives::tokens::{SheetSize, radius, shadow, space, type_size};
+use crate::primitives::tokens::{SheetSize, space};
 use crate::primitives::virtual_list::{self, Align, VirtualItem, virtual_list};
 use crate::window::chrome::Chrome;
 
@@ -544,22 +544,6 @@ impl RenderOnce for HistoryPage {
             ui: ui.clone(),
             p,
         };
-        let clearing = {
-            let ui = ui.read(cx);
-            ui.clear.is_some().then(|| ui.dialog_focus.clone())
-        };
-        if let Some(focus) = clearing {
-            crate::primitives::sheets::sheet_focus(
-                &ElementId::Name(SharedString::from(format!(
-                    "clear-data-dialog:{}",
-                    self.tab
-                ))),
-                Some(&focus),
-                None,
-                window,
-                cx,
-            );
-        }
         let state = ui.read(cx);
         let selected = state.selection.selected.len();
         let actions = if selected > 0 {
@@ -1350,7 +1334,6 @@ fn clear_dialog(
     let p = ctx.p;
     let busy = dialog.busy;
     let can_clear = !busy && (dialog.history || dialog.site_data);
-    let leave = ctx.clone();
     let keys = ctx.clone();
     let dismiss = ctx.clone();
     let submit = ctx.clone();
@@ -1398,31 +1381,11 @@ fn clear_dialog(
                 })),
         )
     });
-    let card = panel_surface(&p, radius::sheet(), shadow::DIALOG)
-        .id("clear-data-dialog")
-        .debug_selector(|| "clear-data-dialog".into())
-        .track_focus(focus)
-        .occlude()
-        .w(px(SheetSize::M.width()))
-        .p(px(space::XXL))
-        .text_color(p.text)
-        .text_size(px(type_size::body()))
-        .flex()
-        .flex_col()
-        .on_action(move |_: &Dismiss, _, cx| close_clear(&dismiss, cx))
-        .on_key_down(
-            move |event: &KeyDownEvent, _, cx| match event.keystroke.key.as_str() {
-                "escape" => {
-                    cx.stop_propagation();
-                    close_clear(&keys, cx);
-                }
-                "enter" => {
-                    cx.stop_propagation();
-                    start_clear(&keys, cx);
-                }
-                _ => {}
-            },
-        )
+    crate::primitives::sheets::Dialog::sheet(clear_dialog_id(&ctx.tab), SheetSize::M, &p)
+        .focus(focus)
+        .selector("clear-data-dialog")
+        .on_dismiss(move |_, cx| close_clear(&dismiss, cx))
+        .on_submit(move |_, cx| start_clear(&keys, cx))
         .child(dialog_title(
             "Clear Browsing Data",
             profile_name.map(|name| SharedString::from(format!("From your {name} profile"))),
@@ -1516,12 +1479,12 @@ fn clear_dialog(
                         .on_click(move |_, _, cx| start_clear(&submit, cx)),
                     ),
                 ),
-        );
-    crate::primitives::sheets::Dialog::layer("clear-data-scrim")
-        .bg(p.scrim)
-        .on_mouse_down(MouseButton::Left, move |_, _, cx| close_clear(&leave, cx))
-        .child(card)
+        )
         .into_any_element()
+}
+
+fn clear_dialog_id(tab: &TabId) -> ElementId {
+    ElementId::Name(SharedString::from(format!("clear-data-dialog:{tab}")))
 }
 
 fn open_range_menu(ctx: &Ctx, cx: &mut App) {

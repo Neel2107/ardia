@@ -511,7 +511,7 @@ fn toast_with(action: Option<&str>) -> ardia_state::windows::Toast {
 #[test]
 fn a_two_button_toast_and_its_entrance_stay_clear_of_the_corner_plate() {
     use crate::popovers::toast::{PASSWORD_APP_COPY, has_two_buttons, stack_top};
-    use crate::primitives::sheets::toast_width;
+    use crate::primitives::toasts::toast_width;
     use crate::window::caption_buttons::page_corner_plate;
     use crate::window::layout::Rect;
     use ardia_theme::layout::panel::POPOVER_MARGIN;
