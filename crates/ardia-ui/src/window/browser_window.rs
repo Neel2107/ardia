@@ -59,7 +59,7 @@ use crate::window::native_views::NativeViews;
 use crate::window::page_full_screen::entry_kind;
 use crate::window::page_overlays::{OverlayInput, PaneOverlayMsg, PaneOverlays, shows_empty_card};
 use crate::window::panes::{CardSpec, PaneSlot, SidebarSpec, TabStripSpec};
-use crate::window::profile_pager::{PagerOutcome, ProfilePager, neighbour_backdrop};
+use crate::window::profile_pager::{NeighbourLooks, PagePose, ProfilePage, neighbour_backdrop};
 use crate::window::retiring_page::{RETIRING_SUFFIX, retiring_slot, retiring_swap, shows_retiring};
 
 mod chrome_glide;
@@ -87,7 +87,6 @@ impl Destination {
         }
     }
 }
-pub const PROFILE_SLIDE: f32 = 24.0;
 pub const REMOVED_PIN_TITLE: &str = "Removed Pinned Tab";
 #[derive(Clone, Debug)]
 struct DockSlide {
@@ -164,14 +163,14 @@ pub struct BrowserWindowView {
     pub(crate) peek_motion: crate::content::peek_motion::PeekDriver,
     pub(crate) capture: crate::window::capture::CaptureUi,
     pub(crate) sidebar_edge: crate::window::sidebar_peek::SidebarEdge,
-    pub(crate) profile_switch: Option<(Instant, f32)>,
+    pub(crate) profile_page: ProfilePage,
     pub(crate) shown_profile: ProfileId,
     pub(crate) confirm_close: bool,
     pub(crate) layout: Option<ChromeLayout>,
     app_appearance: Option<ardia_state::settings::Appearance>,
     pub(crate) overlays: PaneOverlays,
     swipe: crate::window::swipe_overlay::SwipeOverlay,
-    pub(crate) pager: ProfilePager,
+    neighbour_looks: NeighbourLooks,
     focus_tab: Option<TabId>,
     new_tab_linger: crate::window::new_tab_linger::NewTabLinger,
     ntp_reveal: crate::window::ntp_reveal::NtpReveal,
@@ -562,10 +561,7 @@ impl BrowserWindowView {
             natives: NativeViews::default(),
             popup_natives: NativeViews::default(),
             backdrop: BackdropDriver::default(),
-            ui: ChromeUi {
-                profile_alpha: 1.0,
-                ..ChromeUi::default()
-            },
+            ui: ChromeUi::default(),
             dock: Motion::rest(if shown { 1.0 } else { 0.0 }),
             dock_slide: None,
             slide_frames: None,
@@ -576,14 +572,14 @@ impl BrowserWindowView {
             peek_motion: Default::default(),
             capture: crate::window::capture::CaptureUi::new(cx.focus_handle()),
             sidebar_edge,
-            profile_switch: None,
+            profile_page: ProfilePage::default(),
             shown_profile: profile,
             confirm_close: false,
             layout: None,
             app_appearance: None,
             overlays: PaneOverlays::default(),
             swipe: Default::default(),
-            pager: ProfilePager::default(),
+            neighbour_looks: NeighbourLooks::default(),
             focus_tab: None,
             new_tab_linger: Default::default(),
             ntp_reveal: Default::default(),
@@ -1145,6 +1141,7 @@ impl BrowserWindowView {
             crate::press_telemetry::profile_switched(&browser, self.state.profiles.len(), window);
             crate::sidebar::drag::note_profile_shown(self.window_id.as_str(), &browser.profile_id);
             let animate = !self.reduce_motion(cx);
+            let mut paged_from = None;
             if let Some(to) =
                 to.filter(|_| browser.kind != ardia_state::windows::WindowKind::Incognito)
             {
@@ -1152,13 +1149,19 @@ impl BrowserWindowView {
                     .layout
                     .is_some_and(|layout| layout.sidebar.is_some() || layout.peek.is_some());
                 let slide = animate && sidebar_on_screen && from.is_some();
-                crate::sidebar::pager::with_pager(self.window_id.as_str(), |pager| {
-                    pager.follow(&browser.profile_id, to, now, slide)
+                paged_from = crate::sidebar::pager::with_pager(self.window_id.as_str(), |pager| {
+                    let start = pager.position(now);
+                    pager.follow(&browser.profile_id, to, now, slide);
+                    pager.moving().then_some((start, to as f32))
                 });
+            }
+            match paged_from {
+                _ if !animate => self.profile_page.land(),
+                Some((start, to)) => self.profile_page.follow_pager(start, to),
+                None => self.profile_page.follow_clock(direction, now),
             }
             if animate {
                 window.hold_interactive_motion();
-                self.profile_switch = Some((now, direction));
             }
             if self.panel.is_open() && !self.panel.is_hero() {
                 ardia_telemetry::counts::count("command_bar_closed_by_profile_switch");
@@ -2882,57 +2885,6 @@ impl BrowserWindowView {
         );
     }
 
-    fn pager_scroll(
-        &mut self,
-        phase: gpui::TouchPhase,
-        dx: f32,
-        dy: f32,
-        precise: bool,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(browser) = self.state.window(self.window_id.as_str()).cloned() else {
-            return;
-        };
-        if browser.profile_id.is_incognito() || self.state.profile_order.len() < 2 {
-            return;
-        }
-        let now = crate::sidebar::motion_clock::now();
-        let width = self.layout.map_or(1.0, |layout| layout.sidebar_width);
-        let outcome = if precise {
-            if phase == gpui::TouchPhase::Started {
-                self.pager
-                    .begin(&self.state, &browser.profile_id, width, now);
-            }
-            self.pager.precise(phase, dx, dy, width, now)
-        } else {
-            self.pager.wheel(&self.state, &browser.profile_id, dx, now)
-        };
-        match outcome {
-            PagerOutcome::None => return,
-            PagerOutcome::Moved => {
-                crate::sidebar::hover_card::interrupt(self.window_id.as_str(), window, cx);
-                crate::sidebar::strip_hover::interrupt(self.window_id.as_str(), window);
-                crate::sidebar::row_look::clear_hovered(self.window_id.as_str());
-                self.pager_tint(window, cx, now);
-            }
-            PagerOutcome::SwitchTo(profile) => {
-                crate::sidebar::hover_card::interrupt(self.window_id.as_str(), window, cx);
-                crate::sidebar::strip_hover::interrupt(self.window_id.as_str(), window);
-                crate::sidebar::row_look::clear_hovered(self.window_id.as_str());
-                self.dispatch(
-                    Action::SwitchProfile {
-                        window: self.window_id.clone(),
-                        profile,
-                    },
-                    window,
-                    cx,
-                );
-            }
-        }
-        cx.notify();
-    }
-
     fn pager_tint(&mut self, window: &mut Window, cx: &App, now: Instant) {
         let Some(browser) = self.state.window(self.window_id.as_str()) else {
             return;
@@ -2944,8 +2896,8 @@ impl BrowserWindowView {
             })
             .filter(|(lower, upper, _)| !(*lower == current && *upper == current));
         let Some((lower, upper, fraction)) = between else {
-            if self.pager.tinting() || self.backdrop.gradients_overridden() {
-                self.pager.forget_page_looks();
+            if self.neighbour_looks.tinting() || self.backdrop.gradients_overridden() {
+                self.neighbour_looks.forget();
                 self.backdrop.override_gradients(None);
                 self.backdrop
                     .aim(self.backdrop_spec(window, cx), false, now);
@@ -2987,7 +2939,7 @@ impl BrowserWindowView {
         if profile == current {
             return Some(own);
         }
-        if let Some(kept) = self.pager.page_look(profile) {
+        if let Some(kept) = self.neighbour_looks.get(profile) {
             return Some(kept);
         }
         let look = neighbour_backdrop(
@@ -2999,21 +2951,11 @@ impl BrowserWindowView {
             backdrop_frame(window, self.layout.as_ref()),
             viewport,
         )?;
-        self.pager.keep_page_look(profile.clone(), look);
+        self.neighbour_looks.keep(profile.clone(), look);
         Some(look)
     }
 
     fn pane_overlay(&mut self, msg: PaneOverlayMsg, window: &mut Window, cx: &mut Context<Self>) {
-        if let PaneOverlayMsg::Pager {
-            phase,
-            dx,
-            dy,
-            precise,
-        } = msg
-        {
-            self.pager_scroll(phase, dx, dy, precise, window, cx);
-            return;
-        }
         let order = sections(&self.state, self.window_id.as_str()).ordered_tabs();
         let took_over = match &msg {
             PaneOverlayMsg::TakeOverHandoff { tab, .. } => Some(tab.clone()),
@@ -5458,24 +5400,9 @@ impl BrowserWindowView {
         }
     }
 
-    fn profile_slide(&mut self, now: Instant) -> bool {
-        let Some((start, direction)) = self.profile_switch else {
-            self.ui.profile_offset = 0.0;
-            self.ui.profile_alpha = 1.0;
-            return false;
-        };
-        let duration = crate::window::backdrop::CROSS_FADE.as_secs_f32();
-        let t = now.saturating_duration_since(start).as_secs_f32() / duration;
-        if t >= 1.0 {
-            self.profile_switch = None;
-            self.ui.profile_offset = 0.0;
-            self.ui.profile_alpha = 1.0;
-            return false;
-        }
-        let eased = Curve::EaseOut.apply(t);
-        self.ui.profile_offset = direction * PROFILE_SLIDE * (1.0 - eased);
-        self.ui.profile_alpha = 0.35 + 0.65 * eased;
-        true
+    fn profile_page_pose(&mut self, now: Instant) -> PagePose {
+        let pager = crate::sidebar::pager::pager_position(self.window_id.as_str(), now);
+        self.profile_page.pose(pager, now)
     }
 }
 
@@ -5658,7 +5585,7 @@ impl BrowserWindowView {
         );
         self.pager_tint(window, cx, now);
         let fading = self.sync_platform(&layout, window, cx, now);
-        let sliding = self.profile_slide(now);
+        let page_pose = self.profile_page_pose(now);
         self.overlays.close_history_of(active_id.as_ref());
         self.overlays
             .place_history(crate::window::page_overlays::HistoryPlacement::of(&layout));
@@ -5748,7 +5675,7 @@ impl BrowserWindowView {
         let capture_scene = self.sync_capture(layout.page(), window, cx);
         let toolbar_gliding = toolbar_moving
             && crate::content::auto_hide::with_motion(&self.window_id, |m| m.gliding(now));
-        if sliding
+        if page_pose.moving()
             || toolbar_gliding
             || self.dock.running(now)
             || self.peek.running(now)
@@ -6247,7 +6174,12 @@ impl BrowserWindowView {
             .children(embedded)
             .children(strip_view)
             .when(stock_shown, |this| {
-                this.children(docked_resize.map(&resize_handle))
+                let page_card = div()
+                    .absolute()
+                    .top_0()
+                    .left(px(page_pose.offset))
+                    .size_full()
+                    .when(page_pose.alpha < 1.0, |card| card.opacity(page_pose.alpha))
                     .child(card_view)
                     .children(dock_elements)
                     .child(crate::window::swipe_tracker::swipe_area(
@@ -6278,7 +6210,9 @@ impl BrowserWindowView {
                         ))
                     })
                     .child(crate::bookmarks_bar::bookmarks_layer(&chrome, window, cx))
-                    .children(content_overlay)
+                    .children(content_overlay);
+                this.children(docked_resize.map(&resize_handle))
+                    .child(page_card)
             })
             .into_any_element();
         let chrome_root = if root_layered {
