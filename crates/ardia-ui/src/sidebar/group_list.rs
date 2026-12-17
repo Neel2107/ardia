@@ -1138,7 +1138,10 @@ fn group_block(
         header: div()
             .relative()
             .child(list_motion::origin_probe(window, &inner))
-            .child(slots::group_row(c, Arc::clone(group), header_state))
+            .child(list_motion::emerging(
+                window,
+                slots::group_row(c, Arc::clone(group), header_state),
+            ))
             .into_any_element(),
         members,
         flat,
@@ -1696,6 +1699,7 @@ mod ui_tests {
                 name: "Reading".into(),
             },
         );
+        browser.settle_rows(cx);
         let group = browser
             .state()
             .groups

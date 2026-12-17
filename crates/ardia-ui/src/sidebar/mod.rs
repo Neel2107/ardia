@@ -905,7 +905,7 @@ fn native_rows(
         .flex()
         .flex_col()
         .relative()
-        .child(list_motion::origin_probe(
+        .child(list_motion::root_probe(
             c.window.id.as_str(),
             profile.as_str(),
         ))
@@ -962,6 +962,7 @@ fn native_rows(
                 .then(|| tab_row::list_end_gap(c))
                 .flatten(),
         )
+        .child(list_motion::closing_gap(c.window.id.as_str()))
         .into_any_element()
 }
 
@@ -1383,22 +1384,18 @@ fn vertical_active_indicator(c: &Chrome, profile: &ProfileId) -> Option<AnyEleme
         && !drag::active(c)
         && !drag_motion::busy(window)
         && !pager::paging(window)
-        && list_motion::offset(window, &active_key).is_none()
-        && list_motion::appearing(window, &active_key).is_none()
         && !c.renaming_tab(&active_tab.id);
-    let allow_start = allow_paint && !list_motion::in_motion(window);
     let active_group = c
         .state
         .sidebar_group_of(active_tab.id.as_str())
         .map(|g| g.id.clone());
-    let rect = list_motion::row_rect(window, &active_key);
-    let glide = active_indicator::update_vertical(
+    let glide = active_indicator::update_vertical_to(
         window,
         profile_key,
         &active_key,
         active_group.clone(),
-        rect,
-        allow_start,
+        active_indicator::VerticalTarget::of_row(window, &active_key),
+        allow_paint,
         allow_paint,
     )?;
     if glide.in_group
