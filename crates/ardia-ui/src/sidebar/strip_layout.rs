@@ -12,7 +12,6 @@ pub const FLARE: f32 = 15.0;
 pub const RIM_HEIGHT: f32 = 27.5;
 pub const RIM_WIDTH: f32 = 0.5;
 pub const PINNED_CELL: f32 = 34.0;
-pub const STRIP_ITEMS_TOP: f32 = MID - PINNED_CELL / 2.0;
 pub const PINNED_SPACING: f32 = ardia_theme::tokens::space::XXS;
 pub const PINNED_FACE_INSET: f32 = ardia_theme::tokens::space::XXS;
 pub const DOCK_GAP: f32 = 4.5;

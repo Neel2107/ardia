@@ -115,14 +115,10 @@ fn strip_holds_still_under_a_frame_of(cx: &mut TestAppContext, frame: u8) {
         for (at, step) in steps.iter().enumerate() {
             if step.layout.strip.is_some() {
                 sinks.extend(step.body.map(|body| f32::from(body.top() - body_rest)));
-                let tuck = step.layout.strip_tuck(step.layout.card.y);
                 assert_eq!(
                     step.tab,
-                    Some(gpui::Bounds {
-                        origin: rest.origin + gpui::point(gpui::px(0.0), gpui::px(tuck)),
-                        ..rest
-                    }),
-                    "frame {frame} hiding={hiding} frame {at}: the selected tab moved other than tucking {tuck} under the card"
+                    Some(rest),
+                    "frame {frame} hiding={hiding} frame {at}: the selected tab moved under the card"
                 );
                 assert_eq!(
                     step.layout.controls,
@@ -140,13 +136,6 @@ fn strip_holds_still_under_a_frame_of(cx: &mut TestAppContext, frame: u8) {
                     inks.push(step.strip_ink);
                 }
                 if above_rest <= 1.0 {
-                    let highest = step.tab.map_or(0.0, |tab| f32::from(tab.top()))
-                        + crate::sidebar::strip_layout::STRIP_ITEMS_TOP;
-                    assert!(
-                        highest >= step.layout.frame.inset - 0.5,
-                        "frame {frame} hiding={hiding} frame {at}: the tabs' tops stay above the card's landing line at {highest} over {}",
-                        step.layout.frame.inset
-                    );
                     assert!(
                         step.strip_ink <= 0.2,
                         "hiding={hiding} frame {at}: the tops of the tabs peek out above the landed card at {}",

@@ -271,7 +271,7 @@ pub fn uncovered_above(
             div()
                 .absolute()
                 .left(px(-rect.x))
-                .top(px(layout.strip_tuck(cover) - rect.y))
+                .top(px(-rect.y))
                 .size_full()
                 .child(strip),
         )

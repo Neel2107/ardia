@@ -81,11 +81,6 @@ impl ChromeLayout {
         }
     }
 
-    pub fn strip_tuck(&self, cover: f32) -> f32 {
-        let below_the_frame = self.frame.inset - crate::sidebar::strip_layout::STRIP_ITEMS_TOP;
-        (below_the_frame.max(0.0) * self.tuck_share(cover)).round()
-    }
-
     pub fn tuck_share(&self, cover: f32) -> f32 {
         if self.layout != EffectiveLayout::TopStrip {
             return 0.0;
