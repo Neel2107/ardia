@@ -527,6 +527,7 @@ fn split_slots_as_the_floating_sidebar_covers_a_pane(
         vec![first.clone(), second.clone()],
         ardia_state::model::Orientation::Horizontal,
     );
+    browser.settle_split_motion(cx);
     let covered = if side == "left" { first } else { second };
     browser.activate_tab(cx, &covered);
     hide_sidebar(&browser, cx);
@@ -539,6 +540,7 @@ fn split_slots_as_the_floating_sidebar_covers_a_pane(
 }
 
 fn assert_split_slots_hold(side: &str, cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let (before, during, sidebar, split) =
         split_slots_as_the_floating_sidebar_covers_a_pane(cx, side);
     assert_eq!(
