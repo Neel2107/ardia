@@ -5,8 +5,8 @@ use ardia_state::TabId;
 use ardia_state::tabs::FindState;
 use ardia_theme::tokens::{bar_button, icon_button, radius, space};
 use gpui::{
-    Animation, AnimationExt, AnyElement, Entity, FontWeight, Hsla, IntoElement, ParentElement,
-    SharedString, Styled, div, prelude::*,
+    AnyElement, Entity, FontWeight, Hsla, IntoElement, ParentElement, SharedString, Styled, div,
+    prelude::*,
 };
 
 use crate::host::{REPLACE_NOTE_MS, ReplaceNote};
@@ -15,8 +15,13 @@ use crate::primitives::controls::{IconButton, POPOVER_BORDER};
 use crate::primitives::icons::{Icon, icon};
 use crate::primitives::shapes::Divider;
 use crate::primitives::text_input::TextInput;
+use crate::primitives::tokens::duration;
 use crate::window::chrome::Chrome;
 use crate::window::layout::Rect;
+
+mod memory;
+
+pub use memory::{FindMemory, ReplaceDrafts};
 
 pub const FIND_WIDTH: f32 = 340.0;
 pub const FIND_HEIGHT: f32 = 40.0;
@@ -27,7 +32,7 @@ pub fn find_font() -> f32 {
     crate::primitives::tokens::type_size::title()
 }
 pub const FIND_PLACEHOLDER: &str = "Find on Page";
-pub const FIND_APPEAR: Duration = crate::primitives::tokens::duration::BASE;
+pub const FIND_APPEAR: Duration = duration::BASE;
 pub const FIND_APPEAR_RISE: f32 = 6.0;
 const BUTTON_BOX: f32 = icon_button::L.box_size;
 const INLINE_WIDTH: f32 = 264.;
@@ -128,97 +133,6 @@ pub struct ReplaceRow<'a> {
     pub input: &'a Entity<TextInput>,
     pub draft: Option<&'a str>,
     pub note: Option<ReplaceNote>,
-}
-
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct ReplaceDrafts {
-    live: Option<TabId>,
-    kept: std::collections::HashMap<TabId, String>,
-}
-
-impl ReplaceDrafts {
-    pub fn sync(
-        &mut self,
-        live_text: &str,
-        live: Option<&TabId>,
-        shown: &[TabId],
-    ) -> Option<String> {
-        if self.live.as_ref() == live {
-            self.kept.retain(|tab, _| shown.contains(tab));
-            return None;
-        }
-        if let Some(left) = self.live.take()
-            && shown.contains(&left)
-            && !live_text.is_empty()
-        {
-            ardia_telemetry::counts::count("find_replace_drafts_kept");
-            self.kept.insert(left, live_text.to_owned());
-        }
-        self.kept.retain(|tab, _| shown.contains(tab));
-        self.live = live.cloned();
-        Some(
-            live.and_then(|tab| self.kept.remove(tab))
-                .unwrap_or_default(),
-        )
-    }
-
-    pub fn draft(&self, tab: &TabId) -> Option<&str> {
-        self.kept.get(tab).map(String::as_str)
-    }
-}
-
-#[derive(Default)]
-pub struct FindMemory {
-    drafts: ReplaceDrafts,
-    scrolls: std::collections::HashMap<TabId, gpui::ScrollHandle>,
-}
-
-impl FindMemory {
-    pub fn sync(
-        &mut self,
-        state: &ardia_state::BrowserState,
-        live_text: &str,
-        live: Option<TabId>,
-        shown: &[TabId],
-    ) -> Option<String> {
-        self.scrolls.retain(|tab, _| {
-            state
-                .tab(tab.as_str())
-                .is_some_and(|tab| tab.live.find.open)
-        });
-        for tab in shown.iter().chain(live.as_ref()) {
-            self.scrolls.entry(tab.clone()).or_default();
-        }
-        self.drafts.sync(live_text, live.as_ref(), shown)
-    }
-
-    pub fn reveal_query(&mut self, tab: &TabId) {
-        self.scrolls
-            .entry(tab.clone())
-            .or_default()
-            .set_offset(Default::default());
-    }
-
-    pub fn draft(&self, tab: &TabId) -> Option<&str> {
-        self.drafts.draft(tab)
-    }
-
-    pub fn pane<'a>(
-        &'a self,
-        tab: &'a TabId,
-        rect: Rect,
-        corner_plate: Option<Rect>,
-        input: Option<&'a Entity<TextInput>>,
-    ) -> FindPane<'a> {
-        FindPane {
-            tab,
-            rect,
-            corner_plate,
-            input,
-            scroll: self.scrolls.get(tab),
-            in_flow: false,
-        }
-    }
 }
 
 fn replace_button(c: &Chrome, width: f32, live: bool, has_query: bool, all: bool) -> AnyElement {
@@ -336,6 +250,9 @@ pub struct FindPane<'a> {
     pub input: Option<&'a Entity<TextInput>>,
     pub scroll: Option<&'a gpui::ScrollHandle>,
     pub in_flow: bool,
+    pub shown: f32,
+    pub moving: bool,
+    pub kept: Option<&'a FindState>,
 }
 
 pub(crate) fn fit_split_finds<T>(page: Rect, stock: bool, finds: &mut [(T, Rect, bool)]) {
@@ -490,6 +407,9 @@ pub fn find_bar(
     replace: Option<ReplaceRow<'_>>,
 ) -> AnyElement {
     let page = pane.rect;
+    let find = pane.kept.unwrap_or(find);
+    let leaving = pane.kept.is_some();
+    let shown = pane.shown;
     let live = pane.input.is_some();
     let p = c.p;
     let none = find.count.unwrap_or(0) == 0;
@@ -577,10 +497,21 @@ pub fn find_bar(
         SharedString::from(format!("find-bar:{}", pane.tab)),
         radius::card(),
     )
-    .occlude()
-    .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
-    .on_mouse_down(gpui::MouseButton::Right, |_, _, cx| cx.stop_propagation())
-    .debug_selector(move || if live { "find-bar" } else { "find-bar-pane" }.into())
+    .when(!leaving, |this| {
+        this.occlude()
+            .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .on_mouse_down(gpui::MouseButton::Right, |_, _, cx| cx.stop_propagation())
+    })
+    .debug_selector(move || {
+        if leaving {
+            "find-bar-leaving"
+        } else if live {
+            "find-bar"
+        } else {
+            "find-bar-pane"
+        }
+        .into()
+    })
     .when(!pane.in_flow, |this| {
         this.absolute().max_h(px((page.bottom() - top).max(0.)))
     })
@@ -595,13 +526,12 @@ pub fn find_bar(
     .flex_col()
     .overflow_hidden()
     .text_color(p.text)
+    .top(px(top + appear_offset(shown)))
+    .when(shown < 1.0, |this| this.opacity(shown))
     .child(crate::chrome_surfaces::find(c, pane.tab, rows))
-    .with_animation(
-        SharedString::from(format!("find-bar-appear:{}", pane.tab)),
-        Animation::new(FIND_APPEAR)
-            .with_easing(|t| crate::primitives::tokens::Curve::Enter.ease(t)),
-        move |bar, progress| bar.opacity(progress).top(px(top + appear_offset(progress))),
-    )
+    .when(pane.moving, |this| {
+        this.child(crate::sidebar::tab_row::frame_pump())
+    })
     .into_any_element()
 }
 

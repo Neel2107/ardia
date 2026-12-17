@@ -579,11 +579,14 @@ fn replace_feedback_wraps_then_leaves_the_controls_in_place(cx: &mut TestAppCont
         let tab = h.active();
         h.visual()
             .simulate_resize(gpui::size(gpui::px(width), gpui::px(height)));
+        let _clock = super::support::SteppedClock::start();
         h.keys("alt-cmd-f");
         h.typed("section 6");
         h.click("find-replace-input");
         h.typed("part");
-        motion_clock::advance(crate::content::find_bar::FIND_APPEAR);
+        let entrance = crate::primitives::tokens::duration::base() * 2;
+        motion_clock::advance(entrance);
+        h.cx.executor().advance_clock(entrance);
         h.b.redraw(h.cx);
         let bar = h.bounds("find-bar").expect("bar");
         let button = h.bounds("find-replace-one").expect("replace");

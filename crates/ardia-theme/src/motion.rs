@@ -9,6 +9,7 @@ pub const HOVER_IN_MS: u64 = 50;
 pub const HOVER_OUT_MS: u64 = 200;
 pub const SCROLL_EDGE_FADE_MS: u64 = 100;
 pub const PROFILE_SETTLE_MS: u64 = 250;
+pub const COMMAND_BAR_OPEN_MS: u64 = 140;
 pub const SPINNER_PERIOD_MS: u64 = 940;
 pub const CALENDAR_REFRESH_PERIOD_MS: u64 = 1880;
 pub const FAST_MS: u64 = 100;
