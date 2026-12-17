@@ -1,5 +1,8 @@
 use ardia_theme::tokens::SPECULAR;
 pub(super) mod click;
+pub mod reflow;
+mod rings;
+use rings::folder_rings;
 
 use std::sync::Arc;
 
@@ -1303,68 +1306,6 @@ fn cell_element(
     }
 }
 
-pub const FOLDER_RING_OUTSET: f32 = 3.0;
-pub const FOLDER_RING_WIDTH: f32 = 2.0;
-pub const FOLDER_RING_FROM_SCALE: f32 = 0.92;
-
-thread_local! {
-    static RINGS: std::cell::RefCell<std::collections::HashMap<(String, TabId), drag_motion::Slide>> =
-        std::cell::RefCell::new(std::collections::HashMap::new());
-}
-
-pub fn folder_rings(
-    window: &str,
-    heads: &[TabId],
-    target: Option<&TabId>,
-    now: std::time::Instant,
-) -> (Vec<(TabId, f32)>, bool) {
-    RINGS.with(|cell| {
-        let mut rings = cell.borrow_mut();
-        if let Some(target) = target {
-            rings
-                .entry((window.to_owned(), target.clone()))
-                .or_insert_with(|| drag_motion::Slide::resting(0.0, drag_motion::ROOM_OMEGA));
-        }
-        let mut shown = Vec::new();
-        let mut moving = false;
-        rings.retain(|(win, head), slide| {
-            if win != window {
-                return true;
-            }
-            let on = target == Some(head) && heads.contains(head);
-            slide.aim(if on { 1.0 } else { 0.0 }, now);
-            let value = slide.value(now);
-            let still = slide.moving(now);
-            moving |= still;
-            if value > 0.0 || still {
-                shown.push((head.clone(), value));
-            }
-            on || still || value > 0.0
-        });
-        (shown, moving)
-    })
-}
-
-fn folder_drop_ring(c: &Chrome, head: &TabId, shown: f32) -> AnyElement {
-    let tokens = row_look::tokens_of(c);
-    div()
-        .id(row_id("folder-drop-ring", head.as_str()))
-        .debug_selector(|| "folder-drop-ring".into())
-        .absolute()
-        .left(px(-FOLDER_RING_OUTSET))
-        .top(px(-FOLDER_RING_OUTSET))
-        .right(px(-FOLDER_RING_OUTSET))
-        .bottom(px(-FOLDER_RING_OUTSET))
-        .rounded(px(sidebar::PINNED_TILE_RADIUS + FOLDER_RING_OUTSET))
-        .continuous_corners()
-        .border(px(FOLDER_RING_WIDTH))
-        .border_color(tokens.drop_mark)
-        .bg(tokens.folder_drop_fill)
-        .opacity(shown)
-        .scale(FOLDER_RING_FROM_SCALE + (1.0 - FOLDER_RING_FROM_SCALE) * shown)
-        .into_any_element()
-}
-
 pub fn cell_head(cell: &TileCell) -> Option<&TabId> {
     match cell {
         TileCell::Tab(tab) => Some(&tab.id),
@@ -1529,10 +1470,13 @@ pub fn pinned_grid(
         .collect();
     let calm = drag::active(c) || drag_motion::busy(window);
     let transition_moving = tile_transition::grid_step(c, profile.as_str(), &laid, fit, !calm);
+    let reflow = reflow::lay(window, profile.as_str(), &laid, columns, width, !calm);
     let rows = joined_rows(c, glass_group, &slots, columns, width, gap, |slot, seat| {
         let GridSlot::Cell(cell) = slot else {
             return gap_tile(width);
         };
+        let shown = reflow.tile(&cell_key(cell));
+        let width = shown.map_or(width, |s| s.w);
         let ring = cell_head(cell).and_then(|head| {
             rings
                 .iter()
@@ -1607,11 +1551,15 @@ pub fn pinned_grid(
                 move |c| cell_element(c, glass_group, &cell_owned, width, &drops_owned, seat),
             ))
             .into_any_element();
+        let element = match shown {
+            Some(shown) => reflow::reflowed(element, shown, fit.width),
+            None => element,
+        };
         match ring {
             Some((head, shown)) => div()
                 .relative()
                 .flex_none()
-                .child(folder_drop_ring(c, &head, shown))
+                .child(rings::folder_drop_ring(c, &head, shown))
                 .child(element)
                 .into_any_element(),
             None => element,
@@ -1640,9 +1588,11 @@ pub fn pinned_grid(
         })
         .on_drop(drag::tile_link_drop(c))
         .children(rows)
-        .when(rings_moving || transition_moving, |this| {
-            this.child(crate::sidebar::tab_row::frame_pump())
-        })
+        .when_some(reflow.height, |this, height| this.h(px(height)))
+        .when(
+            rings_moving || transition_moving || reflow.moving(),
+            |this| this.child(crate::sidebar::tab_row::frame_pump()),
+        )
         .into_any_element()
 }
 

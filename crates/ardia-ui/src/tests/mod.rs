@@ -131,6 +131,7 @@ pub(crate) mod sharing;
 mod sheet_keys;
 mod shortcut_keywords;
 mod shortcut_rebinds;
+mod sidebar_drop_motion;
 mod sidebar_edges;
 mod sidebar_field_corners;
 mod sidebar_holds;

@@ -13,9 +13,9 @@ use ardia_theme::RgbaColor;
 use ardia_theme::color::{from_oklab, oklab};
 use ardia_theme::layout::sidebar;
 use gpui::{
-    AnchoredPositionMode, AnimationExt, AnyElement, App, Bounds, Context, DragMoveEvent,
-    FontWeight, Hsla, IntoElement, ParentElement, Pixels, Point, Render, Styled, Window, anchored,
-    deferred, div, point, prelude::*,
+    AnchoredPositionMode, AnyElement, App, Bounds, Context, DragMoveEvent, FontWeight, Hsla,
+    IntoElement, ParentElement, Pixels, Point, Render, Styled, Window, anchored, deferred, div,
+    point, prelude::*,
 };
 
 use crate::look::Palette;
@@ -87,8 +87,10 @@ impl FoldedHead {
 }
 
 mod drop_hooks;
+mod ghost_face;
 mod row_spots;
 use drop_hooks::{drop_event, in_a_group};
+pub use ghost_face::{GhostArt, GhostFace, GhostRest, ghost_face, ghost_fill};
 use row_spots::visible_group;
 
 pub type FoldedHeads = Rc<HashMap<TabId, FoldedHead>>;
@@ -484,6 +486,7 @@ pub struct Grip {
     pointer: Option<Point<Pixels>>,
     grab: Point<Pixels>,
     pub ghost: Option<Rc<Ghost>>,
+    pub face: Option<GhostFace>,
 }
 
 #[derive(Clone, Debug)]
@@ -767,6 +770,7 @@ pub fn external_index(window: &str, tab_ids: &[TabId]) -> Option<usize> {
 crate::window::forget::window_state! {
     static DRAGS: HashMap<String, WindowDrag>;
     static WHOLE_SPLIT_PRESSES: HashMap<String, Rc<std::cell::Cell<bool>>>;
+    static EDGE_GLOWS: HashMap<String, (Edge, crate::primitives::tokens::Tween)>;
 }
 
 fn with_window<R>(window: &str, f: impl FnOnce(&mut WindowDrag) -> R) -> R {
@@ -1015,6 +1019,7 @@ impl ActiveDrag {
                 pointer: None,
                 grab,
                 ghost,
+                face: None,
             },
             subject: DragSubject::Tab,
             serial: SERIALS.with(|serial| {
@@ -2427,6 +2432,19 @@ fn other_page_tables(key: &TablesKey, build: impl FnOnce() -> DropTables) -> Dro
     tables
 }
 
+fn rows_leaving_tiles(
+    before: &HashMap<TabId, Option<TabPin>>,
+    after: &HashMap<TabId, Option<TabPin>>,
+) -> Vec<TabId> {
+    let tile =
+        |pin: Option<&Option<TabPin>>| pin.is_some_and(|p| p.as_ref().is_some_and(TabPin::is_tile));
+    after
+        .iter()
+        .filter(|(id, pin)| tile(before.get(*id)) && !tile(Some(pin)))
+        .map(|(id, _)| id.clone())
+        .collect()
+}
+
 impl DropContext {
     pub fn new(c: &Chrome) -> Self {
         let key: TablesKey = (
@@ -2453,13 +2471,15 @@ impl DropContext {
                     cell.borrow()
                         .as_ref()
                         .filter(|(old, _)| old.4 == key.4)
-                        .map(|(_, old)| (old.1.clone(), old.3.clone()))
+                        .map(|(_, old)| (old.0.clone(), old.1.clone(), old.3.clone()))
                 });
-                if let Some((groups_before, before)) = previous {
+                if let Some((pins_before, groups_before, before)) = previous {
+                    let left_tiles = rows_leaving_tiles(&pins_before, &tables.0);
                     if crate::sidebar::list_motion::order_changed(
                         (before.as_slice(), &*groups_before),
                         (tables.3.as_slice(), &*tables.1),
-                    ) {
+                    ) || pins_before != tables.0
+                    {
                         crate::sidebar::list_motion::note_list_change(c.window.id.as_str());
                     }
                     let closed =
@@ -2473,7 +2493,8 @@ impl DropContext {
                         crate::sidebar::list_motion::jumped_rows(&before, &tables.3)
                     };
                     crate::sidebar::list_motion::note_jumps(c.window.id.as_str(), &jumped);
-                    let opened = crate::sidebar::list_motion::opened_rows(&before, &tables.3);
+                    let mut opened = crate::sidebar::list_motion::opened_rows(&before, &tables.3);
+                    opened.extend(left_tiles);
                     crate::sidebar::list_motion::note_opens(c.window.id.as_str(), &opened);
                 }
                 crate::sidebar::tab_badge_motion::retain_tabs(c.window.id.as_str(), |id| {
@@ -3519,8 +3540,9 @@ pub fn settle_after(
                 && (state.kind == DragKind::Row || rows)
                 && (to.is_some() || (rows && lanes.is_some())) =>
         {
+            let face = state.grip.face;
             let from = {
-                let (dx, dy) = ghost.landing_shift();
+                let (dx, dy) = face.map_or(ghost.landing_shift(), |f| (f.shift_x, f.shift_y));
                 let scale = crate::scale::current();
                 point(
                     f32::from(pointer.x - state.grip.grab.x) + dx * scale,
@@ -3529,6 +3551,7 @@ pub fn settle_after(
             };
             Some(drag_motion::Landing {
                 ghost: ghost.clone(),
+                face,
                 from,
                 to: to.unwrap_or(from),
                 since: now,
@@ -4165,80 +4188,6 @@ pub fn split_pane_tones(c: &Chrome, row_active: bool) -> PaneTones {
     }
 }
 
-pub fn ghost_fill(c: &Chrome) -> Hsla {
-    let theme = &c.look.theme;
-    let [top, bottom] = theme.window_tint;
-    let sidebar_color = if theme.custom.is_some() {
-        top
-    } else {
-        RgbaColor {
-            r: (top.r + bottom.r) / 2.0,
-            g: (top.g + bottom.g) / 2.0,
-            b: (top.b + bottom.b) / 2.0,
-            a: 1.0,
-        }
-    };
-    let selected = theme.roles.tab_selected.over(sidebar_color.opaque());
-    let accent = if theme.custom.is_some() {
-        sidebar_color
-    } else {
-        theme.backdrop.tint.color
-    };
-    let ink = theme.row_selected_text;
-    let light_ink = ink.contrast_ratio(RgbaColor::BLACK) > ink.contrast_ratio(RgbaColor::WHITE);
-    let step = if light_ink {
-        -GHOST_STEP_DEEPER
-    } else {
-        GHOST_STEP_LIGHTER
-    };
-    hsla(tone_step(selected, accent, step))
-}
-
-#[derive(Clone)]
-pub enum GhostArt {
-    Folder {
-        id: gpui::SharedString,
-        side: f32,
-        palette: crate::sidebar::group_list::FolderPalette,
-    },
-    Mosaic(Vec<Vec<Favicon>>),
-    Panes(crate::sidebar::split_rules::GhostPanes),
-}
-
-fn ghost_icon(ghost: &Ghost, tile: bool) -> AnyElement {
-    match &ghost.art {
-        Some(GhostArt::Folder { id, side, palette }) => {
-            crate::sidebar::group_list::folder_art(id.clone(), false, *side, *palette)
-                .into_any_element()
-        }
-        Some(GhostArt::Mosaic(rows)) if tile => {
-            let cell = crate::sidebar::folders::MOSAIC_CELL;
-            div()
-                .size_full()
-                .flex()
-                .flex_col()
-                .justify_around()
-                .children(rows.iter().map(|row| {
-                    div()
-                        .flex()
-                        .items_center()
-                        .justify_around()
-                        .children(row.iter().map(|favicon| {
-                            div()
-                                .flex_none()
-                                .size(px(cell))
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .child(render_favicon(favicon, cell, &ghost.p))
-                        }))
-                }))
-                .into_any_element()
-        }
-        _ => render_favicon(&ghost.favicon, 16., &ghost.p),
-    }
-}
-
 #[derive(Clone)]
 pub struct Ghost {
     pub window: String,
@@ -4258,6 +4207,7 @@ pub struct Ghost {
     pub chip: Option<(f32, f32)>,
     pub lead: (f32, f32),
     pub container: Option<row_look::ContainerMark>,
+    pub rest: GhostRest,
 }
 
 pub struct GhostView {
@@ -4399,101 +4349,9 @@ impl Ghost {
             chip: None,
             lead: (0.0, 0.0),
             container: row_look::container_mark(c.state, tab),
+            rest: GhostRest::of(c, tab, kind),
         }
     }
-}
-
-pub fn ghost_face(
-    ghost: &Ghost,
-    w: f32,
-    h: f32,
-    radius: f32,
-    tile: bool,
-    lifted: f32,
-) -> gpui::Div {
-    let (dark_alpha, light_alpha, blur, y) = DRAG_GHOST_SHADOW;
-    let alpha = if ghost.p.dark {
-        dark_alpha
-    } else {
-        light_alpha
-    };
-    let panes = match &ghost.art {
-        Some(GhostArt::Panes(panes)) if !tile => Some(panes.clone()),
-        _ => None,
-    };
-    let labelled = !tile && panes.is_none();
-    div()
-        .debug_selector(move || {
-            if tile {
-                "drag-ghost-tile-face".into()
-            } else {
-                "drag-ghost-row-face".into()
-            }
-        })
-        .w(px(w))
-        .h(px(h))
-        .rounded(px(radius))
-        .shadow(vec![shadow(Hsla::black().opacity(alpha * lifted), y, blur)])
-        .child(
-            div()
-                .size_full()
-                .rounded(px(radius))
-                .when(tile, |d| d.continuous_corners())
-                .opacity(GHOST_OPACITY)
-                .bg(ghost.fill)
-                .border(px(DRAG_GHOST_BORDER))
-                .border_color(ghost.tokens.drag_border)
-                .flex()
-                .items_center()
-                .overflow_hidden()
-                .when(tile, |d| d.justify_center())
-                .when(labelled, |d| {
-                    d.pl(px(sidebar::ROW_CONTENT_LEFT))
-                        .pr(px(sidebar::ROW_TRAILING))
-                        .gap(px(row_look::SPACE_M))
-                })
-                .when_some(panes, |d, panes| {
-                    d.child(crate::sidebar::split_rules::ghost_pane_chips(
-                        &panes, ghost.ink, &ghost.p,
-                    ))
-                })
-                .when_some(ghost.container.filter(|_| labelled), |d, mark| {
-                    d.child(row_look::container_wash_inside_border(
-                        mark,
-                        radius,
-                        DRAG_GHOST_BORDER,
-                    ))
-                })
-                .when(tile || labelled, |d| d.child(ghost_icon(ghost, tile)))
-                .when(labelled, |d| {
-                    d.child(
-                        fade_label(ghost.title.clone(), ghost.ink, ghost.title_size)
-                            .weight(if ghost.kind == DragKind::Group {
-                                FontWeight::MEDIUM
-                            } else {
-                                FontWeight::NORMAL
-                            })
-                            .line_height(crate::primitives::tokens::line_height::PROSE_BODY),
-                    )
-                }),
-        )
-        .when(ghost.count > 1 && ghost.art.is_none(), |d| {
-            d.relative().child(ghost_count(ghost))
-        })
-}
-
-fn ghost_count(ghost: &Ghost) -> AnyElement {
-    let (top, right) = GHOST_BADGE_OFFSET;
-    div()
-        .absolute()
-        .top(px(top))
-        .right(px(right))
-        .debug_selector(|| "drag-ghost-count".into())
-        .child(
-            crate::primitives::controls::badge(ghost.count.to_string(), &ghost.p)
-                .tone(crate::primitives::controls::BadgeTone::Accent),
-        )
-        .into_any_element()
 }
 
 pub fn ghost_tile_face(
@@ -4716,6 +4574,15 @@ impl Render for GhostView {
         if moving || self.card.moving(now) {
             window.request_animation_frame();
         }
+        let face = (!page_hover.is_over() && pane.is_none()).then(|| GhostFace {
+            shift_x: look.shift_x.value(now),
+            shift_y: look.shift_y.value(now),
+            w: look.w.value(now),
+            h: look.h.value(now),
+            corner: look.corner.value(now),
+            tile: look.tile.value(now),
+        });
+        with_drag(&ghost.window, |s| s.grip.face = face);
         if page_hover.is_over() {
             let shown = self.card.progress(now).filter(|_| !page_hover.is_target());
             return div().children(shown.map(|progress| {
@@ -4742,6 +4609,7 @@ impl Render for GhostView {
                             look.corner.value(now),
                             tile_shown,
                             1.0,
+                            0.0,
                         ))
                 } else {
                     crate::content::drag_card::drag_card(&ghost.card, frame)
@@ -4766,6 +4634,7 @@ impl Render for GhostView {
                 look.corner.value(now),
                 tile_shown,
                 1.0 - pane_shown,
+                0.0,
             ));
         let origin_x = pointer.map(|p| points(p.x - grab.x));
         let clip = match (origin_x, sidebar_px, pane) {
@@ -4812,8 +4681,45 @@ pub fn edge_fade(edge: Edge) -> Vec<(f32, f32)> {
     }
 }
 
+fn edge_glow_shown(window: &str, held: Option<Edge>) -> Option<(Edge, f32, bool)> {
+    use crate::primitives::tokens::{Curve, Tween};
+    let now = crate::sidebar::motion_clock::now();
+    let still = crate::sidebar::motion_clock::still();
+    EDGE_GLOWS.with_borrow_mut(|glows| {
+        let (edge, fade) = match (held, glows.get_mut(window)) {
+            (Some(edge), Some(entry)) => {
+                entry.0 = edge;
+                entry
+            }
+            (Some(edge), None) => glows
+                .entry(window.to_owned())
+                .or_insert((edge, Tween::at(0.0))),
+            (None, Some(entry)) => entry,
+            (None, None) => return None,
+        };
+        let to = if held.is_some() { 1.0 } else { 0.0 };
+        if still {
+            fade.jump(to);
+        } else {
+            fade.retarget(
+                to,
+                crate::primitives::tokens::duration::fast(),
+                Curve::Fade,
+                now,
+            );
+        }
+        let (edge, shown, moving) = (*edge, fade.value(now), fade.running(now));
+        if held.is_none() && !moving {
+            glows.remove(window);
+            return None;
+        }
+        Some((edge, shown, moving))
+    })
+}
+
 pub fn edge_glow(c: &Chrome) -> Option<AnyElement> {
-    let edge = with_drag(c.window.id.as_str(), |s| s.profiles.edge.edge())?;
+    let held = with_drag(c.window.id.as_str(), |s| s.profiles.edge.edge());
+    let (edge, shown, moving) = edge_glow_shown(c.window.id.as_str(), held)?;
     let rect = c.layout.shown_sidebar()?;
     let color = row_look::tokens_of(c).edge_glow;
     let fade = edge_fade(edge);
@@ -4831,15 +4737,12 @@ pub fn edge_glow(c: &Chrome) -> Option<AnyElement> {
                         .w(px(EDGE_GLOW_WIDTH))
                         .h(px(rect.h))
                         .relative()
+                        .opacity(shown)
                         .child(
                             crate::primitives::gradient_fill::gradient_fill(color, &EDGE_GLOW_FILL)
                                 .fade(&fade),
                         )
-                        .with_animation(
-                            "edge-glow",
-                            gpui::Animation::new(Duration::from_millis(180)),
-                            |d, t| d.opacity(t),
-                        ),
+                        .when(moving, |d| d.child(crate::sidebar::tab_row::frame_pump())),
                 ),
         )
         .with_priority(1)

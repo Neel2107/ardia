@@ -560,7 +560,8 @@ impl Browser {
             let now = self.bounds(cx, "new-tab-row");
             let moving = crate::sidebar::list_motion::in_motion(&window)
                 || crate::sidebar::drag_motion::busy(&window)
-                || crate::sidebar::pager::paging(&window);
+                || crate::sidebar::pager::paging(&window)
+                || crate::sidebar::pinned_grid::reflow::in_motion(&window);
             still = if now == last && !moving { still + 1 } else { 0 };
             last = now;
         }

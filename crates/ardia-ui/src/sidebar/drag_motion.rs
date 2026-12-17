@@ -520,6 +520,7 @@ pub struct RowRoom {
 #[derive(Clone)]
 pub struct Landing {
     pub ghost: Rc<crate::sidebar::drag::Ghost>,
+    pub face: Option<crate::sidebar::drag::GhostFace>,
     pub from: Point<f32>,
     pub to: Point<f32>,
     pub since: Instant,
@@ -822,6 +823,7 @@ pub fn landing_ghost(window: &str) -> Option<AnyElement> {
     })
     .flatten()?;
     let at = landing.at(p);
+    let shape = crate::sidebar::drag::GhostFace::landing(landing.face, &landing.ghost, p);
     Some(
         deferred(
             anchored()
@@ -831,11 +833,12 @@ pub fn landing_ghost(window: &str) -> Option<AnyElement> {
                     div()
                         .child(crate::sidebar::drag::ghost_face(
                             &landing.ghost,
-                            landing.ghost.row_width,
-                            sidebar::row_height(),
-                            crate::sidebar::row_look::chrome_radius(),
-                            false,
+                            shape.w,
+                            shape.h,
+                            shape.corner,
+                            shape.tile > 0.5,
                             1.0,
+                            p,
                         ))
                         .child(crate::sidebar::tab_row::frame_pump()),
                 ),
