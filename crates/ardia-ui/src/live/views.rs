@@ -3,7 +3,8 @@ use std::time::Duration;
 use ardia_state::live::LiveState;
 use ardia_state::tabs::Tab;
 use ardia_state::{Action, TabId, WindowId};
-use ardia_theme::tokens::{capsule, pill_height};
+use ardia_theme::motion::{duration, ease};
+use ardia_theme::tokens::{capsule, opacity, pill_height};
 use chrono::{Local, TimeZone, Timelike};
 use gpui::{
     Animation, AnimationExt, AnyElement, FontWeight, Hsla, IntoElement, ParentElement,
@@ -14,9 +15,13 @@ use crate::host::UiHost;
 use crate::icon_picker::symbols::{SymbolWeight, symbol};
 use crate::look::Palette;
 use crate::msg::{Emit, Msg};
-use crate::primitives::controls::{ButtonKind, CloseButton, IconButton, PushButton, action_chip};
+use crate::primitives::controls::{
+    Badge, BadgeTone, ButtonKind, CloseButton, IconButton, PushButton, action_chip,
+};
 use crate::primitives::icons::Icon;
+use crate::primitives::shapes::{Avatar, avatar};
 use crate::primitives::tokens::radius;
+use crate::primitives::tokens::typography::TextRole;
 use crate::scale::px;
 use crate::window::layout::{ChromeLayout, Rect};
 
@@ -33,8 +38,8 @@ pub const JOINABLE_BEFORE_MS: i64 = 10 * 60_000;
 pub const ALL_DAY_ROW: f32 = 22.0;
 pub const EVENT_BAR: f32 = 3.0;
 pub const BADGE_BOTTOM: f32 = -5.0;
-pub const BADGE_SPRING_MS: u64 = 300;
-pub const ALERT_APPEAR_MS: u64 = 300;
+pub const BADGE_SPRING: Duration = duration::SLOWER;
+pub const ALERT_APPEAR: Duration = duration::SLOWER;
 
 pub fn clock_time(ms: i64) -> String {
     match Local.timestamp_millis_opt(ms).single() {
@@ -140,21 +145,11 @@ fn person(
     div()
         .flex_none()
         .when(!first, |d| d.ml(px(-AVATAR_SIZE * 0.35)))
-        .rounded_full()
-        .border(px(1.5))
-        .border_color(p.popover_fill)
         .child(
-            div()
-                .size(px(AVATAR_SIZE))
-                .rounded_full()
-                .bg(colors.avatar_fill)
-                .flex()
-                .items_center()
-                .justify_center()
-                .text_size(px(AVATAR_SIZE * tokens::AVATAR_SCALE))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(p.text)
-                .child(initials(name)),
+            Avatar::new(initials(name), p)
+                .side(AVATAR_SIZE + 2.0 * avatar::STACK_RING)
+                .fill(colors.avatar_fill)
+                .ring(avatar::STACK_RING, p.popover_fill),
         )
         .into_any_element()
 }
@@ -233,9 +228,8 @@ pub fn calendar_preview(
         .mb(px(space::M))
         .mt(px(-space::XXS))
         .child(
-            div()
-                .text_size(px(crate::primitives::tokens::type_size::body()))
-                .font_weight(FontWeight::SEMIBOLD)
+            TextRole::Label
+                .apply(div())
                 .text_color(p.text)
                 .child(crate::i18n::t("Today")),
         )
@@ -263,7 +257,7 @@ pub fn calendar_preview(
                             ardia_theme::motion::CALENDAR_REFRESH_PERIOD_MS,
                         ))
                         .repeat(),
-                        |d, t| d.opacity(0.6 + 0.4 * (1.0 - t)),
+                        |d, t| d.opacity(1.0 - opacity::DIMMED * t),
                     )
                     .into_any_element()
             } else {
@@ -271,8 +265,8 @@ pub fn calendar_preview(
             })
         });
     let note = |text: String| {
-        div()
-            .text_size(px(crate::primitives::tokens::type_size::small()))
+        TextRole::Supporting
+            .apply(div())
             .line_height(px(crate::primitives::tokens::line_height::body()))
             .text_color(p.text_secondary)
             .child(text)
@@ -291,8 +285,8 @@ pub fn calendar_preview(
         PreviewBody::SignIn { blocked: false } => div()
             .py(px(space::XS))
             .child(
-                div()
-                    .text_size(px(crate::primitives::tokens::type_size::small()))
+                TextRole::Supporting
+                    .apply(div())
                     .line_height(px(crate::primitives::tokens::line_height::body()))
                     .text_color(p.text_secondary)
                     .child(if view.requesting {
@@ -347,7 +341,7 @@ pub fn calendar_preview(
                             .flex()
                             .flex_col()
                             .gap(px(space::XXS))
-                            .child(div().truncate().text_size(px(crate::primitives::tokens::type_size::body())).font_weight(FontWeight::MEDIUM).text_color(p.text).child(super::alert_title(e).to_owned()))
+                            .child(TextRole::BodyEmphasis.apply(div()).truncate().text_color(p.text).child(super::alert_title(e).to_owned()))
                             .child(
                                 div()
                                     .truncate()
@@ -387,7 +381,7 @@ pub fn calendar_preview(
                                 )),
                         )
                     });
-                div().when(e.end <= now, |d| d.opacity(0.5)).child(row)
+                div().when(e.end <= now, |d| d.opacity(opacity::HALF)).child(row)
             }))
             .into_any_element(),
     };
@@ -448,25 +442,15 @@ pub(crate) fn next_meeting_badge(p: &Palette, text: &str, key: &str) -> AnyEleme
         .flex()
         .justify_center()
         .child(
-            div()
-                .h(px(14.))
-                .px(px(space::XS))
-                .rounded(px(ardia_theme::tokens::capsule(14.)))
-                .bg(fill)
-                .border(px(1.))
-                .border_color(colors.badge_ring)
-                .flex()
-                .items_center()
-                .text_size(px(crate::primitives::tokens::type_size::badge()))
-                .font_weight(FontWeight::BOLD)
-                .text_color(ink)
-                .child(text.to_owned()),
+            Badge::new(text.to_owned(), p)
+                .small()
+                .tone(BadgeTone::Custom { fill, ink })
+                .ring(colors.badge_ring),
         )
         .opacity_group()
         .with_animation(
             SharedString::from(format!("meeting-badge:{key}")),
-            Animation::new(Duration::from_millis(BADGE_SPRING_MS))
-                .with_easing(|t| ardia_theme::motion::ease_out_cubic(f64::from(t)) as f32),
+            Animation::new(BADGE_SPRING).with_easing(ease::out_cubic),
             |d, t| d.opacity(t),
         )
         .into_any_element()
@@ -483,10 +467,9 @@ pub fn meeting_time_label(
     let countdown = meeting_countdown(end, now);
     let label = countdown.label?;
     Some(
-        div()
+        TextRole::CaptionStrong
+            .apply(div())
             .mr(px(space::XS))
-            .text_size(px(crate::primitives::tokens::type_size::caption()))
-            .font_weight(FontWeight::SEMIBOLD)
             .text_color(if countdown.urgent {
                 p.destructive
             } else {
@@ -655,13 +638,12 @@ pub fn meeting_alert(
                             .bg(hex_color(&event.color)),
                     )
                     .child(
-                        div()
+                        TextRole::CaptionEmphasis
+                            .apply(div())
                             .flex_1()
                             .min_w_0()
                             .truncate()
                             .flex()
-                            .text_size(px(crate::primitives::tokens::type_size::caption()))
-                            .font_weight(FontWeight::MEDIUM)
                             .text_color(if running {
                                 p.destructive
                             } else {
@@ -688,10 +670,8 @@ pub fn meeting_alert(
                     .flex_col()
                     .gap(px(space::XXS))
                     .child(
-                        div()
-                            .text_size(px(crate::primitives::tokens::type_size::title()))
-                            .line_height(px(crate::primitives::tokens::line_height::title()))
-                            .font_weight(FontWeight::SEMIBOLD)
+                        TextRole::Title
+                            .apply(div())
                             .text_color(p.text)
                             .line_clamp(2)
                             .child(super::alert_title(&event).to_owned()),
@@ -729,8 +709,7 @@ pub fn meeting_alert(
             .opacity_group()
             .with_animation(
                 SharedString::from(format!("meeting-alert:{}", event.occurrence)),
-                Animation::new(Duration::from_millis(ALERT_APPEAR_MS))
-                    .with_easing(|t| ardia_theme::motion::ease_out_cubic(f64::from(t)) as f32),
+                Animation::new(ALERT_APPEAR).with_easing(ease::out_cubic),
                 move |d, t| d.opacity(t).top(px(origin.1 - 10.0 * (1.0 - t))),
             )
             .into_any_element(),

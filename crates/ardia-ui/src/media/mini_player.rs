@@ -5,11 +5,12 @@ use std::time::{Duration, Instant};
 
 use ardia_state::TabId;
 use ardia_state::tabs::Tab;
+use ardia_theme::motion::duration;
 use ardia_theme::tokens::{TypeSize, icon_button, radius};
 use gpui::{
     AnyElement, App, Bounds, FontWeight, Hsla, InteractiveElement, IntoElement, MouseButton,
-    MouseMoveEvent, MouseUpEvent, ObjectFit, ParentElement, Pixels, StatefulInteractiveElement,
-    Styled, StyledImage, Window, canvas, div, img, prelude::*, relative,
+    MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, StatefulInteractiveElement, Styled,
+    Window, canvas, div, prelude::*, relative,
 };
 
 use crate::host::{HostCommand, UiHost};
@@ -18,12 +19,11 @@ use crate::look::Palette;
 use crate::media::marquee::marquee;
 use crate::media::session::{MediaAction, Session, format_time, transport_icons};
 use crate::media::volume::{PillLook, VolumePill, pill_openness, prune_pills};
-use crate::primitives::controls::{IconButton, Slider, progress_bar, tooltip};
+use crate::primitives::controls::{ArtworkButton, ArtworkTile, IconButton, Slider, progress_bar};
 use crate::primitives::favicon::render_favicon;
 use crate::primitives::icons::Icon;
 
 use crate::primitives::tokens::space;
-use crate::primitives::{hover_fill::pressed_scale, tokens::press_scale};
 use crate::scale::px;
 use crate::sidebar::motion_clock;
 use crate::window::chrome::Chrome;
@@ -35,12 +35,10 @@ const ART: f32 = 56.0;
 const TEXT_X: f32 = INSET + ART + space::L;
 const CONTROLS_WIDTH: f32 = 88.0;
 const HOVER_SEGMENTS: f32 = 40.0;
-const ART_FADE_MS: f32 = 150.0;
+const ART_FADE_MS: f32 = duration::ms(duration::BASE);
 const MIN_SECOND_TICK_MS: u64 = 100;
 const MAX_SECOND_TICK_MS: u64 = 1000;
-const SECOND_BOUNDARY_MARGIN_MS: u64 = 15;
-pub const ART_HOVER_SCRIM: ardia_theme::RgbaColor =
-    ardia_theme::tokens::media::BACKDROP.with_alpha(0.5);
+const SECOND_BOUNDARY_GUARD_MS: u64 = 15;
 const SEEK_TOP: f32 = 49.0;
 const SEEK_GAP: f32 = ardia_theme::tokens::space::XS;
 const SMALL_BUTTON: f32 = icon_button::XS.box_size;
@@ -83,7 +81,7 @@ fn tick_after(media_seconds: f64, rate: f64) -> u64 {
         .ceil()
         .clamp(0.0, MAX_SECOND_TICK_MS as f64) as u64;
     wall_ms
-        .saturating_add(SECOND_BOUNDARY_MARGIN_MS)
+        .saturating_add(SECOND_BOUNDARY_GUARD_MS)
         .max(MIN_SECOND_TICK_MS)
 }
 
@@ -842,77 +840,49 @@ fn album_art(
         .as_deref()
         .filter(|_| art.is_some())
         .map(art_fade);
-    let group = gpui::SharedString::from(format!("mini-art:{}", tab.id));
     let is_muted = muted(c, tab);
     let unmute_host = Arc::clone(c.host);
     let unmute_tab = tab.clone();
-    let artwork_button = crate::primitives::controls::PushButton::surface(
-        gpui::SharedString::from(format!("mini-art-button:{}", tab.id)),
-        "Back to Tab",
-        move |_, window, cx| {
-            on_back(window, cx);
-        },
+    let face = ArtworkTile::new(
+        gpui::SharedString::from(format!("mini-art-face:{}", tab.id)),
+        ART,
+        radius::control(),
+        c.p,
     );
+    let face = match art {
+        Some(image) => face
+            .image(image)
+            .image_opacity(fade.unwrap_or(1.0))
+            .overlay(animating(fade.is_some_and(|f| f < 1.0))),
+        None => face
+            .fallback(render_favicon(&c.favicon(tab), 24.0, c.p))
+            .dim_fallback(),
+    };
     div()
         .absolute()
         .left(px(INSET))
         .top(px(INSET))
         .size(px(ART))
         .child(
-            artwork_button
-                .debug_selector(|| "mini-player-art".into())
-                .group(group.clone())
-                .size(px(ART))
-                .rounded(px(radius::control()))
-                .overflow_hidden()
-                .bg(c.p.control)
-                .flex()
-                .items_center()
-                .justify_center()
-                .cursor_pointer()
-                .active(|s| pressed_scale(s, press_scale::CONTROL))
-                .tooltip(tooltip("Back to Tab".into(), c.p))
-                .map(|this| match art {
-                    Some(image) => this.child(animating(fade.is_some_and(|f| f < 1.0))).child(
-                        img(image)
-                            .absolute()
-                            .left_0()
-                            .top_0()
-                            .size(px(ART))
-                            .rounded(px(radius::control()))
-                            .object_fit(ObjectFit::Cover)
-                            .opacity(fade.unwrap_or(1.0)),
-                    ),
-                    None => this.child(div().opacity(0.5).child(render_favicon(
-                        &c.favicon(tab),
-                        24.0,
-                        c.p,
-                    ))),
-                })
-                .child(
-                    div()
-                        .absolute()
-                        .left_0()
-                        .top_0()
-                        .size(px(ART))
-                        .rounded(px(radius::control()))
-                        .bg(crate::primitives::theme_bridge::hsla(ART_HOVER_SCRIM))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .opacity(0.0)
-                        .group_hover(group, |s| s.opacity(1.0))
-                        .child(symbol(
-                            c.host.as_ref(),
-                            "arrow.up.left",
-                            16.0,
-                            22.0,
-                            SymbolWeight::Semibold,
-                            crate::primitives::theme_bridge::hsla(
-                                ardia_theme::tokens::media::FOREGROUND,
-                            ),
-                        )),
-                ),
+            ArtworkButton::tile(
+                gpui::SharedString::from(format!("mini-art-button:{}", tab.id)),
+                "Back to Tab",
+                ART,
+                radius::control(),
+                c.p,
+            )
+            .selector("mini-player-art")
+            .tooltip("Back to Tab")
+            .child(face)
+            .reveal(symbol(
+                c.host.as_ref(),
+                "arrow.up.left",
+                16.0,
+                22.0,
+                SymbolWeight::Semibold,
+                crate::primitives::theme_bridge::hsla(ardia_theme::tokens::media::FOREGROUND),
+            ))
+            .on_click(move |_, window, cx| on_back(window, cx)),
         )
         .when(is_muted, |this| {
             this.child(

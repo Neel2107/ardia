@@ -465,6 +465,7 @@ pub fn card_surface<E: Styled>(element: E, tone: CardTone, p: &Palette) -> E {
         .shadow(card_shadows(p))
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HoverCardLayout {
     Row,
     Column,
@@ -476,8 +477,18 @@ pub fn animated_hover_card(
     scale: f32,
     opacity: f32,
 ) -> gpui::Div {
+    hover_card_frame(div(), p, layout, scale, opacity)
+}
+
+pub fn hover_card_frame<E: Styled>(
+    element: E,
+    p: &Palette,
+    layout: HoverCardLayout,
+    scale: f32,
+    opacity: f32,
+) -> E {
     use ardia_theme::tokens::space;
-    let card = hover_card(p)
+    let card = card_surface(element.rounded(px(radius::card())), CardTone::Neutral, p)
         .relative()
         .scale(scale)
         .opacity(opacity)

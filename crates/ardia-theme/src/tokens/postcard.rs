@@ -10,7 +10,6 @@ pub const STAMP_LABEL: RgbaColor = INK.with_alpha(0x80 as f32 / 255.);
 pub const ITEM_BODY: RgbaColor = INK.with_alpha(0x99 as f32 / 255.);
 pub const SUMMARY: RgbaColor = INK.with_alpha(0xB3 as f32 / 255.);
 pub const ART_DARK: RgbaColor = RgbaColor::hex(0x10121A);
-pub const SHADOW: RgbaColor = RgbaColor::black(0.3);
 pub const DETAIL_RADIUS: f32 = 6.;
 
 pub const fn backdrop(dark: bool) -> RgbaColor {

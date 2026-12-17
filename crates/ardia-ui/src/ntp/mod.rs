@@ -23,6 +23,7 @@ use gpui::{
 };
 
 use crate::primitives::icons::{Icon, icon};
+use crate::primitives::tokens::typography::TextRole;
 use crate::window::chrome::Chrome;
 use crate::window::layout::Rect;
 
@@ -400,13 +401,13 @@ fn incognito_heading(c: &Chrome, bar: Rect) -> AnyElement {
                 ),
         )
         .child(
-            div()
+            TextRole::Body
+                .apply(div())
                 .debug_selector(|| "ntp-incognito-blurb".into())
                 .flex_none()
                 .w_full()
                 .max_w(px(HEADING_BLURB_WIDTH))
                 .text_center()
-                .text_size(px(crate::primitives::tokens::type_size::body()))
                 .line_height(px(crate::primitives::tokens::line_height::PROSE_BODY))
                 .text_color(c.p.text_secondary)
                 .child(INCOGNITO_BLURB),

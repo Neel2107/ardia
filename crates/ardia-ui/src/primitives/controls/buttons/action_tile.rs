@@ -2,6 +2,72 @@ use super::*;
 use crate::primitives::tokens::{line_height, type_size};
 
 pub const ACTION_TILE_CAPTION_RISE: f32 = 1.0;
+pub const ACTION_TILE_GROUP: &str = "action-tile";
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TileLift {
+    pub hover: f32,
+    pub pressed: f32,
+}
+
+pub const CARD_LIFT: TileLift = TileLift {
+    hover: 1.02,
+    pressed: 0.98,
+};
+
+impl TileLift {
+    pub fn target(self, hovered: bool, pressed: bool) -> f32 {
+        if pressed {
+            self.pressed
+        } else if hovered {
+            self.hover
+        } else {
+            1.0
+        }
+    }
+}
+
+struct LiftState {
+    target: f32,
+    spring: crate::primitives::hover_fill::ScaleSpring,
+}
+
+fn lift_scale(
+    id: &ElementId,
+    lift: TileLift,
+    shown: Interaction,
+    window: &mut Window,
+    cx: &mut App,
+) -> f32 {
+    use crate::primitives::hover_fill::{ScaleSpring, press_motion};
+    if cx.reduce_motion() {
+        return 1.0;
+    }
+    let key = ElementId::NamedChild(Arc::new(id.clone()), "lift".into());
+    let state = window.use_keyed_state(key, cx, |_, _| LiftState {
+        target: 1.0,
+        spring: ScaleSpring::at(1.0),
+    });
+    let target = lift.target(shown.hovered, shown.pressed);
+    let now = crate::sidebar::motion_clock::now();
+    let (value, moving) = state.update(cx, |state, _| {
+        if state.target != target {
+            state.target = target;
+            state.spring.start(
+                target,
+                crate::primitives::tokens::SNAPPY,
+                press_motion::STILL_REST,
+                false,
+                now,
+            );
+        }
+        (state.spring.value(now), state.spring.running(now))
+    });
+    if moving {
+        window.request_animation_frame();
+    }
+    value
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ActionTileSize {
@@ -106,9 +172,19 @@ pub struct ActionTile {
     ink: Option<Hsla>,
     tip: Option<SharedString>,
     selector: Option<SharedString>,
+    card: Option<TileCard>,
     p: Palette,
     on_click: Option<ClickHandler>,
     on_context_menu: Option<ClickHandler>,
+}
+
+struct TileCard {
+    layout: HoverCardLayout,
+    width: f32,
+    height: f32,
+    lift: Option<TileLift>,
+    leaving: Option<(f32, f32)>,
+    children: Vec<AnyElement>,
 }
 
 impl ActionTile {
@@ -125,10 +201,52 @@ impl ActionTile {
             state: ActionTileState::default(),
             ink: None,
             selector: None,
+            card: None,
             p: *p,
             on_click: None,
             on_context_menu: None,
         }
+    }
+
+    pub fn card(
+        id: impl Into<ElementId>,
+        label: impl Into<SharedString>,
+        layout: HoverCardLayout,
+        (width, height): (f32, f32),
+        p: &Palette,
+    ) -> Self {
+        let mut tile = ActionTile::new(id, label, p);
+        tile.tip = None;
+        tile.card = Some(TileCard {
+            layout,
+            width,
+            height,
+            lift: None,
+            leaving: None,
+            children: Vec::new(),
+        });
+        tile
+    }
+
+    pub fn lift(mut self, lift: TileLift) -> Self {
+        if let Some(card) = self.card.as_mut() {
+            card.lift = Some(lift);
+        }
+        self
+    }
+
+    pub fn leaving(mut self, scale: f32, opacity: f32) -> Self {
+        if let Some(card) = self.card.as_mut() {
+            card.leaving = Some((scale, opacity));
+        }
+        self
+    }
+
+    pub fn child(mut self, child: impl IntoElement) -> Self {
+        if let Some(card) = self.card.as_mut() {
+            card.children.push(child.into_any_element());
+        }
+        self
     }
 
     pub fn inline(mut self) -> Self {
@@ -286,8 +404,57 @@ impl ActionTile {
     }
 }
 
+impl ActionTile {
+    fn render_card(mut self, card: TileCard, window: &mut Window, cx: &mut App) -> Stateful<Div> {
+        let p = self.p;
+        let corner = radius::card();
+        let handler = self.on_click.take();
+        let Pressable {
+            element,
+            shown,
+            focused,
+        } = interactive(
+            self.id.clone(),
+            None,
+            handler.is_some(),
+            window,
+            cx,
+            |hovered, pressed| hovered || pressed,
+            true,
+        );
+        let lifted = card
+            .lift
+            .map(|lift| lift_scale(&self.id, lift, shown, window, cx));
+        let (scale, opacity) = match card.leaving {
+            Some(leaving) => leaving,
+            None => (lifted.unwrap_or(1.0), 1.0),
+        };
+        let interactive_tile = handler.is_some();
+        let name = self
+            .accessible_name
+            .take()
+            .unwrap_or_else(|| self.label.clone());
+        let base = clicks(element, handler, Some(name))
+            .when_some(self.selector.take(), |this, name| {
+                this.debug_selector(move || name.to_string())
+            })
+            .group(ACTION_TILE_GROUP);
+        hover_card_frame(base, &p, card.layout, scale, opacity)
+            .w(px(card.width))
+            .h(px(card.height))
+            .when(interactive_tile, |this| this.cursor_pointer())
+            .children(card.children)
+            .when(focused, |this| {
+                this.child(focus_ring(p.form_accent, corner, false))
+            })
+    }
+}
+
 impl RenderOnce for ActionTile {
     fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        if let Some(card) = self.card.take() {
+            return self.render_card(card, window, cx);
+        }
         let look = self.look();
         let p = self.p;
         let corner = self.size.corner();

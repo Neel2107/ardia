@@ -51,9 +51,6 @@ pub fn github_fix_error_msg(
 use std::collections::{BTreeSet, HashMap};
 
 pub mod tokens {
-    pub const MERGED_DARK: u32 = 0xA371_F7FF;
-    pub const MERGED_LIGHT: u32 = 0x8250_DFFF;
-    pub const AVATAR_SCALE: f32 = 0.42;
     pub const ALERT_WIDTH: f32 = 300.0;
     pub const ALERT_EDGE: f32 = ardia_theme::tokens::space::M;
     pub const ALERT_RADIUS: f32 = ardia_theme::tokens::radius::PANEL;

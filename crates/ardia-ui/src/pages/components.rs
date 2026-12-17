@@ -1,3 +1,4 @@
+mod artwork;
 mod buttons;
 mod calibration;
 mod colors;
