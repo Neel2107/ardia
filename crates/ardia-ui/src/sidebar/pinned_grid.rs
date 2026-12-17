@@ -1566,7 +1566,8 @@ mod tests {
     fn tiles_and_hover_card_buttons_share_the_classic_fill_and_the_quiet_minimalism_fill() {
         for appearance in [gpui::WindowAppearance::Dark, gpui::WindowAppearance::Light] {
             let p = palette(appearance);
-            let tokens = row_look::sidebar_tokens(p.dark, false);
+            let tokens =
+                row_look::SidebarTokens::from(ardia_theme::tokens::sidebar_roles(p.dark, false));
             let classic = tile_ink_of(&p, &tokens, false);
             assert_eq!(
                 classic,

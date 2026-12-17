@@ -34,7 +34,6 @@
     "crates/ardia-ui/src/sidebar/header.rs": 1,
     "crates/ardia-ui/src/sidebar/pinned_grid.rs": 4,
     "crates/ardia-ui/src/sidebar/pinned_split.rs": 1,
-    "crates/ardia-ui/src/sidebar/row_look.rs": 26,
     "crates/ardia-ui/src/sidebar/tab_row.rs": 1,
     "crates/ardia-ui/src/sidebar/tab_strip.rs": 2,
     "crates/ardia-ui/src/sidebar/tab_switcher/deck.rs": 2,

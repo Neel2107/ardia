@@ -42,7 +42,7 @@ no-raw-alpha-const crates/ardia-ui/src/sidebar/away_title.rs 1 S3b moves these o
 no-raw-alpha-const crates/ardia-ui/src/sidebar/completed_footer.rs 1 S3b moves these onto the opacity scale and wash roles added by S0
 no-raw-alpha-const crates/ardia-ui/src/sidebar/drag.rs 1 S3b moves these onto the opacity scale and wash roles added by S0
 no-raw-alpha-const crates/ardia-ui/src/sidebar/pinned_grid.rs 1 S3b moves these onto the opacity scale and wash roles added by S0
-no-raw-alpha-const crates/ardia-ui/src/sidebar/row_look.rs 4 S3a moves these onto the opacity scale and wash roles added by S0
+no-raw-alpha-const crates/ardia-ui/src/sidebar/row_look.rs 3 S3a moves these onto the opacity scale and wash roles added by S0
 no-raw-alpha-const crates/ardia-ui/src/sidebar/strip_layout.rs 2 S3b moves these onto the opacity scale and wash roles added by S0
 no-raw-alpha-const crates/ardia-ui/src/site/parts.rs 1 S8b moves these onto the opacity scale and wash roles added by S0
 no-raw-alpha-const crates/ardia-ui/src/window/capture/overlay.rs 1 S6 moves these onto the opacity scale and wash roles added by S0

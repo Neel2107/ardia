@@ -429,7 +429,9 @@ fn next_meeting_colors(p: &Palette, text: &str) -> (Hsla, Hsla) {
         )
     } else {
         (
-            crate::sidebar::row_look::sidebar_tokens(p.dark, true).badge,
+            crate::primitives::theme_bridge::hsla(
+                ardia_theme::tokens::sidebar_roles(p.dark, true).badge,
+            ),
             p.on_go,
         )
     }
