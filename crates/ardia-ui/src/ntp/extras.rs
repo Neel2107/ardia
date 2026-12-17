@@ -707,7 +707,7 @@ fn postage_stamp(accent: RgbaColor) -> AnyElement {
                 .flex()
                 .items_center()
                 .justify_center()
-                .text_size(px(9. * scale))
+                .text_size(px(crate::primitives::tokens::type_size::badge() * scale))
                 .font_weight(FontWeight::BOLD)
                 .text_color(label)
                 .rotate(gpui::radians(STAMP_TILT.to_radians()))
