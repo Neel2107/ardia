@@ -40,6 +40,19 @@ pub enum ListRowDensity {
     Regular,
     Panel,
     Card,
+    Option,
+}
+
+pub mod option_row {
+    use crate::primitives::tokens::{radius, space};
+
+    pub const PAD_X: f32 = space::L;
+    pub const PAD_Y: f32 = space::M;
+    pub const GAP: f32 = space::ML;
+
+    pub fn corner() -> f32 {
+        radius::control()
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -245,6 +258,10 @@ impl ListRow {
                 .px(px(panel::ROW_PADDING))
                 .gap(px(panel::ICON_GAP)),
             ListRowDensity::Card => self.p(px(space::M)),
+            ListRowDensity::Option => self
+                .corner(option_row::corner())
+                .padding(option_row::PAD_X, option_row::PAD_Y)
+                .gap(px(option_row::GAP)),
         }
     }
 
@@ -494,6 +511,35 @@ pub fn group(p: &Palette, rows: impl IntoIterator<Item = AnyElement>) -> gpui::D
     }))
 }
 
+pub fn group_box(p: &Palette) -> gpui::Div {
+    group_surface(p, radius::card())
+}
+
+pub fn group_well(p: &Palette) -> gpui::Div {
+    group_surface(p, radius::control())
+}
+
+fn group_surface(p: &Palette, corner: f32) -> gpui::Div {
+    div()
+        .rounded(px(corner))
+        .bg(p.group_fill)
+        .border(px(THICK_HAIRLINE))
+        .border_color(p.group_border)
+}
+
+pub fn empty_line(text: impl Into<SharedString>, p: &Palette) -> gpui::Div {
+    div()
+        .debug_selector(|| "empty-line".into())
+        .h(px(panel::ROW_HEIGHT))
+        .px(px(panel::INSET))
+        .flex()
+        .items_center()
+        .text_size(px(type_size::body()))
+        .line_height(px(line_height::body()))
+        .text_color(p.text_secondary)
+        .child(crate::i18n::shared(text.into()))
+}
+
 pub fn empty_state(
     glyph: Icon,
     title: impl Into<SharedString>,
@@ -601,6 +647,48 @@ mod tests {
         p.glass = true;
         let glass_row = ListRow::new("sheet-row", &p).in_sheet(true, false);
         assert_eq!(glass_row.corners, RowCorners::uniform(radius::control()));
+    }
+
+    #[test]
+    fn option_rows_take_the_option_padding_gap_and_corners() {
+        let state = crate::mock::fresh_state();
+        let p = crate::look::Look::new(&state, "missing", gpui::WindowAppearance::Dark).p;
+        let mut row = ListRow::new("option", &p).density(ListRowDensity::Option);
+        assert_eq!(row.corners, RowCorners::uniform(radius::control()));
+        assert_eq!(row.density, ListRowDensity::Option);
+        let style = row.style();
+        let length = |value: f32| Some(gpui::DefiniteLength::from(px(value)));
+        assert_eq!(style.padding.left, length(option_row::PAD_X));
+        assert_eq!(style.padding.right, length(option_row::PAD_X));
+        assert_eq!(style.padding.top, length(option_row::PAD_Y));
+        assert_eq!(style.padding.bottom, length(option_row::PAD_Y));
+        assert_eq!(
+            (option_row::PAD_X, option_row::PAD_Y, option_row::GAP),
+            (space::L, space::M, space::ML)
+        );
+    }
+
+    #[test]
+    fn group_boxes_and_empty_lines_draw_from_the_group_roles() {
+        let state = crate::mock::fresh_state();
+        for appearance in [gpui::WindowAppearance::Dark, gpui::WindowAppearance::Light] {
+            let p = crate::look::Look::new(&state, "missing", appearance).p;
+            for (mut surface, corner) in [
+                (group_box(&p), radius::card()),
+                (group_well(&p), radius::control()),
+            ] {
+                let style = surface.style();
+                assert_eq!(style.background, Some(p.group_fill.into()));
+                assert_eq!(style.border_color, Some(p.group_border));
+                assert_eq!(style.border_widths.top, Some(px(THICK_HAIRLINE).into()));
+                assert_eq!(style.corner_radii.top_left, Some(px(corner).into()));
+            }
+            let mut line = empty_line("No downloads yet", &p);
+            let style = line.style();
+            assert_eq!(style.size.height, Some(px(panel::ROW_HEIGHT).into()));
+            assert_eq!(style.text.color, Some(p.text_secondary));
+            assert_eq!(style.text.font_size, Some(px(type_size::body()).into()));
+        }
     }
 
     #[test]
