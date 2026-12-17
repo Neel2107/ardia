@@ -103,6 +103,13 @@ pub fn single_line(text: SharedString) -> SharedString {
     SharedString::from(parts.join(" "))
 }
 
+pub fn without_orphan(text: &str) -> String {
+    match text.trim_end().rsplit_once(' ') {
+        Some((head, last)) if head.contains(' ') => format!("{head}\u{a0}{last}"),
+        _ => text.to_owned(),
+    }
+}
+
 pub fn ceil_to_pixel_grid(width: Pixels, scale: f32) -> Pixels {
     let scale = if scale > 0.0 { scale } else { 1.0 };
     gpui::px((f32::from(width) * scale).ceil() / scale)
@@ -269,6 +276,16 @@ mod tests {
         assert_eq!(fade_length(200.0, TITLE_FADE), 24.0);
         assert_eq!(fade_length(10.0, TITLE_FADE), 10.0);
         assert_eq!(fade_length(-4.0, TITLE_FADE), 0.0);
+    }
+
+    #[test]
+    fn a_wrapped_hint_never_leaves_its_last_word_alone() {
+        assert_eq!(
+            without_orphan("Choose the Glass style to use this"),
+            "Choose the Glass style to use\u{a0}this"
+        );
+        assert_eq!(without_orphan("Two words"), "Two words");
+        assert_eq!(without_orphan("使用此项"), "使用此项");
     }
 
     #[test]

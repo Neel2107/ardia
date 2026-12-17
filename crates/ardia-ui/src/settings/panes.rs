@@ -788,7 +788,11 @@ fn form_field(view: &SettingsWindowView, row: &'static Row, body: AnyElement) ->
     )
 }
 
-fn revealed_block(view: &SettingsWindowView, row: &'static Row, block: gpui::Div) -> AnyElement {
+pub(crate) fn revealed_block(
+    view: &SettingsWindowView,
+    row: &'static Row,
+    block: gpui::Div,
+) -> AnyElement {
     reveal_highlight(
         block
             .id(SharedString::from(format!("setting:{}", row.id)))
@@ -2358,7 +2362,7 @@ pub(super) fn shortcut_override_count(settings: &Settings) -> usize {
     settings.shortcuts.len() + settings.mouse_shortcuts.len()
 }
 
-fn shortcut_list(view: &SettingsWindowView) -> AnyElement {
+fn shortcut_list(view: &SettingsWindowView, row: &'static Row) -> AnyElement {
     let p = view.look.p;
     let mut group = p;
     if !view.look.high_contrast {
@@ -2435,9 +2439,12 @@ fn shortcut_list(view: &SettingsWindowView) -> AnyElement {
                         )))),
                 ),
             );
+    let fit = RevealFit::Around {
+        corner: radius::card(),
+    };
     div()
         .debug_selector(|| "setting:shortcuts.menuCommands".into())
-        .child(toolbar)
+        .child(reveal_highlight(toolbar, fit, view.flash_glow(row.id), &p))
         .when(shown.indices.is_empty(), |this| {
             this.child(div().mt(px(space::HUGE)).flex().child(
                 crate::primitives::list::empty_state(
@@ -2470,9 +2477,7 @@ fn shortcut_list(view: &SettingsWindowView) -> AnyElement {
 fn plugin_list(view: &SettingsWindowView, row: &'static Row) -> AnyElement {
     let p = view.look.p;
     let rows = crate::settings::extras::plugin_list_rows(view);
-    div()
-        .id(SharedString::from(format!("setting:{}", row.id)))
-        .debug_selector(move || format!("setting:{}", row.id))
+    let list = div()
         .child(
             crate::primitives::list::group_header(&p, row.section, None).child(
                 PushButton::new(
@@ -2487,8 +2492,8 @@ fn plugin_list(view: &SettingsWindowView, row: &'static Row) -> AnyElement {
             ),
         )
         .child(group(&p, rows))
-        .children(crate::settings::extras::inspector_link(view))
-        .into_any_element()
+        .children(crate::settings::extras::inspector_link(view));
+    revealed_block(view, row, list)
 }
 
 pub(crate) const OPEN_URL_COMMAND: &str = "settings:openUrl:";
@@ -3312,7 +3317,9 @@ fn standalone(view: &SettingsWindowView, row: &'static Row) -> AnyElement {
             .mt(px(SECTION_TOP))
             .child(sync_section(view))
             .into_any_element(),
-        Control::Custom(Custom::ProfileBar) => profile_bar(view),
+        Control::Custom(Custom::ProfileBar) => {
+            revealed_block(view, row, div().child(profile_bar(view)))
+        }
         Control::Custom(Custom::ProfileColour) => profile_colour(view, row),
         Control::Custom(Custom::Containers) => crate::settings::containers::section(view, row),
         Control::Custom(Custom::TabIndicator) => tab_indicator(view, row),
@@ -3320,7 +3327,7 @@ fn standalone(view: &SettingsWindowView, row: &'static Row) -> AnyElement {
         Control::Custom(Custom::AfterClosing) => after_closing(view, row),
         Control::Custom(Custom::TabStripMode) => tab_strip_mode(view, row),
         Control::Custom(Custom::CommandBarPlacement) => command_bar_placement(view, row),
-        Control::Custom(Custom::ShortcutList) => shortcut_list(view),
+        Control::Custom(Custom::ShortcutList) => shortcut_list(view, row),
         Control::Custom(Custom::PluginList) => plugin_list(view, row),
         Control::Custom(Custom::AppIcon) => app_icon_picker(view, row),
         _ => inline_row(view, row),
@@ -3632,13 +3639,8 @@ pub(super) fn page_blocks(
                                     );
                                 }
                                 if row.id == "profiles.shareTopApps" {
-                                    let entries =
-                                        crate::settings::profiles::share_top_apps_rows(view);
-                                    if entries.is_empty() {
-                                        return entries;
-                                    }
                                     return std::iter::once(inline_row(view, row))
-                                        .chain(entries)
+                                        .chain(crate::settings::profiles::share_top_apps_rows(view))
                                         .collect();
                                 }
                                 let mut shown = vec![inline_row(view, row)];

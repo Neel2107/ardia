@@ -557,7 +557,16 @@ fn official_row(view: &SettingsWindowView, plugin: &OfficialPlugin) -> AnyElemen
             .when(!failed, |this| this.line_clamp(2))
             .child(line)
     });
+    let searched = match name.as_str() {
+        CONTROL_PLUGIN => "plugins.cli",
+        "ai" => "plugins.ai",
+        _ => "plugins.official",
+    };
     let mut built = row(format!("official:{name}"), &p)
+        .reveal(
+            view.flash_glow(searched)
+                .max(view.flash_glow("plugins.official")),
+        )
         .title_element(title)
         .label(label)
         .icon(

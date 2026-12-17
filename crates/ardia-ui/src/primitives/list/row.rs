@@ -1,5 +1,5 @@
 use super::*;
-use crate::primitives::reveal_highlight::{RevealFit, reveal_layer};
+use crate::primitives::reveal_highlight::{RevealFit, reveal_highlight, reveal_layer};
 use crate::primitives::tokens::concentric;
 
 pub mod row_metrics {
@@ -121,6 +121,16 @@ pub fn row_description(text: impl Into<SharedString>, p: &Palette) -> gpui::Div 
         .child(crate::i18n::shared(text.into()))
 }
 
+pub fn row_reveal_fit() -> RevealFit {
+    RevealFit::Within {
+        corner: concentric(radius::card(), THICK_HAIRLINE),
+    }
+}
+
+pub fn revealed_row(row: impl IntoElement, glow: f32, p: &Palette) -> gpui::Div {
+    reveal_highlight(row, row_reveal_fit(), glow, p)
+}
+
 pub fn row_inset() -> f32 {
     spacing(space::L)
 }
@@ -182,13 +192,7 @@ impl RenderOnce for Row {
             .flex_row()
             .items_center()
             .gap(px(spacing(space::L)))
-            .children(reveal_layer(
-                RevealFit::Within {
-                    corner: concentric(radius::card(), THICK_HAIRLINE),
-                },
-                self.reveal,
-                &p,
-            ))
+            .children(reveal_layer(row_reveal_fit(), self.reveal, &p))
             .when_some(fill, |this, (state, opacity)| {
                 this.on_hover(move |hovered, _, cx| {
                     state.update(cx, |motion, cx| {
