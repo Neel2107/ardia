@@ -25,8 +25,8 @@ pub const HEADER_HEIGHT: f32 = 24.0;
 pub const ROW_HEIGHT: f32 = 28.0;
 pub const MAX_SHOWN: usize = 8;
 pub const SHOWN_FOR: i64 = 24 * 3_600_000;
-pub const LEAVE_DELAY: Duration = Duration::from_millis(250);
-pub const DONE_OPACITY: f32 = 0.75;
+pub const LEAVE_DEBOUNCE: Duration = Duration::from_millis(250);
+pub const DONE_OPACITY: f32 = ardia_theme::tokens::opacity::STRONG;
 pub const ROW_PAD_RIGHT: f32 = space::M;
 pub const TITLE_GAP: f32 = sidebar::DIA_ROW_TITLE_GAP;
 
@@ -64,7 +64,7 @@ pub fn is_open(key: &str, now: Instant) -> bool {
             return false;
         };
         if let Some(left) = state.left_at
-            && now.saturating_duration_since(left) >= LEAVE_DELAY
+            && now.saturating_duration_since(left) >= LEAVE_DEBOUNCE
         {
             state.open = false;
             state.left_at = None;
@@ -256,6 +256,6 @@ mod tests {
         assert!(is_open(key, Instant::now()));
         set_hover(key, false);
         assert!(is_open(key, Instant::now()));
-        assert!(!is_open(key, Instant::now() + LEAVE_DELAY));
+        assert!(!is_open(key, Instant::now() + LEAVE_DEBOUNCE));
     }
 }

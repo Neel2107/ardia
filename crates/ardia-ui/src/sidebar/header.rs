@@ -598,12 +598,15 @@ pub fn downloads_button(c: &Chrome, spot: crate::popovers::downloads::ButtonSpot
         p.downloads_tint,
     ))
     .when_some(progress, |this, fraction| {
-        this.child(div().centred_overlay().child(progress_ring(
-            19.,
-            fraction as f32,
-            p.downloads_tint.opacity(0.2),
-            p.form_accent,
-        )))
+        this.child(
+            div().centred_overlay().child(progress_ring(
+                19.,
+                fraction as f32,
+                p.downloads_tint
+                    .opacity(ardia_theme::tokens::opacity::TINT_BLEND),
+                p.form_accent,
+            )),
+        )
     })
     .into_any_element()
 }

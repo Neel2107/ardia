@@ -1,4 +1,3 @@
-use crate::primitives::tokens::typography::TextRole;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::time::Duration;
@@ -21,7 +20,6 @@ pub const EVEN_CHIP_MIN: f32 = 120.0;
 pub const STRIP_COUNT_BOX: f32 = 36.0;
 pub const EDGE_PLAYING_BOX: f32 = ardia_theme::tokens::icon_button::S.box_size;
 pub const COUNT_HEIGHT: f32 = 22.0;
-pub const COUNT_PAD: f32 = ardia_theme::tokens::space::XS;
 pub const SNAP_QUIET: Duration = Duration::from_millis(260);
 pub const STRIP_LIST_COMMAND: &str = "ardia.stripListFromCount";
 
@@ -618,18 +616,7 @@ pub fn strip_count(c: &Chrome, left: usize, right: usize) -> AnyElement {
         })
         .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .child(
-            TextRole::SupportingStrong
-                .apply(div())
-                .min_w(px(COUNT_HEIGHT))
-                .h(px(COUNT_HEIGHT))
-                .px(px(COUNT_PAD))
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded(px(radius))
-                .bg(p.tab_hover)
-                .text_color(p.text_secondary)
-                .group_hover("strip-tab-count", move |s| s.text_color(p.text))
+            TabControl::chip("strip-tab-count", COUNT_HEIGHT, radius, &p)
                 .child(count_label(hidden)),
         )
         .into_any_element()
@@ -671,7 +658,7 @@ pub fn edge_playing(c: &Chrome, tab: &TabId, side: Side) -> AnyElement {
         .child(
             IconButton::new("strip-edge-playing-button", Icon::Speaker, c.p)
                 .square(EDGE_PLAYING_BOX, radius)
-                .glyph(12.0)
+                .glyph(crate::primitives::tokens::icon_size::L)
                 .color(p.text_secondary)
                 .fills(p.tab_hover, p.tab_pressed)
                 .tooltip(tip, c.p)

@@ -8,9 +8,10 @@ use ardia_theme::IconTheme;
 use ardia_theme::layout::sidebar;
 use gpui::{AnyElement, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
 
-use crate::primitives::controls::shadow;
+use crate::primitives::controls::tinted_shadows;
 use crate::primitives::glass::GlassState;
 use crate::primitives::glass_states::GLASS_CONTROL_GROUP;
+use crate::primitives::tokens::shadow;
 use crate::scale::px;
 use crate::sidebar::pinned_grid::{
     glass_ring, glass_selection, selected_tile_look, sized_glass_hue, top_app_look,
@@ -188,11 +189,7 @@ pub fn split_frame(
         })
         .when_some(selection, |this, look| {
             let glow = if look.inner.is_some() {
-                vec![shadow(
-                    p.mark.opacity(if p.dark { 0.15 } else { 0.12 }),
-                    0.5,
-                    3.,
-                )]
+                tinted_shadows(p.mark, &shadow::TILE_GLOW, p.dark)
             } else {
                 Vec::new()
             };

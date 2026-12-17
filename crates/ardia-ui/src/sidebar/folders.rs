@@ -400,9 +400,11 @@ fn member_row(c: &Chrome, tab: &Arc<Tab>) -> AnyElement {
             move || format!("folder-member:{}", id.as_str())
         })
         .flex_none()
-        .px(px(sidebar::ROW_CONTENT_LEFT))
+        .map(|this| {
+            TabControl::content_inset(this, sidebar::ROW_CONTENT_LEFT, sidebar::ROW_CONTENT_LEFT)
+        })
         .gap(px(sidebar::DIA_ROW_TITLE_GAP))
-        .when(active, |this| this.bg(p.pinned_selected_fill))
+        .map(|this| TabControl::selected_fill(this, active, &p))
         .when(!active, |this| TabControl::interactive(this, &p))
         .on_hover(move |hovered, window, cx| {
             row_look::set_hovered(&hover_key, &hover_item, *hovered, redraw, window, cx)
