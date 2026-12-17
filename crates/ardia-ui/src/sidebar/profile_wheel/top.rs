@@ -3,7 +3,7 @@ use gpui::{
     prelude::*,
 };
 
-use super::{ACTIVE_DOT, Dot, Opens, REACHABLE, moving, over_dots, wheel, with_wheel};
+use super::{ACTIVE_DOT, Dot, Opens, REACHABLE, TUNNEL_GAP, moving, over_dots, wheel, with_wheel};
 use crate::content::web_slot::page_hole;
 use crate::scale::px;
 use crate::sidebar::motion_clock;
@@ -84,6 +84,7 @@ pub fn top_wheel(c: &Chrome) -> Option<AnyElement> {
         0.0,
         allowed,
         Opens::Down,
+        crate::scale::points(bounds.bottom()) + TUNNEL_GAP,
     )
 }
 

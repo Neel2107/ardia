@@ -37,7 +37,9 @@ const ACTIVE_DOT: f32 = 4.0;
 const REACHABLE: f32 = 0.35;
 pub const VEIL_REACH: (f32, f32) = (220.0, 300.0);
 pub const VEIL_BLUR: f32 = 16.0;
-pub const PEEK_BLUR: f32 = 10.0;
+pub const PEEK_BLUR: f32 = 14.0;
+const TUNNEL: f32 = 24.0;
+const TUNNEL_GAP: f32 = 4.0;
 const STAGGER: f32 = 0.016;
 const OPEN_AFTER: Duration = Duration::from_millis(50);
 const CLOSE_AFTER: Duration = Duration::from_millis(160);
@@ -109,6 +111,21 @@ pub fn arc_slot(offset: f32, center_x: f32, dot_y: f32, side: f32, opens: Opens)
             y: 2.0 * dot_y - up.y,
             ..up
         },
+    }
+}
+
+pub fn tunneled(slot: Slot, floor: f32, opens: Opens) -> Slot {
+    let half = TILE * slot.scale / 2.0;
+    let room = match opens {
+        Opens::Up => floor - (slot.y + half),
+        Opens::Down => slot.y - half - floor,
+    };
+    let x = ((room - TUNNEL_GAP) / TUNNEL).clamp(0.0, 1.0);
+    let opacity = slot.opacity * x * x * (3.0 - 2.0 * x);
+    Slot {
+        opacity,
+        haze: 1.0 - opacity,
+        ..slot
     }
 }
 
@@ -529,6 +546,7 @@ pub fn wheel(
     keep_left: f32,
     allowed: bool,
     opens: Opens,
+    floor: f32,
 ) -> Option<AnyElement> {
     let key = c.window.id.as_str().to_owned();
     let now = motion_clock::now();
@@ -561,7 +579,11 @@ pub fn wheel(
     let hub = (center, dot_y + lift);
     let placed: Vec<Placed> = (0..count)
         .map(|i| {
-            let s = arc_slot(i as f32 - scroll, center, dot_y, side, opens);
+            let s = tunneled(
+                arc_slot(i as f32 - scroll, center, dot_y, side, opens),
+                floor,
+                opens,
+            );
             let t = reveal[i];
             let at = curve((dots[i].x, dots[i].y), (s.x, s.y), t);
             let base = lerp(dots[i].size, TILE * s.scale, t);
@@ -774,27 +796,29 @@ pub fn wheel(
             })
             .into_any_element()
     });
-    let tag = hot.filter(|_| open && label > 0.01).map(|h| {
-        let Placed { look: at, size, .. } = placed[h];
-        let gap = 6.0 - (1.0 - label) * 4.0;
-        let plate =
-            crate::primitives::controls::tooltip_above_plate_raw(faces[h].name.clone(), &c.p);
-        let tag = div()
-            .absolute()
-            .left(px(at.0 - x0 - 100.0))
-            .w(px(200.0))
-            .flex()
-            .justify_center()
-            .opacity(label);
-        match opens {
-            Opens::Up => tag
-                .bottom(px(bottom - (at.1 - size / 2.0) + gap))
-                .child(plate),
-            Opens::Down => tag
-                .top(px(at.1 + size / 2.0 - y0 + gap))
-                .child(top::holed(plate)),
-        }
-    });
+    let tag = hot
+        .filter(|&h| open && label > 0.01 && placed[h].slot.opacity >= REACHABLE)
+        .map(|h| {
+            let Placed { look: at, size, .. } = placed[h];
+            let gap = 6.0 - (1.0 - label) * 4.0;
+            let plate =
+                crate::primitives::controls::tooltip_above_plate_raw(faces[h].name.clone(), &c.p);
+            let tag = div()
+                .absolute()
+                .left(px(at.0 - x0 - 100.0))
+                .w(px(200.0))
+                .flex()
+                .justify_center()
+                .opacity(label);
+            match opens {
+                Opens::Up => tag
+                    .bottom(px(bottom - (at.1 - size / 2.0) + gap))
+                    .child(plate),
+                Opens::Down => tag
+                    .top(px(at.1 + size / 2.0 - y0 + gap))
+                    .child(top::holed(plate)),
+            }
+        });
     let hover_key = key.clone();
     let spin_key = key.clone();
     let root = div()
@@ -900,6 +924,27 @@ mod tests {
             );
         }
         assert_eq!(arc_center(140.0, 280.0, Opens::Up), 140.0);
+    }
+
+    #[test]
+    fn tiles_blur_into_a_tunnel_and_are_gone_before_the_footer_line() {
+        let dot_y = crate::sidebar::footer::switcher_band_top()
+            + ardia_theme::layout::sidebar::SWITCHER_BAND_HEIGHT / 2.0;
+        let at = |offset: f32| tunneled(slot(offset, 140.0, dot_y, 3.0), 0.0, Opens::Up);
+        for offset in [0.0, 1.0, 2.0, 3.0] {
+            assert!(at(offset).opacity > 0.9, "{offset}");
+        }
+        let mut last = 1.0;
+        for step in 0..=16 {
+            let tile = at(3.0 + step as f32 * 0.1);
+            assert!(tile.opacity <= last + 1e-4);
+            assert!((tile.haze - (1.0 - tile.opacity)).abs() < 1e-4);
+            last = tile.opacity;
+            if tile.y + TILE * tile.scale / 2.0 > -TUNNEL_GAP {
+                assert_eq!(tile.opacity, 0.0, "{step}");
+            }
+        }
+        assert_eq!(at(4.0).opacity, 0.0);
     }
 
     fn open_wheel(now: Instant) -> Wheel {
