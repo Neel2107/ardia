@@ -2187,7 +2187,7 @@ fn strip_group(c: &Chrome, g: GroupView, ctx: &StripCtx, measures: &Measures) ->
                     p.pinned_resting_stroke
                 })
                 .bg(rest)
-                .group_hover(fill_group.clone(), move |s| s.bg(hover)),
+                .map(|this| TabControl::group_hover_wash(this, fill_group.clone(), hover)),
         )
         .when(open > 0.0 && !members.is_empty(), |this| {
             this.child(

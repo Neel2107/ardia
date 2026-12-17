@@ -1,6 +1,7 @@
 use ardia_theme::layout::sidebar;
 use gpui::{Hsla, Styled, prelude::*};
 
+use crate::primitives::controls::TabControl;
 use crate::scale::px;
 use crate::sidebar::row_look;
 
@@ -45,8 +46,6 @@ pub(crate) fn tile_ink_fill(
             this.border(px(sidebar::PINNED_RESTING_HAIRLINE))
                 .border_color(stroke)
         })
-        .active(move |style| style.bg(ink.pressed))
-        .when(hoverable, |this| {
-            this.hover(move |style| style.bg(ink.hover))
-        })
+        .map(|this| TabControl::press_wash(this, ink.pressed))
+        .when(hoverable, |this| TabControl::hover_wash(this, ink.hover))
 }

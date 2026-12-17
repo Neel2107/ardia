@@ -29,7 +29,7 @@ use ardia_state::unread::tab_unread;
 
 use crate::look::Look;
 use crate::msg::{MenuTarget, Msg};
-use crate::primitives::controls::shadow;
+use crate::primitives::controls::{TabControl, shadow};
 use crate::primitives::favicon::{Favicon, render_favicon};
 use crate::primitives::glass::{GlassState, pinned_grid_glass_group};
 use crate::primitives::glass_states::{GLASS_CONTROL_GROUP, grouped_tile_glass};
@@ -695,15 +695,12 @@ pub(crate) fn tile_face(
             )
         })
         .when(
-            !material && selection.is_none() && !frame_lit && !selected,
-            |this| this.active(move |style| style.bg(pressed)),
+            !material && (selected || (selection.is_none() && !frame_lit)),
+            |this| TabControl::press_wash(this, pressed),
         )
-        .when(!material && selected, |this| {
-            this.active(move |style| style.bg(pressed))
-        })
         .when(
             !material && state.hover.is_none() && selection.is_none() && !frame_lit && !selected,
-            |this| this.hover(move |style| style.bg(hover)),
+            |this| TabControl::hover_wash(this, hover),
         )
 }
 

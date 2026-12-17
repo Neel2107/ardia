@@ -414,14 +414,16 @@ fn address_field(c: &Chrome) -> AnyElement {
                         crate::primitives::glass_states::GlassBacking::Native,
                     ))
             } else {
-                this.bg(if field_hovered {
-                    p.tab_hover
-                } else {
-                    p.pinned_resting
-                })
-                .border(px(FIELD_BORDER))
-                .border_color(p.pinned_resting_stroke)
-                .hover(move |style| style.bg(p.tab_hover))
+                crate::primitives::controls::TabControl::hover_wash(
+                    this.bg(if field_hovered {
+                        p.tab_hover
+                    } else {
+                        p.pinned_resting
+                    })
+                    .border(px(FIELD_BORDER))
+                    .border_color(p.pinned_resting_stroke),
+                    p.tab_hover,
+                )
             }
         })
         .when_some(c.active.filter(|_| !empty), |this, tab| {

@@ -629,7 +629,6 @@ pub fn strip_count(c: &Chrome, left: usize, right: usize) -> AnyElement {
                 .justify_center()
                 .rounded(px(radius))
                 .bg(p.tab_hover)
-                .group_hover("strip-tab-count", move |s| s.bg(p.tab_pressed))
                 .text_size(px(crate::primitives::tokens::type_size::small()))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(p.text_secondary)
