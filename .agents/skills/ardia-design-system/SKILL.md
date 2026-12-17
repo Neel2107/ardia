@@ -62,8 +62,9 @@ Use this hard pass/fail test whenever `p.glass` / `look.glass` is true:
   - The search field at the top of a window's navigation sidebar (the Settings nav search, matching macOS System Settings): `GlassRole::Command` through `glass_surface_styled`, solid `search_field_box` when glass is off. The nav rows under it and the content pane stay solid.
 - **YES — Use Liquid Glass (`Clear`, grouped):**
   - *Only* discrete, coarse top-level chrome objects sitting directly on Layer 0 window frame (e.g., pinned favorite tiles grouped in `PINNED_GRID_GLASS_GROUP`, floating URL/omnibox capsule).
+  - The sidebar tab hover card's action tiles (Pin, Bookmark, Split, PiP): `ActionTile::glass(look)` with `GlassStates::TILE`, so they match the pinned tiles they act on. Off in minimalism and when glass is off. This is the one sanctioned glass-on-glass case: two or three coarse tiles on a short-lived card. Site Controls tiles, menu rows and dialog buttons stay solid.
 - **NO — NEVER Use Liquid Glass (Use Solid/Wash Tokens Instead):**
-  - **Anything inside a glass panel or popover** (menu rows, downloads rows, site-controls tiles/rows, buttons inside dialogs/sheets). Stacking `NSGlassEffectView` or faux `surface_glass` inside a `glass_panel` destroys contrast, muddies refraction, and hurts GPU cost.
+  - **Anything inside a glass panel or popover** (menu rows, downloads rows, site-controls tiles/rows, buttons inside dialogs/sheets). The tab hover card's action tiles above are the one exception. Stacking `NSGlassEffectView` or faux `surface_glass` inside a `glass_panel` destroys contrast, muddies refraction, and hurts GPU cost.
   - **High-density scrolling lists & tab rows** (vertical sidebar tab rows, history/bookmarks/downloads rows, settings lists). Use crisp washes (`tab_hover`, `tab_selected`, `row_hover`, `row_selected`).
   - **Tiny controls (`<= 24px`) and micro-overlays**: tooltips (`TooltipView`), `CloseButton`, badges, keycaps, checkboxes, toggles, steppers, resize handles.
   - **Web content & internal pages**: page card, Settings/History/Bookmarks/Downloads content bodies, Reader view. The nav-sidebar search field above is the one exception.

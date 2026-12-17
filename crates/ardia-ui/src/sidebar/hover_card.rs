@@ -1166,6 +1166,15 @@ pub(crate) fn action_face(
     ActionTile::new(id, label, p).stacked()
 }
 
+fn chrome_action_face(c: &Chrome, key: &'static str, label: &'static str) -> ActionTile {
+    let face = action_face(key, c.p, label);
+    if row_look::quiet(c) {
+        face
+    } else {
+        face.glass(c.look)
+    }
+}
+
 pub(crate) fn action_row(actions: Vec<AnyElement>) -> gpui::Div {
     div()
         .w_full()
@@ -1189,7 +1198,7 @@ fn action_tile(
         .flex_1()
         .min_w_0()
         .child(
-            action_face(key, c.p, label)
+            chrome_action_face(c, key, label)
                 .icon(glyph)
                 .selected(active)
                 .selector(format!("hover-card-{key}"))
@@ -1212,7 +1221,7 @@ fn pip_tile(c: &Chrome, tab: &ardia_state::TabId, pip: bool) -> AnyElement {
         .flex_1()
         .min_w_0()
         .child(
-            action_face("pip", c.p, if pip { "Exit PiP" } else { "PiP" })
+            chrome_action_face(c, "pip", if pip { "Exit PiP" } else { "PiP" })
                 .icon(Icon::PictureInPicture)
                 .on_click(move |_, window, cx| {
                     crate::press_telemetry::note_hover_card_press(false);

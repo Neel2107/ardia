@@ -173,6 +173,7 @@ pub struct ActionTile {
     tip: Option<SharedString>,
     selector: Option<SharedString>,
     card: Option<TileCard>,
+    glass: Option<Look>,
     p: Palette,
     on_click: Option<ClickHandler>,
     on_context_menu: Option<ClickHandler>,
@@ -202,6 +203,7 @@ impl ActionTile {
             ink: None,
             selector: None,
             card: None,
+            glass: None,
             p: *p,
             on_click: None,
             on_context_menu: None,
@@ -303,6 +305,11 @@ impl ActionTile {
 
     pub fn outlined(mut self) -> Self {
         self.state.outlined = true;
+        self
+    }
+
+    pub fn glass(mut self, look: &Look) -> Self {
+        self.glass = look.glass.then(|| look.clone());
         self
     }
 
@@ -478,7 +485,15 @@ impl RenderOnce for ActionTile {
         } else {
             look.hover
         };
-        let layers = if handler.is_some() {
+        let glass = self.glass.take();
+        let layers = if let Some(look) = glass.as_ref() {
+            vec![crate::primitives::glass_states::stateful_glass(
+                look,
+                corner,
+                crate::primitives::glass_states::GlassStates::TILE,
+                crate::primitives::glass_states::GlassBacking::Native,
+            )]
+        } else if handler.is_some() {
             hover_swap(shown, look.rest, swap, corner)
         } else {
             vec![fill_layer(look.rest, corner)]
@@ -520,6 +535,7 @@ impl RenderOnce for ActionTile {
                 this.gap(px(space::XS))
             })
             .when(interactive_tile, |this| this.cursor_pointer())
+            .when(glass.is_some(), |this| this.group(GLASS_CONTROL_GROUP))
             .children(layers)
             .when_some(look.outline, |this, color| {
                 this.child(border_layer(color, hairline::PANEL, corner))

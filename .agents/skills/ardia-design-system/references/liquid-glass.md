@@ -7,7 +7,7 @@ Liquid Glass (`NSGlassEffectView`) is a **floating navigation and control materi
 Three principles govern Ardia's glass balance (synthesized from Apple HIG Liquid Glass, Dia parity, and the cleanest Arc alternatives like Zigzag, Search, and Zephium):
 
 1. **Strict Layer Separation:** Only the **floating layer** (and optionally coarse top-level chrome on the window frame) wears Liquid Glass. The **content layer** (webpages, Settings, History, Downloads, Bookmarks, Reader, grouped cards) is **always solid**.
-2. **Never Stack Glass on Glass:** If a parent container is already Liquid Glass (`glass_panel` / `popover` / `panel_surface`), **zero children inside it** may render `liquid_glass()`, `control_glass()`, `stateful_glass()`, or faux `surface_glass()`. Children inside glass use clean, high-contrast neutral washes (`p.menu_hover`, `p.popover_row_pressed`, `p.row_selected`, `p.control`).
+2. **Never Stack Glass on Glass:** If a parent container is already Liquid Glass (`glass_panel` / `popover` / `panel_surface`), **zero children inside it** may render `liquid_glass()`, `control_glass()`, `stateful_glass()`, or faux `surface_glass()`. Children inside glass use clean, high-contrast neutral washes (`p.menu_hover`, `p.popover_row_pressed`, `p.row_selected`, `p.control`). The one exception is the sidebar tab hover card's action tiles, which wear `GlassStates::TILE` glass through `ActionTile::glass` to match the pinned tiles they act on.
 3. **One Toggle Must Not Glassify Every Pixel:** `GlassLook` should distinguish **pane/overlay glass** (floating surfaces) from **control glass** (coarse chrome objects), rather than turning every hover row, button, and tooltip into an `NSGlassEffectView`.
 
 ---
