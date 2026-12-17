@@ -4,7 +4,9 @@ use ardia_state::model::TabPin;
 use ardia_state::{Action, TabId};
 use gpui::{Bounds, MouseButton, Pixels, Point, TestAppContext, VisualTestContext, point, px};
 
-use super::support::{Browser, SteppedClock, hover, pin_of, tab_selector as selector};
+use super::support::{
+    Browser, SteppedClock, hover, pin_of, settle_motion, tab_selector as selector,
+};
 
 fn tiles(browser: &Browser) -> Vec<TabId> {
     let state = browser.state();
@@ -237,6 +239,7 @@ fn a_row_dropped_after_the_last_tile_pins_it_last(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn a_row_dropped_between_two_tiles_lands_between_them(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
     let browser = Browser::open(cx);
     let pinned = docked(&browser, cx, &["https://one.test/", "https://two.test/"]);
     let tab = browser.new_tab(cx, "https://row.test/");
@@ -246,6 +249,7 @@ fn a_row_dropped_between_two_tiles_lands_between_them(cx: &mut TestAppContext) {
     press_and_lift(&mut visual, row.center());
     let area = grid(&browser, &mut visual);
     hover(&mut visual, point(area.right() - px(3.), area.center().y));
+    settle_motion(&mut visual);
     let second = visual
         .debug_bounds(selector("tile", &pinned[1]))
         .expect("the second tile");
