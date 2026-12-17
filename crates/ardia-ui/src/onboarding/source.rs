@@ -22,11 +22,12 @@ use crate::icon_picker::symbols::{SymbolWeight, symbol};
 use crate::scale::px;
 use crate::sidebar::motion_clock;
 use crate::window::motion::{Curve, Motion};
+use ardia_theme::motion::duration;
 
-pub const LAYOUT_SHIFT: Duration = Duration::from_millis(300);
-pub const SWAP_IN: Duration = Duration::from_millis(300);
-pub const SWAP_OUT: Duration = Duration::from_millis(150);
-pub const IMPORT_FLOW_MS: f32 = 2400.0;
+pub const LAYOUT_SHIFT: Duration = duration::SLOWER;
+pub const SWAP_IN: Duration = duration::SLOWER;
+pub const SWAP_OUT: Duration = duration::BASE;
+pub const IMPORT_FLOW_PERIOD_MS: f32 = 2400.0;
 
 pub const FLOW_ICON: f32 = 88.0;
 pub const FLOW_PATH: f32 = 196.0;
@@ -668,15 +669,17 @@ impl OnboardingWindowView {
             style,
         ));
         let fill = match theme {
-            ardia_theme::IconTheme::Blur { mean, .. } => look
-                .fill
-                .blend(crate::primitives::theme_bridge::hsla(mean).opacity(0.22)),
+            ardia_theme::IconTheme::Blur { mean, .. } => look.fill.blend(
+                crate::primitives::theme_bridge::hsla(mean)
+                    .opacity(ardia_theme::tokens::opacity::TINT_BLEND),
+            ),
             _ => look.fill,
         };
         Some(parts::TileRing {
             ring: look.ring.map(|(color, width)| match theme {
                 ardia_theme::IconTheme::Blur { mean, .. } => (
-                    crate::primitives::theme_bridge::hsla(mean).opacity(0.85),
+                    crate::primitives::theme_bridge::hsla(mean)
+                        .opacity(ardia_theme::tokens::opacity::NEAR_OPAQUE),
                     width,
                 ),
                 _ => (color, width),
@@ -844,9 +847,9 @@ impl OnboardingWindowView {
         ] {
             moving |= m.running(now);
         }
-        let flow_t = motion
-            .flow_started
-            .map(|at| (now.duration_since(at).as_secs_f32() * 1000.0 / IMPORT_FLOW_MS).fract());
+        let flow_t = motion.flow_started.map(|at| {
+            (now.duration_since(at).as_secs_f32() * 1000.0 / IMPORT_FLOW_PERIOD_MS).fract()
+        });
         if moving || flow_t.is_some() {
             window.request_animation_frame();
         }

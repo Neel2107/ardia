@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 
 use crate::sidebar::motion_clock;
 use crate::window::motion::{Curve, Motion};
+use ardia_theme::motion::duration;
 
 use ardia_theme::tokens::{radius, space};
 use gpui::{
@@ -15,8 +16,8 @@ use gpui::{
 use super::OnboardingWindowView;
 use super::flow::QuestionId;
 use super::parts::{self, MOCK_ASPECT, PANE_MARGIN, PANE_PAD};
-use crate::primitives::controls::shadow;
 use crate::primitives::icons::{Icon, icon};
+use crate::primitives::tokens::{DISABLED_OPACITY, shadows};
 use crate::scale::px;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -38,7 +39,7 @@ impl Overlay {
 }
 
 pub const LAYER_RISE: f32 = 0.98;
-pub const PREVIEW_SWAP: Duration = Duration::from_millis(400);
+pub const PREVIEW_SWAP: Duration = duration::LONG;
 
 #[derive(Clone, Debug)]
 pub struct Stage {
@@ -226,7 +227,7 @@ impl OnboardingWindowView {
                 want,
                 &settings,
                 &group,
-                parts::SECTION_SCROLL_MS as u64,
+                parts::SECTION_SCROLL_SETTLE_MS,
                 now,
             );
             running |= waiting;
@@ -328,7 +329,10 @@ impl OnboardingWindowView {
             .bg(ink.stage)
             .border(px(parts::PANEL_BORDER))
             .border_color(ink.tile_border)
-            .shadow(vec![shadow(ink.pane_shadow, 10., 24.)])
+            .shadow(shadows(
+                &ardia_theme::tokens::onboarding::PREVIEW_PANE_SHADOW,
+                ink.dark,
+            ))
             .child(
                 div()
                     .absolute()
@@ -364,7 +368,7 @@ impl OnboardingWindowView {
                 .flex_row()
                 .items_center()
                 .gap(px(space::M))
-                .opacity(if on { 1.0 } else { 0.45 })
+                .opacity(if on { 1.0 } else { DISABLED_OPACITY })
                 .child(icon(glyph, 13., ink.title))
                 .child(
                     TextRole::SupportingEmphasis

@@ -731,7 +731,7 @@ impl OnboardingWindowView {
     }
 
     fn source_section(&mut self, cx: &mut Context<Self>) -> AnyElement {
-        if let Some(page) = self.setup_code_section(cx) {
+        if let Some(page) = self.setup_code_section() {
             return page;
         }
         let ink = self.ink();
@@ -941,7 +941,11 @@ impl OnboardingWindowView {
                     cx.notify();
                 });
                 let logo = div()
-                    .opacity(if on { 1.0 } else { 0.7 })
+                    .opacity(if on {
+                        1.0
+                    } else {
+                        ardia_theme::tokens::opacity::STRONG
+                    })
                     .child(site_logo(site.url, 22., dark, &ink))
                     .into_any_element();
                 parts::check_tile(

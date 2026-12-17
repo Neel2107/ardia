@@ -15,6 +15,7 @@ use super::flow::{QuestionId, Step};
 use super::parts;
 use super::setup_code::{self, SetupChoices};
 use super::source::app_icon;
+use crate::primitives::controls::text_field_box;
 use crate::primitives::text_input::{InputEvent, InputStyle, TextInput, focus_input};
 use crate::scale::px;
 
@@ -159,7 +160,7 @@ impl OnboardingWindowView {
         self.save_progress();
     }
 
-    pub(crate) fn setup_code_section(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(crate) fn setup_code_section(&self) -> Option<AnyElement> {
         let ink = self.ink();
         match self.setup_code.as_ref()? {
             SetupCode::Applied(_) => Some(super::screens::section_layout(
@@ -169,29 +170,12 @@ impl OnboardingWindowView {
                 &ink,
             )),
             SetupCode::Entering { input, error, .. } => {
-                let input = input.clone();
                 let error = *error;
-                let focus_click = cx.listener(move |_, _: &gpui::ClickEvent, window, cx| {
-                    focus_input(&input, window, cx)
-                });
-                let field_input = match self.setup_code.as_ref() {
-                    Some(SetupCode::Entering { input, .. }) => input.clone(),
-                    _ => return None,
-                };
-                let field = parts::panel(&ink)
+                let field = text_field_box(input, &self.look.p, error.is_some())
                     .id("onboarding-setup-code-field")
                     .h(px(CODE_FIELD_HEIGHT))
-                    .px(px(space::XL))
-                    .bg(ink.row)
-                    .when(error.is_some(), |this| {
-                        this.border_color(ink.tile_border_selected)
-                    })
-                    .flex()
-                    .items_center()
                     .font_family(crate::look::mono_font())
-                    .cursor_text()
-                    .on_click(focus_click)
-                    .child(div().flex_1().child(field_input));
+                    .child(div().flex_1().min_w_0().child(input.clone()));
                 let mut body = vec![field.into_any_element()];
                 if let Some(error) = error {
                     body.push(

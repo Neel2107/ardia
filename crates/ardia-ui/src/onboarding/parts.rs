@@ -1,15 +1,16 @@
 use crate::primitives::tokens::typography::TextRole;
 use ardia_theme::tokens::{SHADE, SPECULAR};
-use ardia_theme::tokens::{concentric, radius, space};
+use ardia_theme::tokens::{ShadowLevel, concentric, onboarding, radius, space};
 use gpui::{
     AnyElement, FontWeight, Hsla, IntoElement, ParentElement, SharedString, Styled, div, prelude::*,
 };
 
 use crate::look::Look;
 use crate::primitives::a11y::{Accessible, Role};
-use crate::primitives::controls::shadow;
+use crate::primitives::controls::{Badge, BadgeTone, level_shadow};
 use crate::primitives::icons::{Icon, icon};
 use crate::primitives::theme_bridge::hsla;
+use crate::primitives::tokens::{shadow_color, shadows};
 use crate::scale::px;
 
 pub const COLUMN: f32 = 432.0;
@@ -17,7 +18,7 @@ pub const COLUMN_PAD: f32 = ardia_theme::tokens::space::HUGE;
 pub const TITLE_BAR: f32 = 46.0;
 pub const PREVIEW_BELOW: f32 = 880.0;
 pub const SECTION_GAP: f32 = 64.0;
-pub const PEEK_OPACITY: f32 = 0.28;
+pub const PEEK_OPACITY: f32 = ardia_theme::tokens::opacity::TINT_HOVER;
 pub const PANE_MARGIN: f32 = ardia_theme::tokens::space::XL;
 pub const PANE_PAD: f32 = 40.0;
 pub const MOCK_ASPECT: f32 = 1.42;
@@ -29,10 +30,11 @@ pub const TILE_GAP: f32 = space::M;
 pub const TILE_COLUMNS: f32 = 4.0;
 pub const TILE_WIDTH: f32 = (CONTENT_WIDTH - TILE_GAP * (TILE_COLUMNS - 1.0)) / TILE_COLUMNS;
 use crate::primitives::tokens::DISABLED_OPACITY;
-pub const SECTION_SCROLL_MS: f32 = 600.0;
+pub const SECTION_SCROLL_SETTLE_MS: u64 = 600;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Ink {
+    pub p: crate::look::Palette,
     pub dark: bool,
     pub glass: bool,
     pub title: Hsla,
@@ -55,9 +57,6 @@ pub struct Ink {
     pub glass_rest: Hsla,
     pub glass_active: Hsla,
     pub card: Hsla,
-    pub tile_shadow: Hsla,
-    pub selected_shadow: Hsla,
-    pub pane_shadow: Hsla,
     pub steps: Hsla,
     pub flow_glyph: Hsla,
 }
@@ -84,6 +83,7 @@ impl Ink {
             ))
         };
         Ink {
+            p: *p,
             dark,
             glass: look.glass,
             actions: crate::primitives::controls::flow_buttons::Colors::over_backdrop(
@@ -102,7 +102,11 @@ impl Ink {
             },
             tile_lit: wash(if dark { 0.1 } else { 0.035 }),
             tile_border: wash(if dark { 0.07 } else { 0.06 }),
-            tile_border_selected: p.text.opacity(if look.high_contrast { 1. } else { 0.34 }),
+            tile_border_selected: p.text.opacity(if look.high_contrast {
+                1.
+            } else {
+                ardia_theme::tokens::opacity::TINT_HOVER
+            }),
             progress_track: wash(if dark { 0.12 } else { 0.08 }),
             separator: hsla(roles.divider),
             ring_fill: hsla(roles.ring_radio_fill),
@@ -116,9 +120,6 @@ impl Ink {
             } else {
                 highlight(1.)
             },
-            tile_shadow: shade(if dark { 0.3 } else { 0.06 }),
-            selected_shadow: shade(if dark { 0.4 } else { 0.1 }),
-            pane_shadow: shade(if dark { 0.35 } else { 0.08 }),
             steps: p.text_tertiary,
             flow_glyph: p.icon,
         }
@@ -142,21 +143,12 @@ pub fn step_title(title: &str, ink: &Ink) -> AnyElement {
 }
 
 pub fn tag(title: impl Into<SharedString>, ink: &Ink) -> AnyElement {
-    let height = 20.;
     div()
         .flex()
-        .child(
-            TextRole::CaptionStrong
-                .apply(div())
-                .h(px(height))
-                .px(px(space::M))
-                .rounded(px(ardia_theme::tokens::capsule(height)))
-                .bg(ink.actions.button)
-                .flex()
-                .items_center()
-                .text_color(ink.title)
-                .child(title.into()),
-        )
+        .child(Badge::new(title, &ink.p).tone(BadgeTone::Custom {
+            fill: ink.actions.button,
+            ink: ink.title,
+        }))
         .into_any_element()
 }
 
@@ -208,11 +200,25 @@ pub fn check_ring(on: bool, small: bool, ink: &Ink) -> AnyElement {
 }
 
 fn card_shadows(selected: bool, ink: &Ink) -> Vec<gpui::BoxShadow> {
-    if selected {
-        vec![shadow(ink.selected_shadow, 5., 14.)]
-    } else {
-        vec![shadow(ink.tile_shadow, 3., 10.)]
-    }
+    shadows(
+        if selected {
+            &onboarding::TILE_RAISED_SHADOW
+        } else {
+            &onboarding::TILE_SHADOW
+        },
+        ink.dark,
+    )
+}
+
+pub fn drawn_shadows(level: &ShadowLevel, dark: bool, scale: f32) -> Vec<gpui::BoxShadow> {
+    vec![level_shadow(
+        shadow_color(level, dark),
+        &ShadowLevel {
+            radius: level.radius * scale,
+            offset: level.offset.map(|offset| offset * scale),
+            ..*level
+        },
+    )]
 }
 
 pub fn panel(ink: &Ink) -> gpui::Div {

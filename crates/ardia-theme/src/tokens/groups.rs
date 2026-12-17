@@ -8,6 +8,8 @@ pub mod card_brand;
 pub mod group_palette;
 #[path = "illustration.rs"]
 pub mod illustration;
+#[path = "onboarding.rs"]
+pub mod onboarding;
 #[path = "opacity.rs"]
 pub mod opacity;
 #[path = "postcard.rs"]
