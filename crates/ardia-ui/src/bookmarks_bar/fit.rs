@@ -1,7 +1,13 @@
-use ardia_state::bookmarks::{BookmarkNode, BookmarkTree};
-use ardia_state::windows::{BrowserWindow, WindowKind};
-use ardia_state::{BookmarkId, BrowserState};
+use std::collections::HashMap;
+use std::time::Instant;
 
+use ardia_state::bookmarks::{BookmarkNode, BookmarkTree};
+use ardia_state::settings::BookmarksBar;
+use ardia_state::windows::{BrowserWindow, WindowKind};
+use ardia_state::{BookmarkId, BrowserState, TabId};
+
+use crate::primitives::presence::Presence;
+use crate::sidebar::motion_clock;
 use crate::window::layout::ChromeLayout;
 use ardia_theme::motion::duration;
 
@@ -53,7 +59,59 @@ pub fn bar_height(state: &BrowserState, window: &BrowserWindow, page_full_screen
         && !page_full_screen
         && !in_split
         && window.kind != WindowKind::LittleArdia;
-    if shown { HEIGHT } else { 0.0 }
+    let scene = Scene {
+        tab: active.map(|tab| tab.id.clone()),
+        mode: state.settings.bookmarks_bar,
+        page_full_screen,
+        in_split,
+    };
+    let now = motion_clock::now();
+    let still = motion_clock::still();
+    SLIDES.with(|slides| {
+        let mut slides = slides.borrow_mut();
+        let slide = slides.entry(window.id.as_str().to_owned()).or_default();
+        let jump = still || slide.scene.as_ref() != Some(&scene);
+        slide.scene = Some(scene);
+        slide.height = HEIGHT * slide.shown.amount(shown, now, jump);
+        slide.height
+    })
+}
+
+#[derive(Clone, Debug, PartialEq)]
+struct Scene {
+    tab: Option<TabId>,
+    mode: BookmarksBar,
+    page_full_screen: bool,
+    in_split: bool,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct BarSlide {
+    shown: Presence<()>,
+    scene: Option<Scene>,
+    height: f32,
+}
+
+crate::window::forget::window_state! {
+    static SLIDES: HashMap<String, BarSlide>;
+}
+
+pub fn sliding(window: &str, now: Instant) -> bool {
+    SLIDES.with(|slides| {
+        slides
+            .borrow()
+            .get(window)
+            .is_some_and(|slide| slide.shown.running(now))
+    })
+}
+
+pub fn drawn_height(window: &str) -> f32 {
+    SLIDES.with(|slides| {
+        slides
+            .borrow()
+            .get(window)
+            .map_or(HEIGHT, |slide| slide.height)
+    })
 }
 
 pub fn top_radius(layout: &ChromeLayout) -> f32 {

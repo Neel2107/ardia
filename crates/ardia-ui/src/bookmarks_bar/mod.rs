@@ -33,6 +33,7 @@ use crate::pages::bookmarks::edits;
 use crate::pages::bookmarks::open::{self, OpenAll, OpenMode};
 use crate::primitives::controls::tooltip_raw;
 use crate::primitives::favicon::{Favicon, favicon_of, render_favicon, resolve_favicon};
+use crate::primitives::presence::Presences;
 use crate::primitives::tokens::space;
 use crate::window::chrome::{Chrome, TabDrag};
 use crate::window::layout::{ChromeLayout, Rect};
@@ -90,7 +91,8 @@ pub struct BarUi {
     pub drag_at: Option<(f32, f32)>,
     pub sidebar_edge: SidebarEdge,
     pub appear: HashMap<String, Instant>,
-    pub closing: Vec<(Panel, Instant)>,
+    pub closing: Vec<Panel>,
+    pub menus_shown: Presences<String, Panel>,
     pub menu_lists: HashMap<String, MenuListCache>,
 }
 
@@ -158,12 +160,12 @@ impl BarUi {
             sidebar_edge: SidebarEdge::default(),
             appear: HashMap::new(),
             closing: Vec::new(),
+            menus_shown: Presences::default(),
             menu_lists: HashMap::new(),
         }
     }
 
     fn retire(&mut self, keep: impl Fn(&Panel) -> bool) {
-        let now = motion_clock::now();
         self.hover_generation += 1;
         self.aim_from = None;
         self.aim_hold = None;
@@ -172,7 +174,7 @@ impl BarUi {
             .partition(|p| keep(p));
         for panel in gone {
             self.appear.remove(&appear_key(&panel));
-            self.closing.push((panel, now));
+            self.closing.push(panel);
         }
         self.panels = kept;
     }
@@ -185,8 +187,7 @@ impl BarUi {
     }
 
     fn over_open_menu(&self, x: f32, y: f32) -> bool {
-        let closing = self.closing.iter().map(|(panel, _)| panel);
-        self.panels.iter().chain(closing).any(|panel| {
+        self.panels.iter().chain(&self.closing).any(|panel| {
             self.rect(&format!("menu:{}", panel.level))
                 .is_some_and(|r| x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h)
         })
@@ -222,10 +223,9 @@ impl BarUi {
         } else {
             self.sprung || sprung
         };
-        let now = motion_clock::now();
         self.closing
-            .retain(|(gone, _)| appear_key(gone) != appear_key(&panel));
-        self.appear.insert(appear_key(&panel), now);
+            .retain(|gone| appear_key(gone) != appear_key(&panel));
+        self.appear.insert(appear_key(&panel), motion_clock::now());
         self.panels.push(panel);
     }
 
@@ -973,16 +973,19 @@ pub fn bookmarks_bar(c: &Chrome, width: f32, window: &Window, cx: &mut App) -> A
     let ctx = BarCtx::of(c, cx);
     let edge = SidebarEdge::of(c.layout);
     ctx.ui.update(cx, |ui, _| ui.sidebar_edge = edge);
-    BarView {
-        tree: c.state.bookmarks_of(&ctx.profile).cloned(),
-        import_dismissed: c.state.settings.bookmarks_import_dismissed,
-        ink: ink(c),
-        top_radius: fit::top_radius(c.layout),
-        width,
-        window_handle: window.window_handle(),
-        ctx,
-    }
-    .into_any_element()
+    div()
+        .h(px(fit::drawn_height(c.window.id.as_str())))
+        .overflow_hidden()
+        .child(BarView {
+            tree: c.state.bookmarks_of(&ctx.profile).cloned(),
+            import_dismissed: c.state.settings.bookmarks_import_dismissed,
+            ink: ink(c),
+            top_radius: fit::top_radius(c.layout),
+            width,
+            window_handle: window.window_handle(),
+            ctx,
+        })
+        .into_any_element()
 }
 
 impl RenderOnce for BarView {
@@ -1304,7 +1307,8 @@ impl RenderOnce for BarView {
             .id("bookmarks-bar")
             .debug_selector(|| "bookmarks-bar".into())
             .relative()
-            .size_full()
+            .w_full()
+            .h(px(fit::HEIGHT))
             .rounded_t(px(self.top_radius))
             .when_some(ink.fill, |this, fill| this.bg(fill))
             .flex()

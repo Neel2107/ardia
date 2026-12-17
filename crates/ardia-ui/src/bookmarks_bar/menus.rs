@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use crate::primitives::controls::MenuRow;
 use crate::primitives::cover_probe::CoverProbe;
+use crate::primitives::presence::Showing;
 use crate::scale::px;
 use crate::sidebar::motion_clock;
 use ardia_state::BookmarkId;
@@ -551,48 +552,35 @@ pub fn render_panels(
     cx: &mut App,
 ) -> Vec<AnyElement> {
     let now = motion_clock::now();
-    let close_ms = crate::primitives::tokens::duration::fast();
-    let open_ms = crate::primitives::tokens::duration::base();
-    ctx.ui.update(cx, |ui, _| {
-        ui.closing
-            .retain(|(_, since)| now.saturating_duration_since(*since) < close_ms)
+    let still = motion_clock::still();
+    let (shown, mut animating) = ctx.ui.update(cx, |ui, _| {
+        let wanted: Vec<(String, Panel)> = ui
+            .panels
+            .iter()
+            .map(|panel| (super::appear_key(panel), panel.clone()))
+            .collect();
+        let shown: Vec<(Panel, Showing)> = ui
+            .menus_shown
+            .update(wanted, now, still)
+            .into_iter()
+            .map(|(_, present)| (present.item, present.showing))
+            .collect();
+        ui.closing = shown
+            .iter()
+            .filter(|(_, showing)| showing.leaving)
+            .map(|(panel, _)| panel.clone())
+            .collect();
+        (shown, ui.menus_shown.running(now))
     });
     let ui = ctx.ui.read(cx);
     let panels = ui.panels.clone();
     let appear = ui.appear.clone();
-    let closing = ui.closing.clone();
     let spot = ui.spot.clone();
     let p = ctx.p;
     let mut out = Vec::new();
-    let mut animating = !closing.is_empty();
-    let shown: Vec<(Panel, bool)> = closing
-        .iter()
-        .map(|(panel, _)| (panel.clone(), true))
-        .chain(panels.iter().map(|panel| (panel.clone(), false)))
-        .collect();
-    for (panel, fading) in &shown {
-        let progress = if *fading {
-            let since = closing
-                .iter()
-                .find(|(p, _)| super::appear_key(p) == super::appear_key(panel))
-                .map(|(_, at)| *at)
-                .unwrap_or(now);
-            1.0 - crate::primitives::tokens::Curve::Exit.ease(
-                (now.saturating_duration_since(since).as_secs_f32() / close_ms.as_secs_f32())
-                    .min(1.0),
-            )
-        } else {
-            let since = appear
-                .get(&super::appear_key(panel))
-                .copied()
-                .unwrap_or(now - open_ms);
-            let t = (now.saturating_duration_since(since).as_secs_f32() / open_ms.as_secs_f32())
-                .min(1.0);
-            if t < 1.0 {
-                animating = true;
-            }
-            crate::primitives::tokens::Curve::Enter.ease(t)
-        };
+    for (panel, showing) in &shown {
+        let progress = showing.shown;
+        let fading = &showing.leaving;
         let scroll_key = format!(
             "bookmark-folder:{}:{}",
             ctx.window,
