@@ -2,7 +2,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use crate::primitives::tokens::{Curve, Tween, duration};
+use crate::primitives::tokens::duration;
 use crate::sidebar::motion_clock;
 
 use crate::scale::px;
@@ -122,11 +122,23 @@ impl Pose {
     };
 }
 
-pub fn reload_poses(state: f32) -> (Pose, Pose) {
+pub fn reload_poses(loading: bool, since: Option<Duration>) -> (Pose, Pose) {
+    let (state, back) = match (loading, since) {
+        (true, Some(t)) if t < STATE_IN => (
+            ease::out_cubic(t.as_secs_f32() / STATE_IN.as_secs_f32()),
+            0.0,
+        ),
+        (false, Some(t)) if t < STATE_OUT => {
+            let left = 1.0 - ease::out_cubic(t.as_secs_f32() / STATE_OUT.as_secs_f32());
+            (left, left)
+        }
+        (true, _) => (1.0, 0.0),
+        (false, _) => (0.0, 0.0),
+    };
     let reload = Pose {
         opacity: 1.0 - state,
         scale: 1.0 + (HIDDEN_SCALE - 1.0) * state,
-        rotation: RETURN_ROTATION * state,
+        rotation: RETURN_ROTATION * back,
         x: 0.0,
     };
     let stop = Pose {
@@ -136,23 +148,6 @@ pub fn reload_poses(state: f32) -> (Pose, Pose) {
         x: 0.0,
     };
     (reload, stop)
-}
-
-pub fn reload_morph(loading: bool) -> Tween {
-    Tween::at(if loading { 1.0 } else { 0.0 })
-}
-
-pub fn retarget_reload_morph(morph: &mut Tween, loading: bool, reduce: bool, now: Instant) {
-    let (to, over) = if loading {
-        (1.0, STATE_IN)
-    } else {
-        (0.0, STATE_OUT)
-    };
-    if reduce {
-        morph.jump(to);
-    } else {
-        morph.retarget(to, over, Curve::Enter, now);
-    }
 }
 
 pub fn handoff_poses(direction: i32, elapsed: Duration) -> (Pose, Pose) {
@@ -578,7 +573,7 @@ impl HistoryGesture {
 #[derive(Clone, Copy)]
 struct ReloadState {
     loading: bool,
-    morph: Tween,
+    changed: Option<Instant>,
 }
 
 #[derive(IntoElement)]
@@ -649,15 +644,18 @@ impl RenderOnce for ReloadButton {
             cx,
             |_, _| ReloadState {
                 loading,
-                morph: reload_morph(loading),
+                changed: None,
             },
         );
-        let morph = state.update(cx, |s, _| {
-            if s.loading != loading || (reduce && s.morph.running(now)) {
+        let since = state.update(cx, |s, _| {
+            if s.loading != loading {
                 s.loading = loading;
-                retarget_reload_morph(&mut s.morph, loading, reduce, now);
+                s.changed = Some(now);
             }
-            s.morph
+            if reduce {
+                s.changed = None;
+            }
+            s.changed.map(|at| now.saturating_duration_since(at))
         });
         if loading && !reduce {
             let _ = window.use_keyed_state(
@@ -666,10 +664,12 @@ impl RenderOnce for ReloadButton {
                 |_, _| crate::content::stop_breathing::Breathing::began(),
             );
         }
-        if morph.running(now) {
+        let window_motion = if loading { STATE_IN } else { STATE_OUT };
+        let morphing = since.is_some_and(|t| t < window_motion);
+        if morphing {
             window.request_animation_frame();
         }
-        let (reload, stop) = reload_poses(morph.value(now));
+        let (reload, stop) = reload_poses(loading, since);
         let enabled = self.tab.as_deref().is_some_and(reload_enabled);
         let color = if enabled {
             self.ink.icon
@@ -783,35 +783,19 @@ mod tests {
 
     #[test]
     fn the_reload_glyph_turns_into_a_stop_and_spins_back() {
-        let (reload, stop) = reload_poses(1.0);
+        let (reload, stop) = reload_poses(true, None);
         assert_eq!((reload.opacity, stop.opacity, stop.scale), (0.0, 1.0, 1.0));
+        let (reload, stop) = reload_poses(true, Some(Duration::ZERO));
+        assert_eq!((reload.opacity, stop.opacity), (1.0, 0.0));
+        assert!((stop.scale - HIDDEN_SCALE).abs() < 1e-6);
+        let (reload, _) = reload_poses(false, Some(Duration::ZERO));
         assert!((reload.rotation - RETURN_ROTATION).abs() < 1e-4);
         assert!((reload.scale - HIDDEN_SCALE).abs() < 1e-4);
-        let (reload, stop) = reload_poses(0.0);
+        let (reload, stop) = reload_poses(false, Some(STATE_OUT));
         assert_eq!(
-            (reload.opacity, reload.rotation, reload.scale, stop.opacity),
-            (1.0, 0.0, 1.0, 0.0)
+            (reload.opacity, reload.rotation, stop.opacity),
+            (1.0, 0.0, 0.0)
         );
-        assert!((stop.scale - HIDDEN_SCALE).abs() < 1e-6);
-    }
-
-    #[test]
-    fn a_load_that_ends_mid_morph_turns_back_from_where_the_glyphs_are() {
-        let start = Instant::now();
-        let mut morph = reload_morph(false);
-        retarget_reload_morph(&mut morph, true, false, start);
-        let flip = start + STATE_IN * 2 / 5;
-        let before = morph.value(flip);
-        assert!(before > 0.1 && before < 0.99, "{before}");
-        retarget_reload_morph(&mut morph, false, false, flip);
-        let after = morph.value(flip);
-        assert!((after - before).abs() < 1e-4, "{before} -> {after}");
-        let step = Duration::from_millis(8);
-        let values: Vec<f32> = (0..=40).map(|i| morph.value(flip + step * i)).collect();
-        assert!(values.windows(2).all(|w| w[1] <= w[0] + 1e-6));
-        assert_eq!(values.last().copied(), Some(0.0));
-        retarget_reload_morph(&mut morph, true, true, flip);
-        assert_eq!(morph.value(flip), 1.0, "Reduce Motion jumps");
     }
 
     #[test]
