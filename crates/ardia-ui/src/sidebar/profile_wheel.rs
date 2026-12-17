@@ -34,6 +34,7 @@ const SWELL: f32 = 0.14;
 const LIFT: f32 = 3.0;
 const PROFILE_TINT: f32 = 0.45;
 const ACTIVE_DOT: f32 = 4.0;
+const REACHABLE: f32 = 0.35;
 pub const VEIL_REACH: (f32, f32) = (220.0, 300.0);
 pub const VEIL_BLUR: f32 = 16.0;
 pub const PEEK_BLUR: f32 = 10.0;
@@ -164,6 +165,7 @@ struct Wheel {
     scroll_to: f32,
     spun: Option<Instant>,
     hot: Option<usize>,
+    under: Option<usize>,
     count: usize,
     side: f32,
 }
@@ -183,6 +185,7 @@ impl Default for Wheel {
             scroll_to: 0.0,
             spun: None,
             hot: None,
+            under: None,
             count: 0,
             side: SIDE_SLOTS,
         }
@@ -234,6 +237,22 @@ impl Wheel {
             self.scroll_to = self.scroll_to.round().clamp(low, high);
             self.scroll.toward(self.scroll_to, now, 0.0, GLIDE);
         }
+        self.follow_pointer(now);
+    }
+
+    fn reachable(&self, index: usize, now: Instant) -> bool {
+        let offset = index as f32 - self.scroll.value(now);
+        reach(offset.abs(), self.side) >= REACHABLE
+    }
+
+    fn follow_pointer(&mut self, now: Instant) {
+        let hot = self
+            .under
+            .filter(|_| self.open && self.spun.is_none())
+            .filter(|&index| index < self.count && self.reachable(index, now));
+        if hot != self.hot {
+            self.heat(hot, now);
+        }
     }
 
     fn set_open(&mut self, open: bool, active: usize, now: Instant) {
@@ -256,6 +275,7 @@ impl Wheel {
             glide.toward(target, now, delay, spring);
         }
         if !open {
+            self.under = None;
             self.heat(None, now);
         }
     }
@@ -282,6 +302,8 @@ impl Wheel {
             self.scroll = Glide::at(self.scroll_to, now);
         }
         self.spun = Some(now);
+        self.under = None;
+        self.follow_pointer(now);
     }
 
     fn shown(&self, now: Instant) -> bool {
@@ -655,7 +677,7 @@ pub fn wheel(
                 },
                 PEEK_BLUR * haze,
             ));
-        if !open || s.opacity < 0.35 {
+        if !open || s.opacity < REACHABLE {
             return tile.into_any_element();
         }
         let hover_key = key.clone();
@@ -669,10 +691,11 @@ pub fn wheel(
                 with_wheel(&hover_key, |w| {
                     let now = motion_clock::now();
                     if *over {
-                        w.heat(Some(i), now);
-                    } else if w.hot == Some(i) {
-                        w.heat(None, now);
+                        w.under = Some(i);
+                    } else if w.under == Some(i) {
+                        w.under = None;
                     }
+                    w.follow_pointer(now);
                 });
                 window.refresh();
             })
@@ -800,5 +823,41 @@ mod tests {
         assert_eq!(home(12, 6, 3.0), 6.0);
         assert_eq!(home(12, 11, 3.0), 8.0);
         assert_eq!(home(12, 0, 2.0), 2.0);
+    }
+
+    fn open_wheel(now: Instant) -> Wheel {
+        let mut wheel = Wheel::default();
+        wheel.settle(12, 3.0, 5, true, now);
+        wheel.set_open(true, 5, now);
+        wheel
+    }
+
+    #[test]
+    fn scrolling_hides_the_label_until_the_pointer_lands_again() {
+        let now = motion_clock::now();
+        let mut wheel = open_wheel(now);
+        wheel.under = Some(5);
+        wheel.follow_pointer(now);
+        assert_eq!(wheel.hot, Some(5));
+        wheel.spin(NOTCH * 2.0, false, now);
+        assert_eq!(wheel.hot, None);
+        let later = now + SNAP_AFTER + Duration::from_millis(1);
+        wheel.settle(12, 3.0, 5, true, later);
+        assert_eq!(wheel.hot, None);
+        wheel.under = Some(7);
+        wheel.follow_pointer(later);
+        assert_eq!(wheel.hot, Some(7));
+    }
+
+    #[test]
+    fn a_tile_scrolled_into_the_faded_end_lets_go_of_its_label() {
+        let now = motion_clock::now();
+        let mut wheel = open_wheel(now);
+        wheel.under = Some(8);
+        wheel.follow_pointer(now);
+        assert_eq!(wheel.hot, Some(8));
+        wheel.scroll = Glide::at(3.0, now);
+        wheel.follow_pointer(now);
+        assert_eq!(wheel.hot, None);
     }
 }
