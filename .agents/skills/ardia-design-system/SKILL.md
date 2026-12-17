@@ -26,7 +26,7 @@ A call site may add only layout to a shared primitive: size, flex, margin and po
 3. **Feature looks stay in the feature.** A look only one feature uses lives in that feature's own component, built from tokens and roles.
 4. **Layout goes on the parent.** Wrap the primitive in a `div()` for spacing or placement instead of chaining style onto it.
 
-The `no-restyle-primitive` lint rule enforces this as an error, after `::new` and every other associated constructor of a primitive, and on the styled `base` passed to `IconButton::toolbar_surface_on`. Behavior-only shells (`PushButton::target`, `press_target`, `on_press`, `surface`, `choice`, `Dialog::layer`) carry no look and are exempt. It has no per-call-site exception list: `tools/lint-rules/allow.txt` matches only named statics and consts, so it cannot excuse a restyled call. Fix the call site, or add a variant. Code another change is already replacing may be held for a whole file in `tools/lint-rules/pending.txt` (`<rule> <path> <reason>`) until that change lands.
+The `no-restyle-primitive` lint rule enforces this as an error, after `::new` and every other associated constructor of a primitive, and on the styled `base` passed to `IconButton::toolbar_surface_on`. Behavior-only shells (`PushButton::target`, `press_target`, `on_press`, `surface`, `choice`, `Dialog::layer`) carry no look and are exempt. The changed-line check rejects new restyles even in files listed in `tools/lint-rules/pending.txt`. Pick an existing variant or add the missing one.
 
 ## Migrate a user-facing flow
 

@@ -72,7 +72,6 @@ Prefer `TextRole` (`primitives/tokens/typography.rs`), which pairs each size wit
 - **Contact lift** (tooltips, small round buttons on a page): `shadow::CONTACT` (`y=1, blur=4`, `0.15` / `0.08`) through `contact_shadows(p)`.
 - **Resting lift** (the New Tab hero bar): `shadow::RESTING_LIFT`, two layers, through `layered_shadows`.
 - **Cards**: `card_shadows(p)` (`shadow::POPOVER` geometry at `p.card_shadow`).
-- **Tooltips**: the tooltip plate owns its contact shadow, `TOOLTIP_SHADOW_Y` (`1`) and `TOOLTIP_SHADOW_RADIUS` (`4`) in `primitives/controls/surfaces.rs`.
 - **Hairlines**: `HAIRLINE` (`0.5`, from `ardia_theme::tokens::hairline::PANEL`) and `THICK_HAIRLINE` (`1.0`). Border roles build on them: `border::DIVIDER` (`HAIRLINE`), `border::FIELD` (`THICK_HAIRLINE`), `border::FOCUS` (`3`).
 - **Disabled opacity**: `DISABLED_OPACITY` (`0.45`).
 

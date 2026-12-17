@@ -195,7 +195,7 @@ test("Design System lint blocks new violations even when an old one disappears",
   const match = (line, ruleId, path = file) => design.regression({
     ruleId, file: path, range: { start: { line }, end: { line } },
   }, changes);
-  for (const rule of ["no-raw-color-literal", "no-raw-rounded-literal", "no-raw-typography", "no-local-control", "no-restyle-shell", "restyled-primitive", "hand-text-style", "hand-text-pair", "hand-built-card-or-pill"]) {
+  for (const rule of ["no-raw-color-literal", "no-raw-rounded-literal", "no-raw-typography", "no-raw-text-size", "no-restyle-primitive", "no-local-control", "no-restyle-shell", "restyled-primitive", "hand-text-style", "hand-text-pair", "hand-built-card-or-pill"]) {
     assert.equal(match(0, rule), false, rule);
     assert.equal(match(3, rule), true, rule);
     assert.equal(match(0, rule, ui + "/new.rs"), true, rule);
@@ -2177,7 +2177,10 @@ const stateFillCall = /\.(?:hover|active|group_hover|group_active)\s*\(/g;
 const washCall = /\.(?:opacity|with_alpha)\s*\(|(?<![.\w])(?:white|black)\s*\(/g;
 const washNumber = String.raw`-?\d[\d_]*(?:\.\d*)?(?:_?f(?:32|64))?`;
 const washLiteral = new RegExp(String.raw`^(?:(${washNumber})|if\s[^{}]+\{\s*(${washNumber})\s*\}\s*else\s*\{\s*(${washNumber})\s*\})$`);
-const clickableChain = /\.(?:on_click|on_mouse_down|on_mouse_up|cursor_pointer|a11y_button)\s*\(|\.a11y(?:_raw)?\s*\(\s*Role::(?:Button|MenuItem|Tab|Link|Checkbox|Switch)\b/;
+function activates({ name, args }) {
+  return /^(?:on_click|on_mouse_down|on_mouse_up|cursor_pointer|a11y_button)$/.test(name) ||
+    (/^a11y(?:_raw)?$/.test(name) && /^\s*Role::(?:Button|MenuItem|Tab|Link|Checkbox|Switch)\b/.test(args));
+}
 
 const designRules = {
   "raw-radius": "a raw corner radius; use a role radius from crate::primitives::tokens (radius::control(), radius::field(), radius::card(), radius::sheet(), capsule(h), concentric(outer, inset)) or the control primitive that owns the corner",
@@ -2239,25 +2242,6 @@ function chainBounds(code, start, end) {
   return [from + 1, to];
 }
 
-function chainTopLevel(chain) {
-  let out = "";
-  let depth = 0;
-  for (let at = 0; at < chain.length; at++) {
-    const c = chain[at];
-    if ("([{".includes(c)) {
-      if (depth === 0) {
-        const tail = chain.slice(at, at + 40);
-        out += /^\(\s*Role::\w+/.test(tail) ? tail.match(/^\(\s*Role::\w+/)[0] : c;
-      }
-      depth++;
-    } else if (")]}".includes(c)) {
-      depth--;
-      if (depth === 0) out += c;
-    } else if (depth === 0) out += c;
-  }
-  return out;
-}
-
 function closingParen(code, open) {
   for (let depth = 0, at = open; at < code.length; at++) {
     if (code[at] === "(") depth++;
@@ -2291,18 +2275,21 @@ function chainCalls(chain) {
   return calls;
 }
 
-function closureRestyles(calls, base) {
+function closureCalls(calls, base = 0) {
   const hits = [];
   for (const call of calls) {
     if (!branchMethod.test(call.name)) continue;
+    let end = 0;
     for (const head of call.args.matchAll(/\|\s*(?:mut\s+)?(\w+)\s*(?::[^|,]*)?(?:,[^|]*)?\|\s*\{?\s*/g)) {
+      if (head.index < end) continue;
       const from = head.index + head[0].length;
-      if (!new RegExp(String.raw`^${head[1]}\b`).test(call.args.slice(from))) continue;
       const [, to] = chainBounds(call.args, from, from + head[1].length);
+      end = to;
+      if (!new RegExp(String.raw`^${head[1]}\b`).test(call.args.slice(from))) continue;
       const inner = chainCalls(call.args.slice(from, to));
       const at = base + call.argsAt + from;
-      hits.push(...inner.filter(({ name }) => restyleMethod.test(name)).map((hit) => at + hit.at));
-      hits.push(...closureRestyles(inner, at));
+      hits.push(...inner.map((hit) => ({ ...hit, at: at + hit.at })));
+      hits.push(...closureCalls(inner, at));
     }
   }
   return hits;
@@ -2319,7 +2306,9 @@ function restyledPrimitives(code, helpers = primitiveHelpers(code)) {
   const restyles = (from, to, ownChain) => {
     const calls = chainCalls(code.slice(from, to));
     if (!ownChain) calls.filter(({ name }) => restyleMethod.test(name)).forEach((call) => hits.add(from + call.at));
-    closureRestyles(calls, from).forEach((at) => hits.add(at));
+    for (const call of closureCalls(calls, from)) {
+      if (restyleMethod.test(call.name)) hits.add(call.at);
+    }
   };
   const fns = fnBodies(code);
   for (const match of code.matchAll(root)) {
@@ -2429,7 +2418,8 @@ function designFindings(source) {
   }
   for (const match of code.matchAll(badgeCorner)) {
     const chain = chainAround(code, match.index, match.index + match[0].length);
-    if (clickableChain.test(chainTopLevel(chain))) found["badge-radius-on-control"].push(line(match.index));
+    const calls = chainCalls(chain);
+    if (calls.some(activates) || closureCalls(calls).some(activates)) found["badge-radius-on-control"].push(line(match.index));
   }
   for (const match of code.matchAll(stateFillCall)) {
     const open = match.index + match[0].length - 1;
@@ -2500,6 +2490,19 @@ function designRegressions(current, changes) {
   }
   return problems;
 }
+
+test("badge corners count conditional activation on the same element only", () => {
+  const found = designFindings([
+    "div().rounded(px(radius::badge())).when(enabled, |this| this.on_click(handler));",
+    "div().rounded(px(radius::badge())).when_some(action, |row, act| { row.id(id).on_click(act) });",
+    "div().rounded(px(radius::badge())).when(ready, |el| el.when(active, |e| e.a11y(Role::Button)));",
+    "div().rounded(px(radius::badge())).when(enabled, |el| el.child(div().on_click(handler)));",
+    "div().rounded(px(radius::badge())).when(enabled, |el| other.on_click(handler));",
+    "div().rounded(px(radius::badge())).child(div().when(enabled, |el| el.on_click(handler)));",
+    "div().rounded(px(radius::badge())).when(show, |el| el.child(div().when(enabled, |child| child.on_click(handler))));",
+  ].join("\n"));
+  assert.deepEqual(found["badge-radius-on-control"], [1, 2, 3]);
+});
 
 test("UI controls take radius, spacing and state fills from the design system, ratcheted by scripts/gpui-design-baseline.json", () => {
   const ceilings = JSON.parse(read(designBaselinePath));

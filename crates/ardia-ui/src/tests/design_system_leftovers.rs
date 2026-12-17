@@ -5,6 +5,7 @@ use gpui::Styled as _;
 use crate::look::{Look, Palette};
 use crate::primitives::controls::{contact_shadows, floating_plate};
 use crate::primitives::tokens::{HAIRLINE, line_height, type_size};
+use crate::sidebar::motion_clock::production_code;
 
 fn palette(appearance: gpui::WindowAppearance) -> Palette {
     let state = ardia_state::BrowserState::from_session(
@@ -27,12 +28,6 @@ fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-fn shipped(source: &str) -> &str {
-    source
-        .find("#[cfg(test)]")
-        .map_or(source, |cut| &source[..cut])
-}
-
 fn feature_sources() -> Vec<(String, String)> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let mut files = Vec::new();
@@ -48,7 +43,7 @@ fn feature_sources() -> Vec<(String, String)> {
             let feature = !relative.starts_with("primitives/") && !relative.starts_with("tests/");
             feature.then(|| {
                 let source = std::fs::read_to_string(&file).expect("a source file reads");
-                (relative, shipped(&source).to_owned())
+                (relative, production_code(&source))
             })
         })
         .collect()
@@ -97,6 +92,18 @@ fn the_plate_guard_reads_a_hand_built_plate() {
     assert_eq!(hand_built_plates("a.rs", source), vec!["a.rs:2"]);
     let border_only = "div()\n    .rounded_full()\n    .border_color(p.popover_fill)\n";
     assert!(hand_built_plates("a.rs", border_only).is_empty());
+}
+
+#[test]
+fn the_plate_guard_skips_only_test_items_and_keeps_source_line_numbers() {
+    let source = concat!(
+        "#[cfg(test)]\nmod keyword_phrase_table;\n",
+        "fn first() { div().rounded_full().bg(p.popover_fill); }\n",
+        "#[cfg(test)]\nmod tests { fn fixture() { div().rounded_full().bg(p.popover_fill); } }\n",
+        "fn last() { div().rounded_full().bg(p.popover_fill); }\n",
+    );
+    let body = production_code(source);
+    assert_eq!(hand_built_plates("a.rs", &body), ["a.rs:3", "a.rs:6"]);
 }
 
 #[test]
@@ -151,7 +158,7 @@ fn group_drop_lift_uses_the_contact_shadow_token() {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("src/sidebar/tab_row.rs"),
     )
     .expect("the tab row reads");
-    let body = shipped(&source);
+    let body = production_code(&source);
     let start = body
         .find("pub fn group_drop_surface")
         .expect("the group drop surface is defined");

@@ -52,6 +52,21 @@ utils:
           has:
             field: value
             matches: control-style
+  receiver-chain:
+    any:
+      - kind: identifier
+        pattern: $RECEIVER
+      - kind: call_expression
+        has:
+          field: function
+          kind: field_expression
+          has:
+            field: value
+            matches: receiver-chain
+  activated-receiver:
+    all:
+      - matches: receiver-chain
+      - matches: activation
   activation:
     kind: call_expression
     any:
@@ -65,6 +80,31 @@ utils:
                 pattern: $ACTION
           - not:
               pattern: $E.on_mouse_down($BUTTON, |_, _, $CX| $CX.stop_propagation())
+      - all:
+          - has:
+              field: function
+              kind: field_expression
+              has:
+                field: field
+                regex: '^(when|when_some|when_none|when_else|map)$'
+          - has:
+              field: arguments
+              has:
+                kind: closure_expression
+                all:
+                  - has:
+                      field: parameters
+                      has:
+                        nthChild: 1
+                        kind: identifier
+                        pattern: $RECEIVER
+                  - has:
+                      field: body
+                      any:
+                        - matches: activated-receiver
+                        - kind: block
+                          has:
+                            matches: activated-receiver
       - has:
           field: function
           kind: field_expression

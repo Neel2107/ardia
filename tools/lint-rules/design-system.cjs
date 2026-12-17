@@ -5,6 +5,8 @@ const rules = new Set([
   "no-raw-color-literal",
   "no-raw-rounded-literal",
   "no-raw-typography",
+  "no-raw-text-size",
+  "no-restyle-primitive",
   "no-local-control",
   "no-hex-literal",
   "no-raw-alpha-const",
