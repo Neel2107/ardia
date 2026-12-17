@@ -1463,7 +1463,13 @@ impl BrowserWindowView {
             Command::MoveTabDown => self.move_tab_by(1, window, cx),
             Command::MoveTabUp => self.move_tab_by(-1, window, cx),
             Command::OpenProfileMenu => {
-                let at = gpui::point(gpui::px(80.), gpui::px(40.));
+                let at = crate::popovers::drawn_anchor::bounds(
+                    &self.window_id,
+                    crate::sidebar::header::PROFILE_BUTTON_ANCHOR,
+                )
+                .map_or(gpui::point(gpui::px(80.), gpui::px(40.)), |button| {
+                    button.bottom_left()
+                });
                 self.handle(
                     Msg::Menu(Some((crate::msg::MenuTarget::Profile, at))),
                     window,

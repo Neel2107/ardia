@@ -504,3 +504,122 @@ fn the_header_downloads_arrow_points_at_its_button_clear_of_the_corner(cx: &mut 
     browser.redraw(cx);
     assert_the_arrow_points_at_the_button_clear_of_the_corners(&browser, cx);
 }
+
+struct DrawnAsLinux;
+
+impl DrawnAsLinux {
+    fn on() -> DrawnAsLinux {
+        crate::window::caption_buttons::draw_as(Some(ardia_state::shortcuts::Platform::Linux));
+        DrawnAsLinux
+    }
+}
+
+impl Drop for DrawnAsLinux {
+    fn drop(&mut self) {
+        crate::window::caption_buttons::draw_as(None);
+    }
+}
+
+fn assert_the_arrow_touches_the_button(browser: &Browser, cx: &mut TestAppContext, case: &str) {
+    let button = browser.drawn(cx, "downloads-button");
+    let ([frame_x, frame_y, frame_w, frame_h], corners) = arrow_triangle(browser, cx);
+    let [u, v] = corners[1];
+    let (tip_x, tip_y) = (frame_x + frame_w * u, frame_y + frame_h * v);
+    let centre = f32::from(button.center().x);
+    assert!(
+        (tip_x - centre).abs() <= 0.5,
+        "{case}: the arrow's tip at x {tip_x} sits over the Downloads button's centre {centre}"
+    );
+    let gap = crate::popovers::downloads::ARROW_GAP * crate::scale::current();
+    let edge = if v < 0.5 {
+        f32::from(button.bottom()) + gap
+    } else {
+        f32::from(button.top()) - gap
+    };
+    assert!(
+        (tip_y - edge).abs() <= 1.0,
+        "{case}: the arrow's tip at y {tip_y} meets the Downloads button's edge {edge}"
+    );
+}
+
+fn open_downloads_in(
+    cx: &mut TestAppContext,
+    settings: &[(&'static str, &'static str)],
+    case: &str,
+) {
+    let mut patch = ardia_state::settings::SettingsPatch::new();
+    for (key, value) in settings {
+        patch = patch.set(key, *value);
+    }
+    open_downloads_with(cx, patch, None, case);
+}
+
+fn open_downloads_with(
+    cx: &mut TestAppContext,
+    patch: ardia_state::settings::SettingsPatch,
+    size: Option<gpui::Size<gpui::Pixels>>,
+    case: &str,
+) {
+    let browser = Browser::open(cx);
+    browser.patch(cx, patch);
+    if let Some(size) = size {
+        cx.simulate_window_resize(browser.handle.into(), size);
+    }
+    browser.redraw(cx);
+    let mut visual = browser.visual(cx);
+    visual.set_composites_visual_effects(true);
+    crate::look::note_liquid_glass_available(false);
+    let _clock = SteppedClock::start();
+    open_downloads_as_a_download_does(&browser, cx);
+    crate::sidebar::motion_clock::advance(std::time::Duration::from_millis(150));
+    browser.redraw(cx);
+    assert_the_arrow_touches_the_button(&browser, cx, case);
+}
+
+#[gpui::test]
+fn the_tab_strip_downloads_arrow_points_at_its_button_beside_the_window_controls(
+    cx: &mut TestAppContext,
+) {
+    let _linux = DrawnAsLinux::on();
+    for style in ["native", "hidden"] {
+        open_downloads_in(
+            cx,
+            &[("tabLayout", "top"), ("windowButtons", style)],
+            &format!("top tabs, {style} window buttons"),
+        );
+    }
+}
+
+#[gpui::test]
+fn the_header_downloads_arrow_points_at_its_button_beside_the_header_menu(cx: &mut TestAppContext) {
+    let _linux = DrawnAsLinux::on();
+    for style in ["hidden", "trafficLights"] {
+        for side in ["left", "right"] {
+            open_downloads_in(
+                cx,
+                &[
+                    ("addressBar", "toolbar"),
+                    ("windowButtons", style),
+                    ("sidebarSide", side),
+                ],
+                &format!("{side} sidebar, {style} window buttons"),
+            );
+        }
+    }
+}
+
+#[gpui::test]
+fn the_downloads_arrow_stays_on_its_button_in_a_narrow_window_beside_the_corner_plate(
+    cx: &mut TestAppContext,
+) {
+    let _linux = DrawnAsLinux::on();
+    open_downloads_with(
+        cx,
+        ardia_state::settings::SettingsPatch::new()
+            .set("addressBar", "toolbar")
+            .set("compactToolbar", true)
+            .set("interfaceScale", 1.5),
+        Some(gpui::size(gpui::px(520.0), gpui::px(700.0))),
+        "a 520 px window at 150% with the compact toolbar",
+    );
+}

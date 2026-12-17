@@ -498,12 +498,38 @@ pub fn place(
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ButtonSpot {
+    Strip,
+    Header,
+    Footer,
+}
+
+impl ButtonSpot {
+    pub fn of(layout: &crate::window::layout::ChromeLayout, footer: bool) -> ButtonSpot {
+        if layout.strip.is_some() {
+            ButtonSpot::Strip
+        } else if footer {
+            ButtonSpot::Footer
+        } else {
+            ButtonSpot::Header
+        }
+    }
+
+    pub fn anchor(self) -> &'static str {
+        match self {
+            ButtonSpot::Strip => "downloads-button:strip",
+            ButtonSpot::Header => "downloads-button:header",
+            ButtonSpot::Footer => "downloads-button:footer",
+        }
+    }
+}
+
 pub(super) fn button_rect(c: &Chrome) -> Option<Rect> {
-    button_rect_in(
-        c.layout,
-        crate::sidebar::header::downloads_in_footer(c),
-        c.state.settings.compact_toolbar,
-    )
+    let footer = crate::sidebar::header::downloads_in_footer(c);
+    let laid_out = button_rect_in(c.layout, footer, c.state.settings.compact_toolbar)?;
+    let spot = ButtonSpot::of(c.layout, footer);
+    Some(super::drawn_anchor::rect(&c.window.id, spot.anchor()).unwrap_or(laid_out))
 }
 
 pub(crate) fn button_rect_in(
@@ -546,28 +572,36 @@ pub fn arrow_clearance(has_arrow: bool) -> f32 {
 }
 
 pub fn placement_for(c: &Chrome) -> Placement {
+    let button = button_rect(c);
     clear_of_corner_plate(
         place(
             (c.layout.width, c.layout.height),
-            button_rect(c),
+            button,
             c.layout.strip.is_some(),
             c.state.sidebar_side(c.window.id.as_str()) == ardia_state::model::SidebarSide::Right,
             c.layout.strip.is_none() && crate::sidebar::header::downloads_in_footer(c),
         ),
         crate::window::caption_buttons::page_corner_plate(c.layout),
+        arrow_clearance(button.is_some()),
     )
 }
 
-pub fn clear_of_corner_plate(placed: Placement, plate: Option<Rect>) -> Placement {
+pub fn clear_of_corner_plate(placed: Placement, plate: Option<Rect>, arrow: f32) -> Placement {
     let Some(top) = placed.top else {
         return placed;
+    };
+    let gap = if arrow > 0.0 {
+        0.0
+    } else {
+        FALLBACK_SIDEBAR_LEFT
     };
     let lowered = crate::window::caption_buttons::top_below_corner_plate(
         plate,
         placed.left,
         placed.width,
-        top - FALLBACK_SIDEBAR_LEFT,
-    ) + FALLBACK_SIDEBAR_LEFT;
+        top + arrow - gap,
+    ) + gap
+        - arrow;
     Placement {
         top: Some(lowered),
         room: placed.room - (lowered - top),
