@@ -1,0 +1,135 @@
+use std::time::Duration;
+
+use ardia_state::model::TabLayout;
+use gpui::TestAppContext;
+
+use super::support::{Browser, SteppedClock, id_selector};
+use crate::sidebar::motion_clock;
+use crate::window::layout::ChromeLayout;
+
+const FRAME: Duration = Duration::from_micros(8_333);
+const SETTLE_FRAMES: usize = 40;
+const SETTLED_BY_FRAMES: usize = 24;
+
+struct Step {
+    layout: ChromeLayout,
+    tab: Option<gpui::Bounds<gpui::Pixels>>,
+}
+
+fn step(browser: &Browser, cx: &mut TestAppContext, selector: &'static str) -> Step {
+    motion_clock::advance(FRAME);
+    browser.redraw(cx);
+    Step {
+        layout: browser
+            .view(cx, |view| view.chrome_layout())
+            .expect("the window is laid out"),
+        tab: browser.bounds(cx, selector),
+    }
+}
+
+fn strip_browser(cx: &mut TestAppContext) -> (Browser, &'static str) {
+    let browser = Browser::open(cx);
+    browser.set_tab_layout(cx, TabLayout::Top);
+    browser.new_tab(cx, "https://one.test/");
+    let active = browser.new_tab(cx, "https://two.test/");
+    browser.activate_tab(cx, &active);
+    for _ in 0..SETTLE_FRAMES {
+        motion_clock::advance(FRAME);
+        browser.redraw(cx);
+    }
+    (browser, id_selector("strip-tab", active.as_str()))
+}
+
+fn rising(values: &[f32]) -> bool {
+    values.windows(2).all(|pair| pair[1] >= pair[0])
+}
+
+#[gpui::test]
+fn the_top_strip_holds_still_while_the_card_uncovers_and_covers_it(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
+    let (browser, selector) = strip_browser(cx);
+    let rest = browser.bounds(cx, selector).expect("the selected tab is drawn");
+    for hiding in [true, false] {
+        browser.toggle_sidebar(cx);
+        let steps: Vec<Step> = (0..SETTLE_FRAMES)
+            .map(|_| step(&browser, cx, selector))
+            .collect();
+        let mut tops = Vec::new();
+        let mut alphas = Vec::new();
+        for (at, step) in steps.iter().enumerate() {
+            if step.layout.strip.is_some() {
+                assert_eq!(
+                    step.tab,
+                    Some(rest),
+                    "hiding={hiding} frame {at}: the selected tab moved under the card"
+                );
+                assert_eq!(
+                    step.layout.controls,
+                    Some(ardia_theme::layout::lights::TOP_STRIP_CENTER),
+                    "hiding={hiding} frame {at}: the window controls moved"
+                );
+            }
+            tops.push(step.layout.card.y);
+            alphas.push(step.layout.lights_alpha());
+        }
+        if hiding {
+            tops.reverse();
+            alphas.reverse();
+        }
+        assert!(rising(&tops), "hiding={hiding}: the card edge turned back: {tops:?}");
+        assert!(
+            rising(&alphas),
+            "hiding={hiding}: the lights flickered instead of fading with the cover: {alphas:?}"
+        );
+        let travel = (tops[SETTLE_FRAMES - 1] - tops[0]).abs();
+        assert!(travel > 20.0, "hiding={hiding}: the card barely moved: {tops:?}");
+        let ordered: Vec<f32> = steps.iter().map(|step| step.layout.card.y).collect();
+        let settled = ordered[SETTLE_FRAMES - 1];
+        let landed = ordered
+            .iter()
+            .position(|top| (top - settled).abs() < 0.5)
+            .expect("the card lands");
+        assert!(
+            landed <= SETTLED_BY_FRAMES,
+            "hiding={hiding}: the card took {landed} frames to land: {ordered:?}"
+        );
+        let first_move = (ordered[1] - ordered[0]).abs();
+        assert!(
+            first_move > 0.0,
+            "hiding={hiding}: the card waited before moving: {ordered:?}"
+        );
+    }
+}
+
+#[gpui::test]
+fn a_second_press_mid_slide_turns_the_card_back_without_a_jump(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
+    let (browser, selector) = strip_browser(cx);
+    let rest = browser
+        .view(cx, |view| view.chrome_layout())
+        .expect("the window is laid out")
+        .card
+        .y;
+    browser.toggle_sidebar(cx);
+    let mut tops: Vec<f32> = std::iter::once(rest)
+        .chain((0..4).map(|_| step(&browser, cx, selector).layout.card.y))
+        .collect();
+    browser.toggle_sidebar(cx);
+    tops.extend((0..SETTLE_FRAMES).map(|_| step(&browser, cx, selector).layout.card.y));
+    let deltas: Vec<f32> = tops.windows(2).map(|pair| pair[1] - pair[0]).collect();
+    let largest = deltas.iter().fold(0.0_f32, |most, d| most.max(d.abs()));
+    let turns = deltas
+        .windows(2)
+        .filter(|pair| pair[0] * pair[1] < 0.0)
+        .count();
+    assert!(turns <= 1, "the card wobbled instead of turning once: {tops:?}");
+    let deepest = tops.iter().fold(rest, |low, top| low.min(*top));
+    assert!(
+        largest < (rest - deepest) * 0.5,
+        "the card jumped on the second press: {tops:?}"
+    );
+    assert!(
+        (tops[tops.len() - 1] - rest).abs() < 0.5,
+        "the card went back to where it began: {tops:?}"
+    );
+}

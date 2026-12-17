@@ -327,14 +327,8 @@ fn strip_card_top(inset: f32, dock: f32) -> f32 {
     on_whole_points_between(inset, tab_strip::CARD_TOP, dock)
 }
 
-fn strip_rect(width: f32, dock: f32) -> Rect {
-    let height = tab_strip::CARD_TOP;
-    Rect::new(
-        0.0,
-        on_whole_points_between(-height, 0.0, dock),
-        width,
-        height,
-    )
+fn strip_rect(width: f32) -> Rect {
+    Rect::new(0.0, 0.0, width, tab_strip::CARD_TOP)
 }
 
 pub fn strip_peek_rect(frame: PageFrame, width: f32, slide: f32) -> Rect {
@@ -422,7 +416,7 @@ fn docked_layout(input: LayoutInput, morph: FloatMorph) -> ChromeLayout {
         };
         let top = strip_card_top(inset, strip_dock);
         let card = Rect::new(inset, top, width - 2.0 * inset, height - top - inset);
-        let strip = (strip_dock > 0.0).then(|| strip_rect(width, strip_dock));
+        let strip = (strip_dock > 0.0).then(|| strip_rect(width));
         let strip_spot = strip.map(|rect| {
             [
                 lights::TOP_STRIP_CENTER[0],

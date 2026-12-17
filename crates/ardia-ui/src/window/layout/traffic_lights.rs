@@ -24,7 +24,26 @@ pub(super) fn placement(
     }
 }
 
+const LIGHT_GLYPH_HALF: f32 = 6.0;
+
 impl ChromeLayout {
+    pub fn lights_alpha(&self) -> f32 {
+        match (self.strip, self.lights) {
+            (Some(_), Some([_, center])) => {
+                let uncovered = self.card.y - (center - LIGHT_GLYPH_HALF);
+                (uncovered / (2.0 * LIGHT_GLYPH_HALF)).clamp(0.0, 1.0)
+            }
+            (None, None)
+                if self.layout == EffectiveLayout::TopStrip
+                    && !self.window_frame.full_screen
+                    && !self.page_full_screen =>
+            {
+                0.0
+            }
+            _ => 1.0,
+        }
+    }
+
     pub fn lights_in_toolbar(&self) -> bool {
         self.lights.is_some() && toolbar_owns_lights(self.trailing, self.layout)
     }

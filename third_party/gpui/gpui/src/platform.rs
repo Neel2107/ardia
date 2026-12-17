@@ -1505,6 +1505,8 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
     /// while the application is inactive, if it was the key or main window.
     fn set_keeps_key_appearance(&self, _keeps: bool) {}
     fn set_traffic_light_origin(&self, _origin: Point<Pixels>) {}
+    #[allow(missing_docs)]
+    fn set_traffic_light_alpha(&self, _alpha: f32) {}
     fn set_native_view_corner_radius(&self, _id: crate::NativeViewId, _radii: Corners<Pixels>) {}
     #[allow(missing_docs)]
     fn native_view_placements_shown(&self) -> bool {

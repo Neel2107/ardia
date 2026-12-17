@@ -5410,6 +5410,7 @@ impl BrowserWindowView {
             .lights
             .map(traffic_light_origin)
             .unwrap_or_else(|| tucked_traffic_lights(ardia_theme::layout::lights::CENTER[1]));
+        window.set_traffic_light_alpha(layout.lights_alpha());
         self.backdrop.place_lights(origin, window);
         fading
     }

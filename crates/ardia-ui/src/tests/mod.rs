@@ -170,6 +170,7 @@ mod split_toggle;
 mod split_unsplit_origins;
 mod split_zero_frame;
 mod stationary_dock;
+mod stationary_strip;
 mod stepped_folders;
 mod strip_drag_ghost;
 mod strip_groups;

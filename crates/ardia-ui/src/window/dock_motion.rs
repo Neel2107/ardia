@@ -1,9 +1,9 @@
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use ardia_theme::motion::Spring;
 
 use crate::window::browser_window::BrowserWindowView;
-use crate::window::motion::{Curve, DOCK_SLIDE_MS, DockMove, PEEK_MOVE};
+use crate::window::motion::{DockMove, PEEK_MOVE};
 
 impl BrowserWindowView {
     pub(super) fn move_dock(
@@ -21,12 +21,7 @@ impl BrowserWindowView {
                 self.float_peek.snap(0.0);
             }
             DockMove::Slide => {
-                self.dock.go(
-                    target,
-                    Duration::from_millis(DOCK_SLIDE_MS),
-                    Curve::DockSlide,
-                    now,
-                );
+                self.dock.go_spring(target, Spring::STRIP_DOCK, now);
             }
             DockMove::HoverToDock if !floating => {
                 self.float_peek.snap(peek_out);

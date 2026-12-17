@@ -308,6 +308,7 @@ pub(crate) fn scaled_damping_ratio(ratio: f64, scale: f64) -> f64 {
 impl Spring {
     pub const SIDEBAR_SHOW: Self = Self::new(0.215, 0.79);
     pub const SIDEBAR_DOCK: Self = Self::new(0.215, 1.0);
+    pub const STRIP_DOCK: Self = Self::new(0.13, 1.0);
     pub const REORDER: Self = Self::new(TAU / 90.0, 1.0);
     pub const PROFILE_SETTLE: Self = Self::new(0.25, 1.0);
     pub const SPLIT_SIZE: Self = Self::new(0.2, 0.9);

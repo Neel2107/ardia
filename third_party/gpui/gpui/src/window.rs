@@ -5224,6 +5224,11 @@ impl Window {
     }
 
     #[allow(missing_docs)]
+    pub fn set_traffic_light_alpha(&self, alpha: f32) {
+        self.platform_window.set_traffic_light_alpha(alpha);
+    }
+
+    #[allow(missing_docs)]
     pub fn set_deep_color(&self, deep_color: bool) {
         self.platform_window.set_deep_color(deep_color);
     }
