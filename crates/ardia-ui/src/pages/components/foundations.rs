@@ -4,6 +4,7 @@ use crate::primitives::glass::{GlassState, control_glass_on_surface};
 use crate::primitives::glass_states::{
     GLASS_CONTROL_GROUP, GlassBacking, GlassStates, stateful_glass,
 };
+use crate::primitives::tokens::icon_size;
 
 impl Gallery {
     pub(super) fn profile_swatches(&self, cx: &Context<Self>) -> Div {
@@ -139,6 +140,19 @@ impl Gallery {
                         .child(icon(Icon::Bookmark, type_size::large(), p.text).weight(weight))
                         .child(metric(p, format!("{weight:?}  {}", weight.value())))
                 })),
+            ))
+            .child(group(
+                p,
+                "Glyph sizes",
+                "icon_size tokens for glyphs inside rows, badges and quiet links",
+                row()
+                    .justify_around()
+                    .children(icon_size::ALL.map(|(name, size)| {
+                        stack()
+                            .items_center()
+                            .child(icon(Icon::Bookmark, size, p.icon))
+                            .child(metric(p, format!("{name}  {size} pt")))
+                    })),
             ))
             .child(group(
                 p,

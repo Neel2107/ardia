@@ -1,8 +1,9 @@
 use super::*;
 use crate::primitives::a11y::{Accessible, Role};
 use crate::primitives::controls::{
-    Checkbox, PopUp, RadioLook, Segmented, Select, Slider, Toggle, ToggleLook, field_metrics,
-    pop_up_metrics, radio, search_field_box, text_field, text_field_box,
+    Checkbox, PopUp, RadioLook, ReadOnlyFace, ReadOnlyText, Segmented, Select, Slider, Toggle,
+    ToggleLook, field_metrics, pop_up_metrics, radio, read_only_field, search_field_box,
+    text_field, text_field_box,
 };
 use crate::primitives::text_input::{InputStyle, TextInput, multiline_text_field};
 use gpui::Entity;
@@ -459,7 +460,34 @@ impl Fields {
                     .child(secure)
                     .into_any_element(),
             ));
-        let extras = row().child(cell("Search", search_box.into_any_element()));
+        let extras = row()
+            .child(cell("Search", search_box.into_any_element()))
+            .child(cell(
+                "Read only",
+                read_only_field(
+                    "gallery-read-only",
+                    "Edit Address",
+                    "ardia.dev/docs",
+                    ReadOnlyFace::Boxed,
+                    ReadOnlyText::Body,
+                    p,
+                )
+                .into_any_element(),
+            ))
+            .child(cell(
+                "Read only, bare mono",
+                read_only_field(
+                    "gallery-read-only-bare",
+                    "Edit Address",
+                    "https://ardia.dev/docs/cli",
+                    ReadOnlyFace::Bare {
+                        ink: p.text_secondary,
+                    },
+                    ReadOnlyText::Mono,
+                    p,
+                )
+                .into_any_element(),
+            ));
         group(
             p,
             "Text inputs",

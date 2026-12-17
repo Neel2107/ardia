@@ -7,10 +7,49 @@ use gpui::{
     RenderOnce, SharedString, Stateful, StyleRefinement, Styled, Window, div, prelude::*,
 };
 
-use super::{PushButton, RadioLook, radio};
+use super::{PushButton, RadioInk, RadioLook, inked_radio, radio_ink};
 
 pub const CHOICE_CARD_GAP: f32 = space::ML;
 pub const CHOICE_CARD_MARK_GAP: f32 = space::M;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ChoiceInk {
+    pub rest: Hsla,
+    pub hover: Hsla,
+    pub selected: Hsla,
+    pub edge: Hsla,
+    pub edge_selected: Hsla,
+    pub title: Hsla,
+    pub subtitle: Hsla,
+    pub radio: RadioInk,
+}
+
+impl ChoiceInk {
+    pub fn of(p: &Palette) -> Self {
+        ChoiceInk {
+            rest: PushButton::card_fill(false, p),
+            hover: p.row_hover,
+            selected: PushButton::card_fill(true, p),
+            edge: p.group_stroke,
+            edge_selected: p.form_accent,
+            title: p.text,
+            subtitle: p.text_secondary,
+            radio: radio_ink(RadioLook::Form, p),
+        }
+    }
+
+    pub const fn fill(&self, selected: bool) -> Hsla {
+        if selected { self.selected } else { self.rest }
+    }
+
+    pub const fn edge(&self, selected: bool) -> Hsla {
+        if selected {
+            self.edge_selected
+        } else {
+            self.edge
+        }
+    }
+}
 
 #[derive(IntoElement)]
 pub struct ChoiceCard {
@@ -20,7 +59,7 @@ pub struct ChoiceCard {
     preview: Option<AnyElement>,
     radio: bool,
     selected: bool,
-    p: Palette,
+    ink: ChoiceInk,
 }
 
 impl ChoiceCard {
@@ -32,17 +71,27 @@ impl ChoiceCard {
     ) -> Self {
         let title = crate::i18n::shared(title.into());
         ChoiceCard {
-            root: PushButton::card_tile(id, title.clone(), selected, p)
-                .flex()
-                .flex_col()
-                .gap(px(CHOICE_CARD_GAP)),
+            root: PushButton::card_face(
+                PushButton::choice(id, title.clone(), selected),
+                selected,
+                p,
+            )
+            .p(px(space::ML))
+            .flex()
+            .flex_col()
+            .gap(px(CHOICE_CARD_GAP)),
             title,
             subtitle: None,
             preview: None,
             radio: true,
             selected,
-            p: *p,
+            ink: ChoiceInk::of(p),
         }
+    }
+
+    pub fn ink(mut self, ink: ChoiceInk) -> Self {
+        self.ink = ink;
+        self
     }
 
     pub fn subtitle(mut self, subtitle: impl Into<SharedString>) -> Self {
@@ -69,11 +118,18 @@ impl ChoiceCard {
     }
 
     pub fn fill(&self) -> Hsla {
-        PushButton::card_fill(self.selected, &self.p)
+        self.ink.fill(self.selected)
     }
 
     pub fn text_inks(&self) -> (Hsla, Hsla) {
-        (self.p.text, self.p.text_secondary)
+        (self.ink.title, self.ink.subtitle)
+    }
+
+    fn inked_root(root: Stateful<Div>, selected: bool, ink: &ChoiceInk) -> Stateful<Div> {
+        let hover = ink.hover;
+        root.bg(ink.fill(selected))
+            .border_color(ink.edge(selected))
+            .when(!selected, |this| this.hover(move |style| style.bg(hover)))
     }
 
     pub const fn title_role() -> TextRole {
@@ -102,6 +158,7 @@ impl StatefulInteractiveElement for ChoiceCard {}
 impl RenderOnce for ChoiceCard {
     fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
         let (title_ink, subtitle_ink) = self.text_inks();
+        let root = Self::inked_root(self.root, self.selected, &self.ink);
         let text = div()
             .flex_1()
             .min_w_0()
@@ -121,13 +178,13 @@ impl RenderOnce for ChoiceCard {
                         .child(subtitle),
                 )
             });
-        self.root.children(self.preview).child(
+        root.children(self.preview).child(
             div()
                 .flex()
                 .items_center()
                 .gap(px(CHOICE_CARD_MARK_GAP))
                 .when(self.radio, |row| {
-                    row.child(radio(self.selected, RadioLook::Form, &self.p))
+                    row.child(inked_radio(self.selected, RadioLook::Form, self.ink.radio))
                 })
                 .child(text),
         )
@@ -160,5 +217,43 @@ mod tests {
         }
         assert_eq!(ChoiceCard::title_role(), TextRole::SupportingEmphasis);
         assert_eq!(ChoiceCard::subtitle_role(), TextRole::Caption);
+    }
+
+    #[test]
+    fn an_ink_palette_recolours_the_fill_edge_text_and_radio_mark() {
+        let state = crate::mock::fresh_state();
+        for appearance in [gpui::WindowAppearance::Dark, gpui::WindowAppearance::Light] {
+            let p = crate::look::Look::new(&state, "missing", appearance).p;
+            let stock = ChoiceInk::of(&p);
+            assert_eq!(stock.radio, radio_ink(RadioLook::Form, &p));
+            assert_eq!(stock.hover, p.row_hover);
+            let ink = ChoiceInk {
+                rest: p.card,
+                hover: p.control_hover,
+                selected: p.control,
+                edge: p.divider,
+                edge_selected: p.text,
+                title: p.accent,
+                subtitle: p.text_tertiary,
+                radio: RadioInk {
+                    fill: p.card,
+                    border: p.divider,
+                    on: p.text,
+                    dot: p.card,
+                },
+            };
+            let picked = ChoiceCard::new("onboarding", "Vertical tabs", true, &p).ink(ink);
+            assert_eq!(picked.fill(), p.control);
+            assert_eq!(picked.text_inks(), (p.accent, p.text_tertiary));
+            let mut root = ChoiceCard::inked_root(picked.root, true, &ink);
+            let style = root.style();
+            assert_eq!(style.background, Some(p.control.into()));
+            assert_eq!(style.border_color, Some(p.text));
+            let resting = ChoiceCard::new("onboarding", "Horizontal tabs", false, &p).ink(ink);
+            let mut root = ChoiceCard::inked_root(resting.root, false, &ink);
+            let style = root.style();
+            assert_eq!(style.background, Some(p.card.into()));
+            assert_eq!(style.border_color, Some(p.divider));
+        }
     }
 }

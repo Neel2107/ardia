@@ -804,10 +804,34 @@ pub enum RadioLook {
     Compact,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RadioInk {
+    pub fill: Hsla,
+    pub border: Hsla,
+    pub on: Hsla,
+    pub dot: Hsla,
+}
+
+pub fn radio_ink(look: RadioLook, p: &Palette) -> RadioInk {
+    RadioInk {
+        fill: p.control,
+        border: match look {
+            RadioLook::Form => p.control_border,
+            RadioLook::Compact => p.field_border,
+        },
+        on: p.form_accent,
+        dot: p.on_accent,
+    }
+}
+
 pub fn radio(on: bool, look: RadioLook, p: &Palette) -> gpui::Div {
-    let (side, border) = match look {
-        RadioLook::Form => (16., p.control_border),
-        RadioLook::Compact => (14., p.field_border),
+    inked_radio(on, look, radio_ink(look, p))
+}
+
+pub(super) fn inked_radio(on: bool, look: RadioLook, ink: RadioInk) -> gpui::Div {
+    let side = match look {
+        RadioLook::Form => 16.,
+        RadioLook::Compact => 14.,
     };
     div()
         .flex_none()
@@ -817,13 +841,13 @@ pub fn radio(on: bool, look: RadioLook, p: &Palette) -> gpui::Div {
         .items_center()
         .justify_center()
         .when(on, |this| {
-            this.bg(p.form_accent)
-                .child(div().size(px(6.)).rounded_full().bg(p.on_accent))
+            this.bg(ink.on)
+                .child(div().size(px(6.)).rounded_full().bg(ink.dot))
         })
         .when(!on, |this| {
-            this.bg(p.control)
+            this.bg(ink.fill)
                 .border(px(THICK_HAIRLINE))
-                .border_color(border)
+                .border_color(ink.border)
         })
 }
 

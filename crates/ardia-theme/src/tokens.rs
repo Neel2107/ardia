@@ -860,9 +860,11 @@ pub mod space {
 }
 
 mod groups;
+mod glyphs;
 pub mod media;
 pub mod radius;
 pub mod system;
+pub use glyphs::{IconButtonSize, icon_button, icon_size};
 pub use groups::*;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -978,38 +980,8 @@ pub mod swatch {
 
 pub const DISABLED_OPACITY: f32 = 0.45;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct IconButtonSize {
-    pub box_size: f32,
-    pub glyph: f32,
-}
-
-pub mod icon_button {
-    use super::IconButtonSize;
-    pub const XS: IconButtonSize = IconButtonSize {
-        box_size: 20.0,
-        glyph: 9.0,
-    };
-    pub const S: IconButtonSize = IconButtonSize {
-        box_size: 22.0,
-        glyph: 10.0,
-    };
-    pub const M: IconButtonSize = IconButtonSize {
-        box_size: 24.0,
-        glyph: 11.0,
-    };
-    pub const L: IconButtonSize = IconButtonSize {
-        box_size: 26.0,
-        glyph: 12.0,
-    };
-    pub const TOOLBAR: IconButtonSize = IconButtonSize {
-        box_size: 30.0,
-        glyph: 15.0,
-    };
-}
-
 pub mod bar_button {
-    pub const GLYPH: f32 = 11.0;
+    pub const GLYPH: f32 = super::icon_size::M;
     pub const GLYPH_BOX: f32 = 14.0;
     pub const ICON_GLYPH: f32 = 14.0;
     pub const HINT_ALPHA: f32 = 0.6;
@@ -1070,6 +1042,15 @@ mod tests {
         const { assert!(DARK.dark && !LIGHT.dark) };
         assert_eq!(roles(true), &DARK);
         assert_eq!(roles(false), &LIGHT);
+    }
+
+    #[test]
+    fn icon_buttons_and_bar_buttons_draw_their_glyphs_from_icon_size() {
+        assert_eq!(icon_button::XS.glyph, icon_size::XS);
+        assert_eq!(icon_button::S.glyph, icon_size::S);
+        assert_eq!(icon_button::M.glyph, icon_size::M);
+        assert_eq!(icon_button::L.glyph, icon_size::L);
+        assert_eq!(icon_size::M, bar_button::GLYPH);
     }
 
     #[test]

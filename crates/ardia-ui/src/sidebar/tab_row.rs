@@ -24,7 +24,7 @@ use crate::primitives::hairline::gradient_hairline;
 use crate::primitives::hover_fill::pressed_scale;
 use crate::primitives::icons::{Icon, icon};
 use crate::primitives::outer_glow::outer_glow;
-use crate::primitives::tokens::space;
+use crate::primitives::tokens::{icon_size, space, type_size};
 use crate::primitives::unread::unread_count;
 use crate::sidebar::away_title;
 use crate::sidebar::drag::{self, DragKind, DropContext, DropSpot, Ghost, RowTarget};
@@ -506,7 +506,7 @@ fn icon_face(
                 .centred_overlay()
                 .opacity(0.)
                 .group_hover(group, |style| style.opacity(1.))
-                .child(icon(Icon::Undo, c.points(11.), ink)),
+                .child(icon(Icon::Undo, c.points(icon_size::M), ink)),
         )
         .into_any_element()
 }
@@ -547,7 +547,11 @@ fn pip_button(c: &Chrome, tab: &Tab) -> Option<AnyElement> {
                     .justify_center()
                     .opacity(frame.presence)
                     .scale(frame.scale())
-                    .child(icon(Icon::PictureInPicture, c.points(12.), c.p.text_tab)),
+                    .child(icon(
+                        Icon::PictureInPicture,
+                        c.points(icon_size::L),
+                        c.p.text_tab,
+                    )),
             )
             .when(frame.moving, |this| this.child(frame_pump()))
             .into_any_element(),
@@ -655,7 +659,7 @@ fn speaker(c: &Chrome, tab: &Tab) -> Option<AnyElement> {
     } else {
         c.look.icon_points(h)
     };
-    let glyph = animated_speaker_glyph(frame, c.points(12.), c.p.text_tab);
+    let glyph = animated_speaker_glyph(frame, c.points(icon_size::L), c.p.text_tab);
     let content = if shown {
         speaker_badge(
             c,
@@ -1226,7 +1230,11 @@ pub fn split_preview(c: &Chrome, tab: &Tab, look: drag::PreviewLook, active: boo
             c.look.icon_points(14.),
             c.p,
         ))
-        .child(fade_label(tab_title(tab), c.p.text_tab, c.points(12.)));
+        .child(fade_label(
+            tab_title(tab),
+            c.p.text_tab,
+            c.points(type_size::small()),
+        ));
     let dragged =
         drag::live_drag(c.window.id.as_str()).and_then(|id| c.state.tab(id.as_str()).cloned());
     let slot = div()
@@ -1249,7 +1257,7 @@ pub fn split_preview(c: &Chrome, tab: &Tab, look: drag::PreviewLook, active: boo
             .child(fade_label(
                 tab_title(&moving),
                 c.p.text_selected,
-                c.points(12.),
+                c.points(type_size::small()),
             ))
         });
     let frame = div()
@@ -1567,7 +1575,7 @@ fn pane_speaker(
         return None;
     }
     let width = side + PANE_SPEAKER_PAD;
-    let glyph = animated_speaker_glyph(frame, c.points(11.), ink);
+    let glyph = animated_speaker_glyph(frame, c.points(icon_size::M), ink);
     let content = if shown {
         speaker_badge(
             c,
@@ -1926,7 +1934,7 @@ fn split_row_preview(
                     .child(fade_label(
                         tab_title(&moving),
                         c.p.text_selected,
-                        c.points(12.),
+                        c.points(type_size::small()),
                     ))
                 }),
         )
@@ -1943,7 +1951,11 @@ fn split_row_preview(
                     c.look.icon_points(14.),
                     c.p,
                 ))
-                .child(fade_label(tab_title(tab), c.p.text_tab, c.points(12.)))
+                .child(fade_label(
+                    tab_title(tab),
+                    c.p.text_tab,
+                    c.points(type_size::small()),
+                ))
         }))
         .into_any_element()
 }
@@ -2126,7 +2138,11 @@ pub fn new_tab_row(c: &Chrome, at_list_end: bool) -> AnyElement {
         &p,
         quiet,
     );
-    let plus = if quiet { c.points(10.) } else { c.points(13.) };
+    let plus = if quiet {
+        c.points(icon_size::S)
+    } else {
+        c.points(icon_size::XL)
+    };
     div()
         .id("new-tab-wrap")
         .flex_none()

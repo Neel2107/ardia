@@ -173,8 +173,12 @@ pub fn page_label(c: &Chrome, tab: &Tab, hovered: bool) -> AnyElement {
                         .pl(px(TITLE_LEAD))
                         .h(px(18.))
                         .child(
-                            fade_label(format!("\u{a0}\u{a0}{title}"), p.text_secondary, 13.)
-                                .fade_width(TITLE_FADE),
+                            fade_label(
+                                format!("\u{a0}\u{a0}{title}"),
+                                p.text_secondary,
+                                crate::primitives::tokens::type_size::body(),
+                            )
+                            .fade_width(TITLE_FADE),
                         ),
                 )
             })

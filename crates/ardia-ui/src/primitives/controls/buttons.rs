@@ -1101,6 +1101,7 @@ pub use badge_face::{BADGE_RING_WIDTH, Badge, BadgeShape};
 mod bar;
 #[cfg(test)]
 mod keyboard_tests;
+mod push_variants;
 mod slots;
 
 pub use action_tile::{
@@ -1109,6 +1110,10 @@ pub use action_tile::{
 };
 pub use bar::bar_pill_width;
 use bar::{bar_edge, bar_glyph, bar_surface};
+pub use push_variants::{
+    PushTint, QUIET_LINK_GLYPH_GAP, QUIET_LINK_ROLE, QuietLinkInk, QuietLinkSize,
+    TINTED_LABEL_ROLE, TINTED_PRESSED_OPACITY, quiet_link_ink,
+};
 
 pub fn badge(text: impl Into<SharedString>, p: &Palette) -> Badge {
     Badge::new(text, p)

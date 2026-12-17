@@ -23,7 +23,7 @@ utils:
             regex: '::(target|press_target|on_press|surface|choice|layer)$'
       - has:
           field: function
-          regex: '^(?:[a-z_]+::)*(field_box|text_field_box|search_field_box|multiline_field_box|multiline_text_field|hover_card|hover_card_surface|row_description|divider|group_frame|sheet_label|sheet_note|toast_tint|toast_glyph|tooltip_above_plate_raw|secondary_button_face|liquid_glass_shell|panel_glass|control_glass|control_glass_on_surface|surface_glass|widget_glass|stateful_glass|glass_layer|focus_ring)$'
+          regex: '^(?:[a-z_]+::)*(field_box|read_only_field|text_field_box|search_field_box|multiline_field_box|multiline_text_field|hover_card|hover_card_surface|row_description|divider|group_frame|sheet_label|sheet_note|toast_tint|toast_glyph|tooltip_above_plate_raw|secondary_button_face|liquid_glass_shell|panel_glass|control_glass|control_glass_on_surface|surface_glass|widget_glass|stateful_glass|glass_layer|focus_ring)$'
       - has:
           field: function
           regex: '^(?:[a-z_]+::)*(list::group|controls::surface|shapes::dot)$'

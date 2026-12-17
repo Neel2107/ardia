@@ -1,8 +1,8 @@
 use super::*;
 use crate::primitives::controls::{
     ActionTile, ActionTileSize, Badge, BadgeShape, BadgeSize, BadgeTone, ButtonKind, CloseButton,
-    IconButton, KEY_CAP_HEIGHT, KeyCap, LinkSize, Notice, NoticeTone, PUSH_HEIGHT, PillButton,
-    PushButton, STEPPER_HEIGHT, STEPPER_WIDTH, StepperButton, floating_plate,
+    IconButton, KEY_CAP_HEIGHT, KeyCap, Notice, NoticeTone, PUSH_HEIGHT, PillButton, PushButton,
+    STEPPER_HEIGHT, STEPPER_WIDTH, StepperButton, floating_plate,
 };
 use crate::primitives::shapes::{Avatar, Divider, HoverSlot, IconTile, IconTileSize, avatar};
 use ardia_theme::tokens::{icon_button, pill_height};
@@ -335,35 +335,6 @@ fn badge_examples(p: &Palette) -> Div {
     )
 }
 
-fn caption_link_examples(p: &Palette, cx: &Context<Gallery>) -> Div {
-    let links = [
-        ("Caption link", ButtonKind::Link, LinkSize::Caption),
-        (
-            "Quiet caption link",
-            ButtonKind::QuietLink,
-            LinkSize::Caption,
-        ),
-        ("Quiet small link", ButtonKind::QuietLink, LinkSize::Small),
-    ];
-    group(
-        p,
-        "Link sizes",
-        "Small and caption links  ·  Accent and quiet ink",
-        row()
-            .justify_around()
-            .children(links.map(|(name, kind, size)| {
-                sample(
-                    name,
-                    PushButton::new(name, "Read the sync guide", p)
-                        .kind(kind)
-                        .link_size(size)
-                        .on_click(Gallery::activate(cx, name)),
-                    p,
-                )
-            })),
-    )
-}
-
 fn action_tile_examples(p: &Palette) -> Div {
     let tile = |id: &'static str, label: &'static str, glyph: Icon| {
         ActionTile::new(id, label, p)
@@ -549,7 +520,8 @@ impl Gallery {
             .gap(px(space::XXL))
             .child(self.button_states(p, cx))
             .child(push_examples(self.button_state, p, cx))
-            .child(caption_link_examples(p, cx))
+            .child(super::links::caption_link_examples(p, cx))
+            .child(super::links::quiet_and_tinted_examples(look, cx))
             .child(pill_examples(self.button_state, p, cx))
             .child(bar_examples(self.button_state, look, cx))
             .child(compact_examples(self.button_state, p, cx))

@@ -14,6 +14,7 @@ use crate::primitives::a11y::Accessible;
 use crate::primitives::controls::shadow;
 use crate::primitives::favicon::Favicon;
 use crate::primitives::theme_bridge::hsla;
+use crate::primitives::tokens::line_height;
 use crate::primitives::tokens::typography::TextRole;
 use crate::scale::px;
 use crate::window::chrome::Chrome;
@@ -489,7 +490,11 @@ pub fn title_size_for(look: &Look, quiet: bool) -> f32 {
 }
 
 pub fn title_line_height_for(look: &Look, quiet: bool) -> f32 {
-    look.points(if quiet { 17.0 } else { 18.0 })
+    look.points(if quiet {
+        line_height::PROSE_SMALL
+    } else {
+        line_height::PROSE_BODY
+    })
 }
 
 pub fn icon_size(c: &Chrome) -> f32 {

@@ -1,5 +1,5 @@
 use super::*;
-use crate::primitives::controls::{ChoiceCard, TabControl};
+use crate::primitives::controls::{ChoiceCard, ChoiceInk, RadioInk, TabControl};
 
 pub(super) fn examples(p: &Palette, folder: usize, cx: &Context<Gallery>) -> Div {
     stack()
@@ -77,6 +77,31 @@ pub(super) fn examples(p: &Palette, folder: usize, cx: &Context<Gallery>) -> Div
                         .plain()
                         .on_click(local_action(cx, |s| s.folder = 1))
                         .flex_1(),
+                )
+                .child(
+                    ChoiceCard::new("gallery-choice-ink", "Over a backdrop", folder == 1, p)
+                        .subtitle("Ink palette from its surface")
+                        .ink(backdrop_ink(p))
+                        .on_click(local_action(cx, |s| s.folder = 1 - s.folder))
+                        .flex_1(),
                 ),
         ))
+}
+
+fn backdrop_ink(p: &Palette) -> ChoiceInk {
+    ChoiceInk {
+        rest: p.control,
+        hover: p.control_hover,
+        selected: p.control_pressed,
+        edge: p.divider,
+        edge_selected: p.text_secondary,
+        title: p.text,
+        subtitle: p.text_tertiary,
+        radio: RadioInk {
+            fill: p.control,
+            border: p.control_border,
+            on: p.text,
+            dot: p.control,
+        },
+    }
 }

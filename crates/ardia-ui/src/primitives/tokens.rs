@@ -6,8 +6,8 @@ use gpui::{BoxShadow, Hsla, black, point};
 
 pub use ardia_theme::plugin_style::spacing;
 pub use ardia_theme::tokens::{
-    DISABLED_OPACITY, ShadowLevel, capsule, concentric, hairline, opacity, radius, shadow,
-    sheet_width, space, swatch, toast_layout,
+    DISABLED_OPACITY, ShadowLevel, capsule, concentric, hairline, icon_size, opacity, radius,
+    shadow, sheet_width, space, swatch, toast_layout,
 };
 
 pub mod typography;
