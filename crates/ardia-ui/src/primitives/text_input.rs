@@ -773,7 +773,7 @@ pub const MULTILINE_INSET_X: f32 = 1.0;
 
 pub fn text_field_style(look: &Look) -> InputStyle {
     InputStyle {
-        placeholder: look.p.text_tertiary,
+        placeholder: crate::primitives::controls::field_inks(&look.p).placeholder,
         ..InputStyle::themed(look, FieldSurface::Field)
     }
 }

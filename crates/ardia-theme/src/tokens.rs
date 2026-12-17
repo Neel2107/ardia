@@ -271,7 +271,7 @@ pub const LIGHT: ColorRoles = ColorRoles {
     command_bar_selected: LIGHT_BASE.selected,
     command_bar_hover: rgba(15, 24, 44, 0.05),
     selection: rgba(120, 125, 134, 0.4),
-    placeholder: hexa(0x00000066),
+    placeholder: hexa(0x00000073),
     chip_border: LIGHT_BASE.border,
     chip_text: hexa(0x00000099),
     go_button: hex(0x0F182C),
