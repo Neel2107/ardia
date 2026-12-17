@@ -586,11 +586,13 @@ pub fn card_face(
     if ink.glass {
         let raised = lit || state == CardState::Editor;
         let group = SharedString::new_static("onboarding-card");
-        let overlay = panel_overlay()
-            .when(lit, |this| this.bg(ink.actions.outlined_hover))
-            .when(interactive, |el| {
-                el.group_hover(group.clone(), move |s| s.bg(ink.actions.outlined_hover))
-            });
+        let overlay = crate::primitives::controls::group_choice_fill(
+            panel_overlay(),
+            group.clone(),
+            ink.actions.outlined_hover,
+            lit,
+            interactive,
+        );
         return crate::primitives::glass::glass_surface_styled(
             el.relative().group(group),
             gpui::GlassSurfaceStyle {
@@ -605,7 +607,6 @@ pub fn card_face(
         .child(overlay);
     }
     let raised = lit || state == CardState::Editor;
-    el.bg(if lit { ink.tile_lit } else { ink.tile })
+    crate::primitives::controls::choice_fill(el, ink.tile, ink.tile_lit, lit, interactive)
         .shadow(card_shadows(raised, &ink))
-        .when(interactive, |el| el.hover(move |s| s.bg(ink.tile_lit)))
 }

@@ -1571,7 +1571,7 @@ fn new_tab_page(k: Kit, top: f32, width: f32) -> AnyElement {
                 .mt(px(120.0 * s))
                 .w(px(bar_w * s))
                 .h(px(43.0 * s))
-                .rounded(px(20.0 * s))
+                .rounded(px(ardia_theme::layout::command_bar::NTP_RADIUS * s))
                 .bg(c(t.ntp_bar_solid))
                 .border(px(0.5))
                 .border_color(c(t.ntp_bar_border))
