@@ -743,7 +743,7 @@ fn row_shell(
                     .when_some(description, |this, text| {
                         this.child(
                             row_description(text, &p).when(description_warns(view, row), |note| {
-                                note.text_color(p.warning)
+                                note.text_color(p.panel_text.warning)
                             }),
                         )
                     })
