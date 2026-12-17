@@ -1363,7 +1363,11 @@ impl BrowserWindowView {
     fn find_panes(&self) -> Vec<Arc<Tab>> {
         self.visible_tabs()
             .into_iter()
-            .filter(|tab| tab.live.find.open && !tab.url.is_empty() && !is_new_tab_page(Some(tab)))
+            .filter(|tab| {
+                (tab.live.find.open || self.find_memory.leaving(&tab.id))
+                    && !tab.url.is_empty()
+                    && !is_new_tab_page(Some(tab))
+            })
             .collect()
     }
 
@@ -6577,14 +6581,14 @@ impl BrowserWindowView {
                     )
                 });
                 let stage_page = shown.geometry.page;
-                let body = div()
-                    .size_full()
-                    .child(body)
-                    .when(tab.live.find.open, |this| {
+                let body = div().size_full().child(body).when(
+                    tab.live.find.open || self.find_memory.leaving(&tab.id),
+                    |this| {
                         let live = find_target.as_ref() == Some(&tab.id);
                         let rect = Rect::new(0.0, 0.0, stage_page.w, stage_page.h);
                         this.child(self.find_bar_on(&chrome, tab, rect, None, live))
-                    });
+                    },
+                );
                 this.child(peek_overlay(
                     &chrome,
                     tab,
