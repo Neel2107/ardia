@@ -2316,7 +2316,8 @@ impl SettingsWindowView {
             };
             return div()
                 .debug_selector(|| "settings-no-results".into())
-                .size_full()
+                .w_full()
+                .pt(px(space::HUGE))
                 .flex()
                 .child(crate::primitives::list::empty_state(
                     Icon::Search,

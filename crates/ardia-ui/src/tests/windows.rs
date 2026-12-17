@@ -1325,6 +1325,19 @@ fn mac_settings_search_filters_shortcuts_lists_app_menu_and_reveals_rows(cx: &mu
 }
 
 #[gpui::test]
+fn settings_no_results_wraps_inside_the_search_column(cx: &mut TestAppContext) {
+    let mut s = Win::settings_search(cx, "zzqxv");
+    let column = s.bounds("settings-no-results").expect("no results shown");
+    for part in ["empty-state-title", "empty-state-subtitle"] {
+        let drawn = s.bounds(part).expect(part);
+        assert!(
+            drawn.left() >= column.left() && drawn.right() <= column.right(),
+            "{part} {drawn:?} stays inside the search column {column:?}"
+        );
+    }
+}
+
+#[gpui::test]
 fn little_ardia_offers_keep_window_on_top_where_the_desktop_has_no_menu_bar(
     cx: &mut TestAppContext,
 ) {

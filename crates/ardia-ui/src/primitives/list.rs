@@ -453,6 +453,9 @@ pub fn empty_state_with(
 ) -> gpui::Div {
     div()
         .flex_1()
+        .w_full()
+        .min_w_0()
+        .px(px(spacing(space::XL)))
         .flex()
         .flex_col()
         .items_center()
@@ -469,6 +472,9 @@ pub fn empty_state_with(
         )
         .child(
             div()
+                .debug_selector(|| "empty-state-title".into())
+                .w_full()
+                .text_center()
                 .text_size(px(type_size::title()))
                 .line_height(px(line_height::title()))
                 .font_weight(FontWeight::MEDIUM)
@@ -478,6 +484,8 @@ pub fn empty_state_with(
         .when_some(subtitle, |this, subtitle| {
             this.child(
                 div()
+                    .debug_selector(|| "empty-state-subtitle".into())
+                    .w_full()
                     .max_w(px(empty::SUBTITLE_MAX_WIDTH))
                     .text_center()
                     .text_size(px(type_size::body()))
