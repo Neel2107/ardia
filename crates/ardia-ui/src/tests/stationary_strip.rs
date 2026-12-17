@@ -5,6 +5,7 @@ use gpui::TestAppContext;
 
 use super::support::{Browser, InWindow, SteppedClock, id_selector};
 use crate::sidebar::motion_clock;
+use crate::sidebar::strip_layout::SELECTED_SINK;
 use crate::window::layout::ChromeLayout;
 use crate::window::layout::STRIP_LANDING_FADE;
 
@@ -15,6 +16,7 @@ const SETTLED_BY_FRAMES: usize = 24;
 struct Step {
     layout: ChromeLayout,
     tab: Option<gpui::Bounds<gpui::Pixels>>,
+    body: Option<gpui::Bounds<gpui::Pixels>>,
     uncovered: Option<gpui::Bounds<gpui::Pixels>>,
     held: Option<gpui::Bounds<gpui::Pixels>>,
     strip_ink: f32,
@@ -46,6 +48,7 @@ fn step(browser: &Browser, cx: &mut TestAppContext, selector: &'static str) -> S
             .view(cx, |view| view.chrome_layout())
             .expect("the window is laid out"),
         tab: browser.bounds(cx, selector),
+        body: browser.bounds(cx, "strip-selected-body"),
         uncovered: browser.bounds(cx, "tab-strip-uncovered"),
         held: browser.bounds(cx, "page-held"),
         strip_ink: browser
@@ -80,6 +83,10 @@ fn the_top_strip_holds_still_while_the_card_uncovers_and_covers_it(cx: &mut Test
     let rest = browser
         .bounds(cx, selector)
         .expect("the selected tab is drawn");
+    let body_rest = browser
+        .bounds(cx, "strip-selected-body")
+        .expect("the selected tab's shape is drawn")
+        .top();
     for hiding in [true, false] {
         browser.toggle_sidebar(cx);
         let steps: Vec<Step> = (0..SETTLE_FRAMES)
@@ -88,8 +95,10 @@ fn the_top_strip_holds_still_while_the_card_uncovers_and_covers_it(cx: &mut Test
         let mut tops = Vec::new();
         let mut alphas = Vec::new();
         let mut inks = Vec::new();
+        let mut sinks = Vec::new();
         for (at, step) in steps.iter().enumerate() {
             if step.layout.strip.is_some() {
+                sinks.extend(step.body.map(|body| f32::from(body.top() - body_rest)));
                 assert_eq!(
                     step.tab,
                     Some(rest),
@@ -125,10 +134,21 @@ fn the_top_strip_holds_still_while_the_card_uncovers_and_covers_it(cx: &mut Test
             inks.len() > 1 && inks.iter().all(|ink| (ink - inks[0]).abs() < 1e-3),
             "hiding={hiding}: the card covers the tabs from below instead of fading them: {inks:?}"
         );
+        let deepest = sinks.iter().fold(0.0_f32, |most, sink| most.max(*sink));
+        assert!(
+            deepest >= SELECTED_SINK - 0.5,
+            "hiding={hiding}: the selected tab stayed tall instead of sinking toward the card: {sinks:?}"
+        );
         if hiding {
             tops.reverse();
             alphas.reverse();
+        } else {
+            sinks.reverse();
         }
+        assert!(
+            rising(&sinks) && (hiding || sinks.first().is_some_and(|sink| sink.abs() < 0.5)),
+            "hiding={hiding}: the selected tab sank out of step with the card: {sinks:?}"
+        );
         assert!(
             rising(&tops),
             "hiding={hiding}: the card edge turned back: {tops:?}"

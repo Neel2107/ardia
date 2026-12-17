@@ -81,6 +81,15 @@ impl ChromeLayout {
         }
     }
 
+    pub fn selected_sink(&self, cover: f32) -> f32 {
+        if self.layout != EffectiveLayout::TopStrip {
+            return 0.0;
+        }
+        let rest = ardia_theme::layout::tab_strip::CARD_TOP;
+        let risen = ((rest - cover) / (rest - self.frame.inset).max(1.0)).clamp(0.0, 1.0);
+        1.0 - (1.0 - risen).powi(2)
+    }
+
     pub fn strip_alpha(&self, cover: f32) -> f32 {
         ((cover - self.frame.inset) / STRIP_LANDING_FADE).clamp(0.0, 1.0)
     }

@@ -7,6 +7,7 @@ pub const MID: f32 = 21.0;
 pub const ITEM_HEIGHT: f32 = ardia_theme::layout::tab_strip::ITEM_HEIGHT;
 pub const ITEM_TOP: f32 = MID - ITEM_HEIGHT / 2.0;
 pub const TAB_TOP: f32 = 3.0;
+pub const SELECTED_SINK: f32 = 3.0;
 pub const FLARE: f32 = 15.0;
 pub const RIM_HEIGHT: f32 = 27.5;
 pub const RIM_WIDTH: f32 = 0.5;

@@ -241,6 +241,7 @@ pub(crate) fn selected_chip_shape(
         band,
         container,
         floating: floating(),
+        sink: selected_sink(),
     }
     .into_any_element()
 }
@@ -281,11 +282,13 @@ struct SelectedShape {
     band: Option<Hsla>,
     container: Option<row_look::ContainerMark>,
     floating: bool,
+    sink: f32,
 }
 
 impl RenderOnce for SelectedShape {
     fn render(self, window: &mut gpui::Window, _: &mut gpui::App) -> impl IntoElement {
         let device = crate::scale::current() * window.scale_factor();
+        let drop = crate::scale::snap_to_device(self.sink * SELECTED_SINK, device);
         selected_shape_on(
             &self.p,
             self.width,
@@ -293,6 +296,7 @@ impl RenderOnce for SelectedShape {
             self.container,
             self.floating,
             device,
+            drop,
         )
     }
 }
@@ -385,6 +389,7 @@ fn selected_shape_on(
     container: Option<row_look::ContainerMark>,
     floating: bool,
     device: f32,
+    drop: f32,
 ) -> AnyElement {
     if floating {
         return div()
@@ -400,7 +405,10 @@ fn selected_shape_on(
             .into_any_element();
     }
     let fills = selected_fills(p, band, container, false);
-    let grid = selected_grid(width, device);
+    let grid = SelectedGrid {
+        top: selected_grid(width, device).top + drop,
+        ..selected_grid(width, device)
+    };
     let container_wash = container.and_then(|mark| selected_container_wash(mark, &grid));
     let rim = p.tab_selected_border;
     let flare = |x: f32, right: bool, color: Hsla| {
@@ -428,7 +436,7 @@ fn selected_shape_on(
                     .border_color(color),
             )
     };
-    let rim_top = TAB_TOP - 0.5;
+    let rim_top = TAB_TOP - 0.5 + drop;
     let side_top = rim_top + tab_radius();
     let side_end = rim_top + RIM_HEIGHT;
     let side_alpha = 1.0 - tab_radius() / RIM_HEIGHT;
@@ -1232,6 +1240,18 @@ fn tuck_target(c: &Chrome, group: &GroupId) -> Option<TabId> {
 
 thread_local! {
     static FLOATING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static SINK_SHARE: std::cell::Cell<f32> = const { std::cell::Cell::new(0.0) };
+}
+
+pub fn with_selected_sink<R>(sink: f32, draw: impl FnOnce() -> R) -> R {
+    let before = SINK_SHARE.with(|cell| cell.replace(sink.clamp(0.0, 1.0)));
+    let drawn = draw();
+    SINK_SHARE.with(|cell| cell.set(before));
+    drawn
+}
+
+fn selected_sink() -> f32 {
+    SINK_SHARE.with(std::cell::Cell::get)
 }
 
 pub(crate) fn floating() -> bool {

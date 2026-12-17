@@ -6166,15 +6166,15 @@ impl BrowserWindowView {
             }
             view => view,
         };
-        let strip_view = tab_strip::strip_band(&layout, strip_cover).and_then(|rect| {
+        let strip_view = tab_strip::strip_band(&layout, strip_cover).and_then(|spec| {
             self.strip_pane
-                .set_live(sweeping || rect.contains(pointer.0, pointer.1));
-            let view = self.strip_pane.place(&chrome, &TabStripSpec { rect }, cx);
+                .set_live(sweeping || spec.rect.contains(pointer.0, pointer.1));
+            let view = self.strip_pane.place(&chrome, &spec, cx);
             if root_replaced {
                 root_portal.push((SlotId::TabStripRoot.as_str().into(), view));
                 None
             } else {
-                Some(tab_strip::uncovered_above(view, &layout, rect, strip_cover))
+                Some(tab_strip::uncovered_above(view, &layout, spec, strip_cover))
             }
         });
         let [card_under, card_over] =

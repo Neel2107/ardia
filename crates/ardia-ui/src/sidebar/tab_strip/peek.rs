@@ -10,6 +10,7 @@ use crate::sidebar::strip_layout::TRAFFIC_LIGHTS_WIDTH;
 use crate::window::backdrop_fallback::PanelFallback;
 use crate::window::chrome::Chrome;
 use crate::window::layout::{ChromeLayout, Rect};
+use crate::window::panes::TabStripSpec;
 use crate::window::place_at::PlaceAt;
 
 pub const PEEK_HEIGHT: f32 = crate::window::layout::STRIP_PEEK_HEIGHT;
@@ -247,7 +248,7 @@ pub fn peek_reveal(
 pub fn uncovered_above(
     strip: AnyElement,
     layout: &ChromeLayout,
-    rect: Rect,
+    TabStripSpec { rect, .. }: TabStripSpec,
     cover: f32,
 ) -> AnyElement {
     if cover >= rect.bottom() - 0.5 {
@@ -278,10 +279,12 @@ pub fn peeked_card(card: Rect, cover: f32) -> Rect {
     }
 }
 
-pub fn strip_band(layout: &ChromeLayout, cover: f32) -> Option<Rect> {
-    layout.strip.or_else(|| {
+pub fn strip_band(layout: &ChromeLayout, cover: f32) -> Option<TabStripSpec> {
+    let rect = layout.strip.or_else(|| {
         (cover > layout.card.y).then(|| crate::window::layout::strip_rect(layout.width))
-    })
+    })?;
+    let sink = layout.selected_sink(cover);
+    Some(TabStripSpec { rect, sink })
 }
 
 pub struct PeekSurface {
