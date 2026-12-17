@@ -193,11 +193,12 @@ fn join_chip(
     title: &str,
     icon: &str,
     primary: bool,
-    msg: Msg,
+    msgs: Vec<Msg>,
     height: f32,
     radius: f32,
 ) -> AnyElement {
     let ink = if primary { p.on_go } else { p.text };
+    let emit = emit.clone();
     action_chip(
         id,
         title.to_owned(),
@@ -205,7 +206,11 @@ fn join_chip(
         radius,
         primary,
         p,
-        emit.click(msg),
+        move |_, window, cx| {
+            for msg in &msgs {
+                emit.send(msg.clone(), window, cx);
+            }
+        },
     )
     .child(symbol(host, icon, 10.5, 14., SymbolWeight::Semibold, ink))
     .child(title.to_owned())
@@ -373,11 +378,11 @@ pub fn calendar_preview(
                                     "Join",
                                     "video.fill",
                                     true,
-                                    Msg::Calendar(CalendarCommand::Join {
+                                    vec![Msg::Calendar(CalendarCommand::Join {
                                         occurrence: e.occurrence.clone(),
                                         open_all: false,
                                         window: Some(window.clone()),
-                                    }),
+                                    })],
                                     pill_height::CHIP,
                                     capsule(pill_height::CHIP),
                                 )),
@@ -578,7 +583,7 @@ pub fn meeting_alert(
                 join_title(Some(*provider)),
                 "video.fill",
                 true,
-                join(false),
+                vec![join(false)],
                 tokens::ALERT_ACTION_HEIGHT,
                 tokens::ALERT_ACTION_RADIUS,
             )),
@@ -586,7 +591,6 @@ pub fn meeting_alert(
                 div()
                     .id("meeting-alert-view")
                     .debug_selector(|| "meeting-alert-view".into())
-                    .on_click(emit.click(Msg::Store(Action::ActivateTab { tab: tab.clone() })))
                     .child(join_chip(
                         host,
                         p,
@@ -595,7 +599,10 @@ pub fn meeting_alert(
                         "View Event",
                         "calendar",
                         false,
-                        dismiss.clone(),
+                        vec![
+                            Msg::Store(Action::ActivateTab { tab: tab.clone() }),
+                            dismiss.clone(),
+                        ],
                         tokens::ALERT_ACTION_HEIGHT,
                         tokens::ALERT_ACTION_RADIUS,
                     )),
@@ -618,7 +625,7 @@ pub fn meeting_alert(
                         "Open All and Join",
                         "square.stack",
                         false,
-                        join(true),
+                        vec![join(true)],
                         tokens::ALERT_ACTION_HEIGHT,
                         tokens::ALERT_ACTION_RADIUS,
                     )),

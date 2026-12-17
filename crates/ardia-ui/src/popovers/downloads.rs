@@ -135,7 +135,7 @@ pub fn status_line(download: &Download, exists: bool) -> String {
         }),
         DownloadState::Finished => "Deleted".to_owned(),
         DownloadState::Failed => "Failed to Download".to_owned(),
-        DownloadState::Cancelled => "Cancelled".to_owned(),
+        DownloadState::Cancelled => "Canceled".to_owned(),
         DownloadState::Downloading if awaits_keep(download) => {
             danger_warning(download, false).to_owned()
         }

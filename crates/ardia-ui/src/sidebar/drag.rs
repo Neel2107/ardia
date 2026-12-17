@@ -6072,6 +6072,7 @@ pub(super) mod tests {
                 gpui::WindowAppearance::Light,
             )
             .p,
+            fill: gpui::Hsla::default(),
             whole: None,
             container: None,
         }

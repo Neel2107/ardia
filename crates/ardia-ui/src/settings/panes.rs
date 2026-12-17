@@ -1209,7 +1209,6 @@ fn checklist(view: &SettingsWindowView, row: &'static Row, items: rows::Options)
 }
 
 struct Card {
-    glass: bool,
     id: SharedString,
     title: &'static str,
     caption: SharedString,
@@ -1235,7 +1234,6 @@ fn picture_frame(group: SharedString, selected: bool, p: &Palette) -> gpui::Stat
 
 fn picture_card(view: &SettingsWindowView, card: Card) -> AnyElement {
     let Card {
-        glass,
         id,
         title,
         caption,
@@ -1269,11 +1267,6 @@ fn picture_card(view: &SettingsWindowView, card: Card) -> AnyElement {
                 .debug_selector(move || format!("{picture_selector}:picture"))
                 .w_full()
                 .h(px(height))
-                .when(glass, |face| {
-                    face.glass_surface(
-                        crate::primitives::glass::GlassRole::Control.style(p.glass_panel_tint),
-                    )
-                })
                 .flex()
                 .child(picture),
         )
@@ -1388,8 +1381,6 @@ fn cards(
             picture_card(
                 view,
                 Card {
-                    glass: view.look.glass
-                        && !matches!(row.id, "appearance.theme" | "appearance.interfaceStyle"),
                     id: SharedString::from(format!("card:{}:{value}", row.id)),
                     title,
                     caption: SharedString::new_static(caption),
@@ -1646,7 +1637,6 @@ fn tab_strip_mode(view: &SettingsWindowView, row: &'static Row) -> AnyElement {
                 picture_card(
                     view,
                     Card {
-                        glass: view.look.glass,
                         id: SharedString::from(format!("card:{}:{value}", row.id)),
                         title,
                         caption: caption.into(),
@@ -1690,7 +1680,6 @@ fn tab_indicator(view: &SettingsWindowView, row: &'static Row) -> AnyElement {
                     picture_card(
                         view,
                         Card {
-                            glass: false,
                             id: SharedString::from(format!("card:{}:{value}", row.id)),
                             title,
                             caption: caption.into(),
