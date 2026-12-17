@@ -5,11 +5,20 @@ message: "A styled clickable div recreates an interactive control"
 note: "Use PushButton, IconButton, PillButton, Select, Toggle or a shared row. Put a distinct reusable control in primitives and show it in Design System."
 files:
   - crates/ardia-ui/src/**
+  - crates/ardia-shell/src/**
+  - crates/ardia-app/src/**
 ignores:
   - crates/ardia-ui/src/primitives/**
   - crates/**/tests/**
   - crates/**/tests.rs
   - crates/**/*_tests.rs
+  - crates/ardia-app/src/capture/**
+  - crates/ardia-app/src/recorder.rs
+  - crates/ardia-app/src/synthetic_input.rs
+  - crates/ardia-app/src/synthetic_input/**
+  - crates/ardia-app/src/race_lab/**
+  - crates/ardia-app/src/menu_test.rs
+  - crates/ardia-app/src/test_fixtures.rs
   - third_party/**
 utils:
   div-root:

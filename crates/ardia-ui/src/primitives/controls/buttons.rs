@@ -4,8 +4,8 @@ use std::time::Duration;
 
 use crate::scale::px;
 use ardia_theme::tokens::{
-    DISABLED_OPACITY, IconButtonSize, TypeSize, bar_button, capsule, hairline, pill_height, radius,
-    space,
+    DISABLED_OPACITY, IconButtonSize, TypeSize, bar_button, capsule, hairline, pill_height,
+    push_button, radius, space,
 };
 use gpui::{
     AnyElement, App, ClickEvent, Div, ElementId, FontWeight, Hsla, IntoElement, MouseButton,
@@ -27,7 +27,7 @@ use super::*;
 
 pub const BORDER_WIDTH: f32 = hairline::PANEL * 2.0;
 pub const ROW_GLYPH: f32 = 13.0;
-pub const PUSH_HEIGHT: f32 = 28.0;
+pub const PUSH_HEIGHT: f32 = push_button::HEIGHT;
 pub const PUSH_GLYPH: f32 = 11.0;
 pub const PUSH_GLYPH_BOX: f32 = 13.0;
 pub const STEPPER_WIDTH: f32 = 24.0;
