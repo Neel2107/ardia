@@ -9,7 +9,6 @@ use crate::window::backdrop::CROSS_FADE;
 use crate::window::motion::Curve;
 
 pub const PAGE_SLIDE: f32 = 24.0;
-pub const PAGE_FLOOR: f32 = 0.35;
 
 #[cfg(test)]
 mod switch_motion;
@@ -28,19 +27,14 @@ pub struct ProfilePage {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PagePose {
     pub offset: f32,
-    pub alpha: f32,
 }
 
 impl PagePose {
-    pub const REST: PagePose = PagePose {
-        offset: 0.0,
-        alpha: 1.0,
-    };
+    pub const REST: PagePose = PagePose { offset: 0.0 };
 
     fn arriving(toward: f32, left: f32) -> PagePose {
         PagePose {
             offset: toward * PAGE_SLIDE * left,
-            alpha: 1.0 - (1.0 - PAGE_FLOOR) * left,
         }
     }
 

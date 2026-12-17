@@ -6179,7 +6179,6 @@ impl BrowserWindowView {
                     .top_0()
                     .left(px(page_pose.offset))
                     .size_full()
-                    .when(page_pose.alpha < 1.0, |card| card.opacity(page_pose.alpha))
                     .child(card_view)
                     .children(dock_elements)
                     .child(crate::window::swipe_tracker::swipe_area(

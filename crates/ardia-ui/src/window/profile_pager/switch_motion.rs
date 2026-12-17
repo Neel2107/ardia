@@ -3,7 +3,7 @@ use std::time::Duration;
 use ardia_state::{ProfileId, TabId};
 use gpui::TestAppContext;
 
-use super::{PAGE_FLOOR, PAGE_SLIDE};
+use super::PAGE_SLIDE;
 use crate::tests::support::{Browser, SteppedClock};
 
 const FRAME: Duration = Duration::from_millis(8);
@@ -145,11 +145,9 @@ fn pages_with_the_sidebar(shots: &[Shot], rest: f32, target: f32, toward: f32, n
             (offset - PAGE_SLIDE * left).abs() < 0.6,
             "{name}: frame {frame} the page card is {offset}pt out while the sidebar has {left} of a page left"
         );
-        let alpha = 1.0 - (1.0 - PAGE_FLOOR) * left;
-        assert!(
-            (shot.opacity - alpha).abs() < 0.02,
-            "{name}: frame {frame} the page card is at {} while the sidebar has {left} of a page left",
-            shot.opacity
+        assert_eq!(
+            shot.opacity, 1.0,
+            "{name}: frame {frame} the page card stays opaque, since the outgoing page is already gone and a fade would show the backdrop through it"
         );
     }
     for pair in shots.windows(2) {
@@ -157,10 +155,6 @@ fn pages_with_the_sidebar(shots: &[Shot], rest: f32, target: f32, toward: f32, n
         assert!(
             after <= before + 0.01 && after >= -0.01,
             "{name}: the page card only travels home, never past it: {before} then {after}"
-        );
-        assert!(
-            pair[1].opacity >= pair[0].opacity - 0.001,
-            "{name}: the page card only fades in"
         );
     }
     let last = shots.last().expect("shots");
@@ -202,12 +196,12 @@ fn with_the_sidebar_hidden_the_page_card_still_eases_in(cx: &mut TestAppContext)
     );
     let first = shots[0];
     assert!(
-        first.x > rest + PAGE_SLIDE * 0.5 && first.opacity < 0.75,
+        first.x > rest + PAGE_SLIDE * 0.5,
         "the page card starts out of place, {first:?}"
     );
     for pair in shots.windows(2) {
         assert!(pair[1].x <= pair[0].x + 0.01 && pair[1].x >= rest - 0.01);
-        assert!(pair[1].opacity >= pair[0].opacity - 0.001);
+        assert_eq!(pair[1].opacity, 1.0, "the page card stays opaque");
     }
     let settle_frames = crate::window::backdrop::CROSS_FADE.as_millis() / FRAME.as_millis() + 1;
     let landed = shots[settle_frames as usize];
