@@ -977,6 +977,8 @@ fn ink_chroma(c: RgbaColor) -> f64 {
     r.max(g).max(b) - r.min(g).min(b)
 }
 
+const STOCK_GO_PRESET: ProfileColor = ProfileColor::Plum;
+
 fn look_go_button(roles: &mut ColorRoles, inks: &[RgbaColor]) {
     let stock = tokens::roles(roles.dark);
     let go = |r: &ColorRoles| [r.go_button, r.go_button_hover, r.go_button_pressed];
@@ -1171,7 +1173,7 @@ pub fn profile_name_color(look: ProfileLook<'_>, dark: bool) -> RgbaColor {
 
 impl Theme {
     pub fn preset(family: ThemeFamily, dark: bool) -> Self {
-        let roles = crate::theme_file::base_roles(family == ThemeFamily::Incognito || dark);
+        let mut roles = crate::theme_file::base_roles(family == ThemeFamily::Incognito || dark);
         let spec = family.preset().map(ProfileColor::spec);
         let neutral = spec.is_none_or(|s| s.is_neutral());
         let tint_color = spec.map_or(INCOGNITO_TINT, |s| {
@@ -1180,6 +1182,11 @@ impl Theme {
         });
         let tint = BackdropTint::new(tint_color, neutral);
         let power_up_color = spec.map(|s| s.power_up_color());
+        if let Some(accent) =
+            power_up_color.filter(|_| family != ThemeFamily::Preset(STOCK_GO_PRESET))
+        {
+            look_go_button(&mut roles, &[accent]);
+        }
         Theme {
             row_selected_text: roles.tab_selected_text,
             pinned_divider: roles.divider,
@@ -1807,6 +1814,34 @@ mod tests {
         for dark in [true, false] {
             let preset = Theme::preset(ThemeFamily::Preset(ProfileColor::Plum), dark);
             assert_eq!(preset.roles.go_button, tokens::roles(dark).go_button);
+        }
+    }
+
+    #[test]
+    fn every_preset_but_plum_tints_the_go_button_with_its_own_hue() {
+        let hue =
+            |c: RgbaColor| color::rgb_to_hsl(f64::from(c.r), f64::from(c.g), f64::from(c.b)).0;
+        for dark in [true, false] {
+            let stock = tokens::roles(dark).go_button;
+            for color in ProfileColor::ALL {
+                let preset = Theme::preset(ThemeFamily::Preset(color), dark);
+                let go = preset.roles.go_button;
+                if color == ProfileColor::Plum {
+                    assert_eq!(go, stock, "Plum keeps the stock Go button");
+                    continue;
+                }
+                assert_ne!(go, stock, "{color:?} dark={dark} tints the Go button");
+                let accent = color.spec().power_up_color();
+                if ink_chroma(accent) >= NEUTRAL_LOOK_CHROMA {
+                    let gap = (hue(go) - hue(accent)).abs();
+                    assert!(
+                        gap.min(360.0 - gap) < 2.0,
+                        "{color:?} dark={dark} Go hue {} follows its accent {}",
+                        hue(go),
+                        hue(accent)
+                    );
+                }
+            }
         }
     }
 
