@@ -12,7 +12,7 @@ fn lifted_fill(cx: &mut TestAppContext, appearance: &str) -> (gpui::Hsla, gpui::
     browser.patch(cx, SettingsPatch::new().set("appearance", appearance));
     browser.new_tab(cx, "https://a.example");
     let tab = browser.new_tab(cx, "https://b.example");
-    browser.redraw(cx);
+    browser.rest_strip(cx);
     let start = browser
         .bounds(cx, id_selector("strip-tab", tab.as_str()))
         .expect("the strip tab is drawn")
