@@ -3,7 +3,7 @@
 # Runs the ast-grep rules in tools/lint-rules over crates/ (third_party is ignored) and exits 1 on any error-level finding.
 # Warnings are printed and counted but do not fail. Findings listed in tools/lint-rules/pending.txt ("<rule> <path> <reason>")
 # are reported as pending, for code another change is replacing. Statics and consts listed in tools/lint-rules/allow.txt
-# ("<rule> <path>::<NAME> <reason>") are accepted, and an entry no finding matches is an error, so the list stays current.
+# ("<rule> <path>::<NAME> <reason>") are accepted. On a full scan an entry in either list that no finding matches is an error.
 # --test also runs each rule's valid/invalid snippets first.
 # Install ast-grep with `brew install ast-grep` (or `cargo install ast-grep --locked`).
 set -euo pipefail
@@ -47,7 +47,7 @@ const pending = new Map();
 try {
   for (const line of fs.readFileSync("tools/lint-rules/pending.txt", "utf8").split("\n")) {
     const [rule, path, ...reason] = line.trim().split(/\s+/);
-    if (rule && path) pending.set(`${rule} ${path}`, reason.join(" "));
+    if (rule && path) pending.set(`${rule} ${path}`, { reason: reason.join(" "), used: false });
   }
 } catch {}
 const allowed = new Map();
@@ -71,12 +71,13 @@ for (const line of lines) {
   const name = (m.lines.match(/\b(?:static\s+(?:mut\s+)?|const\s+)([A-Za-z_][A-Za-z0-9_]*)/) || [])[1];
   const allow = name && allowed.get(`${m.ruleId} ${m.file}::${name}`);
   const regression = design.regression(m, changed);
+  if (pending.has(key)) pending.get(key).used = true;
   if (!regression && allow) {
     allow.used = true;
     allowedCount += 1;
   } else if (!regression && pending.has(key)) {
     held += 1;
-    console.log(`pending[${m.ruleId}]: ${where}  ${first}\n  (${pending.get(key)})`);
+    console.log(`pending[${m.ruleId}]: ${where}  ${first}\n  (${pending.get(key).reason})`);
   } else if (regression || m.severity === "error") {
     errors += 1;
     console.log(`error[${m.ruleId}]: ${m.message}\n  --> ${where}  ${first}\n  = ${m.note || ""}\n`);
@@ -90,6 +91,12 @@ for (const [spot, allow] of allowed) {
   if (scanned && !allow.used) {
     errors += 1;
     console.log(`error[allow-list]: tools/lint-rules/allow.txt names ${spot}, which no finding matches; remove the entry\n`);
+  }
+}
+for (const [spot, entry] of pending) {
+  if (scanned && !entry.used) {
+    errors += 1;
+    console.log(`error[pending-list]: tools/lint-rules/pending.txt names ${spot}, which no finding matches; remove the entry\n`);
   }
 }
 const summary = Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([rule, n]) => `${rule}=${n}`).join(" ");

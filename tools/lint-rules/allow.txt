@@ -75,3 +75,25 @@ no-raw-spacing-const crates/ardia-ui/src/sidebar/strip_layout.rs::GROUP_TITLE_GA
 no-raw-spacing-const crates/ardia-ui/src/sidebar/strip_layout.rs::MEMBERS_INSET the sidebar strip's Dia-measured geometry
 no-raw-spacing-const crates/ardia-ui/src/sidebar/drag.rs::SPLIT_GAP the split drop target's distance, not a spacing step
 no-raw-spacing-const crates/ardia-ui/src/onboarding/tour.rs::GAP the coach card's gap from its target, kept where the old tour put it
+no-raw-color-const crates/ardia-ui/src/content/toolbar_extensions.rs::BADGE_FALLBACK_FILL the extension badge fill Chrome draws when an extension sets none; awaiting a Palette role
+no-raw-color-const crates/ardia-ui/src/live/mod.rs::PENDING_DARK a GitHub pull request state colour in live::tokens; awaiting a Palette role
+no-raw-color-const crates/ardia-ui/src/live/mod.rs::PENDING_LIGHT a GitHub pull request state colour in live::tokens; awaiting a Palette role
+no-raw-color-const crates/ardia-ui/src/live/mod.rs::MERGED_DARK a GitHub pull request state colour in live::tokens; awaiting a Palette role
+no-raw-color-const crates/ardia-ui/src/live/mod.rs::MERGED_LIGHT a GitHub pull request state colour in live::tokens; awaiting a Palette role
+no-raw-color-const crates/ardia-ui/src/live/mod.rs::DRAFT_DARK a GitHub pull request state colour in live::tokens; awaiting a Palette role
+no-raw-color-const crates/ardia-ui/src/live/mod.rs::DRAFT_LIGHT a GitHub pull request state colour in live::tokens; awaiting a Palette role
+no-raw-color-const crates/ardia-ui/src/live/mod.rs::CONFLICT_DARK a GitHub pull request state colour in live::tokens; awaiting a Palette role
+no-raw-color-const crates/ardia-ui/src/live/mod.rs::CONFLICT_LIGHT a GitHub pull request state colour in live::tokens; awaiting a Palette role
+no-raw-color-const crates/ardia-ui/src/live/mod.rs::CI_TRACK_DARK a GitHub pull request state colour in live::tokens; awaiting a Palette role
+no-raw-color-const crates/ardia-ui/src/live/mod.rs::CI_TRACK_LIGHT a GitHub pull request state colour in live::tokens; awaiting a Palette role
+no-raw-color-const crates/ardia-ui/src/live/mod.rs::BADGE_RING_DARK a GitHub pull request state colour in live::tokens; awaiting a Palette role
+no-raw-color-const crates/ardia-ui/src/live/mod.rs::BADGE_RING_LIGHT a GitHub pull request state colour in live::tokens; awaiting a Palette role
+no-raw-color-const crates/ardia-ui/src/live/mod.rs::AVATAR_FILL_DARK a GitHub pull request state colour in live::tokens; awaiting a Palette role
+no-raw-color-const crates/ardia-ui/src/live/mod.rs::AVATAR_FILL_LIGHT a GitHub pull request state colour in live::tokens; awaiting a Palette role
+no-raw-color-const crates/ardia-ui/src/sidebar/tab_switcher.rs::BLANK_FILL_DARK the blank tab-switcher card fill; awaiting a Palette role
+no-raw-color-const crates/ardia-ui/src/sidebar/tab_switcher.rs::BLANK_FILL_LIGHT the blank tab-switcher card fill; awaiting a Palette role
+no-raw-color-const crates/ardia-ui/src/window/caption_buttons.rs::CLOSE_HOVER the Windows close caption button's system red, fixed by the platform
+no-raw-color-const crates/ardia-ui/src/window/caption_buttons.rs::CLOSE_PRESSED the Windows close caption button's pressed system red, fixed by the platform
+no-raw-color-const crates/ardia-ui/src/chrome_slots.rs::HIGHLIGHT_OUTLINE the chrome-slot inspector's debug outline, never shown in normal use
+no-raw-color-const crates/ardia-ui/src/media/tab_badges.rs::CAPTURE_DOT_RIM the capture dot's white rim; awaiting a Palette role
+no-raw-color-const crates/ardia-ui/src/media/mini_player.rs::ART_HOVER_SCRIM the mini player's artwork hover scrim; awaiting a Palette role
