@@ -10,7 +10,6 @@ use std::time::{Duration, Instant};
 use ardia_state::settings::LiveFolderIcon;
 use ardia_state::tabs::Tab;
 use ardia_state::{Action, GroupId, TabId};
-use ardia_theme::RgbaColor;
 use ardia_theme::layout::sidebar;
 use ardia_theme::motion::{CubicBezier, ease_out_cubic};
 use gpui::{
@@ -25,7 +24,6 @@ use crate::primitives::controls::{IconButton, badge};
 use crate::primitives::fade_label::fade_label;
 use crate::primitives::favicon::{favicon_of, render_favicon};
 use crate::primitives::icons::Icon;
-use crate::primitives::theme_bridge::hsla;
 use crate::primitives::tokens::{line_height, space, type_size};
 use crate::scale::px;
 use crate::sidebar::group_list::motion::group_ui;
@@ -113,29 +111,10 @@ pub type LiveSink = Rc<dyn Fn(LiveCommand, &mut Window, &mut App)>;
 
 type ClickFn = Box<dyn Fn(&gpui::ClickEvent, &mut Window, &mut App)>;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct LiveColors {
-    pub pending: Hsla,
-    pub merged: Hsla,
-    pub draft: Hsla,
-    pub conflict: Hsla,
-    pub badge_ring: Hsla,
-    pub success: Hsla,
-    pub failure: Hsla,
-}
+pub use crate::live::card::LiveColors;
 
 pub fn live_colors(c: &Chrome) -> LiveColors {
-    let dark = c.look.dark;
-    let pick = |d: u32, l: u32| hsla(RgbaColor::hexa(if dark { d } else { l }));
-    LiveColors {
-        pending: pick(0xD29922FF, 0x9A6700FF),
-        merged: pick(0xA371F7FF, 0x8250DFFF),
-        draft: pick(0x8B949EFF, 0x6E7781FF),
-        conflict: pick(0xDB6D28FF, 0xBC4C00FF),
-        badge_ring: pick(0x00000059, 0xFFFFFFCC),
-        success: c.p.success,
-        failure: c.p.destructive,
-    }
+    crate::live::card::live_colors(c.p)
 }
 
 fn dot(size: f32, color: Hsla) -> AnyElement {
@@ -1363,7 +1342,9 @@ mod ui_tests {
             merged: Hsla::blue(),
             draft: Hsla::black(),
             conflict: Hsla::green(),
+            ci_track: Hsla::white(),
             badge_ring: Hsla::white(),
+            avatar_fill: Hsla::white(),
             success: Hsla::white(),
             failure: Hsla::red(),
         };

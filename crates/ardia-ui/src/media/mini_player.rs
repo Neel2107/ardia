@@ -14,6 +14,7 @@ use gpui::{
 
 use crate::host::{HostCommand, UiHost};
 use crate::icon_picker::symbols::{SymbolWeight, symbol};
+use crate::look::Palette;
 use crate::media::marquee::marquee;
 use crate::media::session::{MediaAction, Session, format_time, transport_icons};
 use crate::media::volume::{PillLook, VolumePill, pill_openness, prune_pills};
@@ -43,29 +44,6 @@ const SEEK_TOP: f32 = 49.0;
 const SEEK_GAP: f32 = ardia_theme::tokens::space::XS;
 const SMALL_BUTTON: f32 = icon_button::XS.box_size;
 const SMALL_GLYPH: f32 = icon_button::M.glyph;
-
-#[derive(Clone, Copy, Debug)]
-pub struct MediaTokens {
-    pub label: Hsla,
-    pub secondary: Hsla,
-    pub track: Hsla,
-    pub fill: Hsla,
-    pub hover_fill: Hsla,
-    pub art_placeholder: Hsla,
-    pub background: Hsla,
-}
-
-pub fn media_tokens(c: &Chrome) -> MediaTokens {
-    MediaTokens {
-        label: c.p.text,
-        secondary: c.p.text_secondary,
-        track: c.p.control_border,
-        fill: c.p.text_secondary,
-        hover_fill: c.p.text,
-        art_placeholder: c.p.control,
-        background: c.p.panel,
-    }
-}
 
 pub fn now_ms() -> f64 {
     motion_clock::now_ms() as f64
@@ -297,7 +275,7 @@ fn seek_bar(
     key: String,
     tab: &TabId,
     duration: f64,
-    tokens: MediaTokens,
+    palette: &Palette,
     position: f64,
 ) -> AnyElement {
     let state = seek_for_tab(&key, tab);
@@ -379,7 +357,10 @@ fn seek_bar(
                 .right_0()
                 .top(px((height - bar) / 2.0))
                 .h(px(bar))
-                .child(progress_bar(progress, tokens.track, tokens.fill).height(bar))
+                .child(
+                    progress_bar(progress, palette.control_border, palette.text_secondary)
+                        .height(bar),
+                )
                 .when_some(
                     state.hover.filter(|_| state.drag.is_none()),
                     |this, hover| {
@@ -391,7 +372,7 @@ fn seek_bar(
                                 .bottom_0()
                                 .w(relative(hover))
                                 .rounded(px(bar / 2.0))
-                                .bg(tokens.hover_fill),
+                                .bg(palette.text),
                         )
                     },
                 ),
@@ -443,7 +424,7 @@ pub fn time_bar(
     key: String,
     tab: &TabId,
     session: &Session,
-    tokens: MediaTokens,
+    palette: &Palette,
     total: bool,
 ) -> AnyElement {
     let now = now_ms();
@@ -453,7 +434,7 @@ pub fn time_bar(
         (Some(p), Some(d)) => f64::from(p) * d,
         _ => session.now.position_at(now),
     };
-    let tiny = |text: String| tabular_label(text, TypeSize::Tiny, tokens.secondary);
+    let tiny = |text: String| tabular_label(text, TypeSize::Tiny, palette.text_secondary);
     div()
         .flex_1()
         .min_w_0()
@@ -464,7 +445,7 @@ pub fn time_bar(
         .child(tiny(format_time(shown)))
         .map(|this| match duration {
             Some(d) => this
-                .child(seek_bar(host, key, tab, d, tokens, shown))
+                .child(seek_bar(host, key, tab, d, palette, shown))
                 .child(tiny(if total {
                     format_time(d)
                 } else {
@@ -579,7 +560,6 @@ fn pip_button(c: &Chrome, key: &str, tab: &TabId) -> AnyElement {
 }
 
 fn volume_pill(c: &Chrome, key: &str, tab: &Tab, session: &Session) -> AnyElement {
-    let tokens = media_tokens(c);
     let window_key = c.window.id.as_str().to_owned();
     let focus_key = key.to_owned();
     let hold_window = c.window.id.as_str().to_owned();
@@ -594,11 +574,10 @@ fn volume_pill(c: &Chrome, key: &str, tab: &Tab, session: &Session) -> AnyElemen
         page_volume: session.now.volume,
         silenced: muted(c, tab),
         enabled: true,
-        tokens,
         look: PillLook {
             side: SMALL_BUTTON,
             glyph: SMALL_GLYPH,
-            icon: tokens.label,
+            icon: c.p.text,
             rest_alpha: 0.6,
             surface: c.p.toolbar_hover,
             pressed: c.p.toolbar_pressed,
@@ -639,7 +618,6 @@ pub fn mini_player(
         prune_pills(&key, |_| false);
         return None;
     };
-    let tokens = media_tokens(c);
     let playing = session.now.is_playing();
     let text_width = WIDTH - TEXT_X - CONTROLS_WIDTH - 8.0 - INSET;
     let controls_x = WIDTH - INSET - CONTROLS_WIDTH;
@@ -704,7 +682,7 @@ pub fn mini_player(
             .when_some(tick_ms, |this, every| {
                 this.child(ticker(key.clone(), every))
             })
-            .child(album_art(c, tab, &session, tokens, on_back))
+            .child(album_art(c, tab, &session, on_back))
             .child(
                 div()
                     .absolute()
@@ -716,7 +694,7 @@ pub fn mini_player(
                         marquee(&key, &reset, -1, "title", title)
                             .size(13.0, 18.0)
                             .weight(FontWeight::SEMIBOLD)
-                            .color(tokens.label),
+                            .color(c.p.text),
                     ),
             )
             .child(
@@ -729,7 +707,7 @@ pub fn mini_player(
                     .child(
                         marquee(&key, &reset, -1, "artist", artist)
                             .size(11.0, 14.0)
-                            .color(tokens.secondary),
+                            .color(c.p.text_secondary),
                     ),
             )
             .map(|this| {
@@ -812,7 +790,7 @@ pub fn mini_player(
                                 format!("{key}:seek"),
                                 &tab.id,
                                 &session,
-                                tokens,
+                                c.p,
                                 false,
                             )),
                     )
@@ -854,7 +832,6 @@ fn album_art(
     c: &Chrome,
     tab: &Tab,
     session: &Session,
-    tokens: MediaTokens,
     on_back: impl Fn(&mut Window, &mut App) + 'static,
 ) -> AnyElement {
     let art = artwork(c, tab, session);
@@ -887,7 +864,7 @@ fn album_art(
                 .size(px(ART))
                 .rounded(px(radius::control()))
                 .overflow_hidden()
-                .bg(tokens.art_placeholder)
+                .bg(c.p.control)
                 .flex()
                 .items_center()
                 .justify_center()
@@ -938,7 +915,7 @@ fn album_art(
         )
         .when(is_muted, |this| {
             this.child(
-                crate::primitives::shapes::dot(SMALL_BUTTON, tokens.background)
+                crate::primitives::shapes::dot(SMALL_BUTTON, c.p.panel)
                     .absolute()
                     .right(px(-5.0))
                     .bottom(px(-5.0))
@@ -952,7 +929,7 @@ fn album_art(
                         .size(icon_button::XS)
                         .glyph(icon_button::S.glyph)
                         .capsule()
-                        .color(tokens.label)
+                        .color(c.p.text)
                         .tooltip("Unmute Site", c.p)
                         .on_click(move |_, _, _| toggle_mute(&unmute_host, &unmute_tab)),
                     ),

@@ -67,6 +67,11 @@ Prefer `TextRole` (`primitives/tokens/typography.rs`), which pairs each size wit
 ### Containers & Elevation (`shadow::*`, `sheet_width::*`, `popover_width::*`)
 - **Popovers, menus, hover cards, toasts**: `popover_width::S` (`300`), `M` (`340`), `L` (`360`) + `shadow::POPOVER` (`y=8, blur=18`, opacity `0.45` dark / `0.16` light).
 - **Dialogs / Sheets**: `SheetSize::Xs` (`320`), `S` (`420`), `M` (`440`), `L` (`480`) + `shadow::DIALOG` (`y=10, blur=24`, the theme's `panel_shadow_opacity`). `shadow::SHEET` is the same level today, kept as the sheet role.
+- **Floating sidebar**: `shadow::FLOATING_SIDEBAR` (`y=6, blur=20`, the theme's `panel_shadow_opacity` via `p.panel_shadow`).
+- **HUDs** (status bubble, capture HUD, split drop preview): `shadow::HUD` (`y=2, blur=12`, `0.3` dark / `0.1` light) through `page_overlays::hud_shadows`.
+- **Contact lift** (tooltips, small round buttons on a page): `shadow::CONTACT` (`y=1, blur=4`, `0.15` / `0.08`) through `contact_shadows(p)`.
+- **Resting lift** (the New Tab hero bar): `shadow::RESTING_LIFT`, two layers, through `layered_shadows`.
+- **Cards**: `card_shadows(p)` (`shadow::POPOVER` geometry at `p.card_shadow`).
 - There are only these two shadow levels; cards and grouped sections are flat (hairline, no shadow).
 - **Tooltips**: the tooltip plate owns its contact shadow, `TOOLTIP_SHADOW_Y` (`1`) and `TOOLTIP_SHADOW_RADIUS` (`4`) in `primitives/controls/surfaces.rs`.
 - **Hairlines**: `HAIRLINE` (`0.5`, from `ardia_theme::tokens::hairline::PANEL`) and `THICK_HAIRLINE` (`1.0`). Border roles build on them: `border::DIVIDER` (`HAIRLINE`), `border::FIELD` (`THICK_HAIRLINE`), `border::FOCUS` (`3`).

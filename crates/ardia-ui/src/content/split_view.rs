@@ -1234,11 +1234,7 @@ pub fn drop_preview(rect: Rect, side: PaneDropSide, stacked: bool) -> gpui::Stat
         .border_color(
             crate::primitives::theme_bridge::hsla(ardia_theme::tokens::SPECULAR).opacity(0.85),
         )
-        .shadow(vec![crate::primitives::controls::shadow(
-            crate::primitives::theme_bridge::hsla(ardia_theme::tokens::SHADE).opacity(0.3),
-            2.,
-            12.,
-        )])
+        .shadow(crate::window::page_overlays::hud_shadows(true))
         .flex()
         .items_center()
         .justify_center()

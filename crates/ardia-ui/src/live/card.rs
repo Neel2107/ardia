@@ -39,12 +39,10 @@ pub struct LiveColors {
     pub draft: Hsla,
     pub conflict: Hsla,
     pub ci_track: Hsla,
-    pub chip: Hsla,
     pub badge_ring: Hsla,
     pub avatar_fill: Hsla,
     pub success: Hsla,
     pub failure: Hsla,
-    pub now: Hsla,
 }
 
 pub fn live_colors(p: &Palette) -> LiveColors {
@@ -55,12 +53,10 @@ pub fn live_colors(p: &Palette) -> LiveColors {
         draft: c(tokens::DRAFT_DARK, tokens::DRAFT_LIGHT),
         conflict: c(tokens::CONFLICT_DARK, tokens::CONFLICT_LIGHT),
         ci_track: c(tokens::CI_TRACK_DARK, tokens::CI_TRACK_LIGHT),
-        chip: c(tokens::CHIP_DARK, tokens::CHIP_LIGHT),
         badge_ring: c(tokens::BADGE_RING_DARK, tokens::BADGE_RING_LIGHT),
         avatar_fill: c(tokens::AVATAR_FILL_DARK, tokens::AVATAR_FILL_LIGHT),
         success: p.success,
         failure: p.destructive,
-        now: p.destructive,
     }
 }
 
@@ -543,7 +539,7 @@ fn pr_preview(ctx: &CardContext, folder: &str, item: &LiveItem) -> AnyElement {
                 let parsed = parse_hex_color(&label.color);
                 let fill = parsed
                     .map(|c| c.opacity(if p.dark { 0.22 } else { 0.14 }))
-                    .unwrap_or(colors.chip);
+                    .unwrap_or(p.chip_fill);
                 let border = parsed.map(|c| c.opacity(0.45)).unwrap_or(colors.badge_ring);
                 div()
                     .px(px(5.))
@@ -563,7 +559,7 @@ fn pr_preview(ctx: &CardContext, folder: &str, item: &LiveItem) -> AnyElement {
                         .rounded(px(radius::badge()))
                         .border(px(1.))
                         .border_color(colors.badge_ring)
-                        .bg(colors.chip)
+                        .bg(p.chip_fill)
                         .text_size(px(crate::primitives::tokens::type_size::tiny()))
                         .line_height(px(crate::primitives::tokens::line_height::tiny()))
                         .text_color(p.text_secondary)

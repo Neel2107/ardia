@@ -35,7 +35,7 @@ use crate::omnibox::pulse::{
 };
 use crate::omnibox::{CommandPanel, PanelKey, PanelMsg, other_open_tabs};
 use crate::popovers::context_menu::{MenuEntry, MenuItem, entries_menu, sections};
-use crate::primitives::controls::{IconButton, PillButton, shadow};
+use crate::primitives::controls::{IconButton, PillButton, level_shadow};
 use crate::primitives::favicon::{favicon_of, render_favicon};
 use crate::primitives::icons::{Icon, icon};
 use crate::primitives::list::ListRow;
@@ -90,8 +90,6 @@ pub const SCOPE_MAX_WIDTH: f32 = 220.0;
 pub const HERO_RADIUS: f32 = ardia_theme::layout::command_bar::NTP_RADIUS;
 pub const HAIRLINE: f32 = crate::primitives::tokens::HAIRLINE;
 pub const HERO_INSET: f32 = 0.5;
-pub const DIALOG_SHADOW_Y: f32 = 10.0;
-pub const DIALOG_SHADOW_BLUR: f32 = 24.0;
 pub fn font_panel() -> f32 {
     crate::primitives::tokens::type_size::body()
 }
@@ -783,9 +781,22 @@ fn body(
     div().flex().flex_col().child(field_row).child(rows)
 }
 
+pub fn surface_shadows(p: &crate::look::Palette, variant: Variant) -> Vec<gpui::BoxShadow> {
+    if variant.hero() {
+        crate::primitives::tokens::layered_shadows(
+            &ardia_theme::tokens::shadow::RESTING_LIFT,
+            p.dark,
+        )
+    } else {
+        vec![level_shadow(
+            p.panel_shadow,
+            &ardia_theme::tokens::shadow::DIALOG,
+        )]
+    }
+}
+
 fn surface(c: &Chrome, variant: Variant) -> gpui::Div {
     let p = c.p;
-    let black = crate::primitives::theme_bridge::hsla(ardia_theme::RgbaColor::BLACK);
     let radius = if variant == Variant::Dropdown {
         ardia_theme::tokens::radius::card()
     } else {
@@ -797,16 +808,9 @@ fn surface(c: &Chrome, variant: Variant) -> gpui::Div {
         .border(px(HAIRLINE))
         .border_color(p.ntp_bar_border);
     if variant.hero() {
-        base.p(px(HERO_INSET)).shadow(vec![
-            shadow(black.opacity(0.08), 0.5, 2.),
-            shadow(black.opacity(0.04), 2., 1.),
-        ])
+        base.p(px(HERO_INSET)).shadow(surface_shadows(&p, variant))
     } else {
-        base.shadow(vec![shadow(
-            black.opacity(c.look.theme.roles.panel_shadow_opacity),
-            DIALOG_SHADOW_Y,
-            DIALOG_SHADOW_BLUR,
-        )])
+        base.shadow(surface_shadows(&p, variant))
     }
 }
 
@@ -1012,6 +1016,28 @@ fn add_menu(c: &Chrome, at: gpui::Point<gpui::Pixels>) -> AnyElement {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bar_shadows_come_from_the_dialog_and_resting_lift_tokens() {
+        use ardia_theme::tokens::shadow;
+        use ardia_theme::{ProfileColor, Theme, ThemeFamily};
+        for dark in [false, true] {
+            let theme = Theme::preset(ThemeFamily::Preset(ProfileColor::Neutral), dark);
+            let p = crate::look::Palette::new(&theme, &theme.treatment(), theme.roles.text_primary);
+            let dropdown = surface_shadows(&p, Variant::Dropdown);
+            assert_eq!(dropdown.len(), 1);
+            assert_eq!(dropdown[0].blur_radius, px(shadow::DIALOG.radius));
+            assert_eq!(dropdown[0].offset.y, px(shadow::DIALOG.offset[1]));
+            assert!((dropdown[0].color.a - theme.roles.panel_shadow_opacity).abs() < 1e-4);
+            let hero = surface_shadows(&p, Variant::Hero);
+            assert_eq!(
+                hero,
+                crate::primitives::tokens::layered_shadows(&shadow::RESTING_LIFT, dark)
+            );
+            assert_eq!(hero[0].blur_radius, px(2.0));
+            assert!((hero[1].color.a - 0.04).abs() < 1e-4);
+        }
+    }
 
     #[test]
     fn field_rows_and_fonts_follow_the_old_tokens() {

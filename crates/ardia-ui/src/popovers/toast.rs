@@ -26,7 +26,6 @@ use crate::primitives::tokens::{Curve, duration, space, toast_layout};
 use crate::sidebar::motion_clock;
 use crate::window::chrome::Chrome;
 use crate::window::layout::Rect;
-use crate::window::page_overlays::window_colors;
 
 pub use ardia_state::windows::{TOAST_ACTION_MS, next_toast_id};
 pub const TOAST_MS: i64 = 2_600;
@@ -953,7 +952,7 @@ fn toast_card(
     let id = toast.id;
     let glyph = toast_glyph_of(c, toast, late, still, now);
     let opened = opened_tab(toast).map(str::to_owned);
-    let pressed_hover = window_colors(c.look.dark).notice_hover;
+    let pressed_hover = c.p.row_hover;
     let keys = hinted_keys(toast);
     let mut keycap = keys.map(|keys| {
         div()

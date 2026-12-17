@@ -13,7 +13,6 @@ use gpui::{
 use crate::host::UiHost;
 use crate::icon_picker::symbols::{SymbolWeight, symbol};
 use crate::look::Palette;
-use crate::media::mini_player::MediaTokens;
 use crate::media::session::{
     MediaAction, VOLUME_STEP, keyed_volume, shown_volume, volume_level, volume_step,
 };
@@ -327,7 +326,6 @@ pub struct VolumePill {
     pub page_volume: Option<f64>,
     pub silenced: bool,
     pub enabled: bool,
-    pub tokens: MediaTokens,
     pub look: PillLook,
     pub palette: Palette,
     pub mute_id: String,
@@ -381,9 +379,9 @@ impl RenderOnce for VolumePill {
         let percent = (shown * 100.0).round();
         let lit = dragging_here || (self.enabled && hovered) || focused;
         let fill = if lit {
-            self.tokens.hover_fill
+            self.palette.text
         } else {
-            self.tokens.fill
+            self.palette.text_secondary
         };
         let surface_alpha = if lit {
             1.0
@@ -492,7 +490,7 @@ impl RenderOnce for VolumePill {
                     .child(
                         crate::primitives::shapes::ProgressTrack::new(
                             shown as f32,
-                            self.tokens.track,
+                            self.palette.control_border,
                             fill,
                         )
                         .height(bar)

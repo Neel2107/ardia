@@ -272,7 +272,7 @@ fn render_deck_card(
     } else if c.p.glass {
         rgba(if dark { 0xFFFFFF12 } else { 0x00000010 }).into()
     } else {
-        rgba(args.colors.rest_ring).into()
+        args.colors.rest_ring
     };
 
     let shots = panes.iter().map(|pane| {
@@ -317,7 +317,7 @@ fn render_deck_card(
                 c,
                 lead,
                 SHOULDER_BADGE_ICON,
-                rgba(args.colors.on_panel).into(),
+                args.colors.on_panel,
             ))
     });
 
@@ -647,7 +647,7 @@ fn render_capsule_pill(args: &DeckRenderArgs<'_>, viewport_width: f32) -> Option
                         c,
                         active_tab,
                         PILL_ICON,
-                        rgba(args.colors.on_panel).into(),
+                        args.colors.on_panel,
                     )))
                     .child(
                         div()
@@ -656,7 +656,7 @@ fn render_capsule_pill(args: &DeckRenderArgs<'_>, viewport_width: f32) -> Option
                             .truncate()
                             .text_size(px(tab_switcher::title_size()))
                             .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(rgba(args.colors.title))
+                            .text_color(args.colors.title)
                             .child(SharedString::from(crate::window::chrome::display_title(
                                 active_tab,
                             ))),
@@ -667,7 +667,7 @@ fn render_capsule_pill(args: &DeckRenderArgs<'_>, viewport_width: f32) -> Option
                             .flex_none()
                             .text_size(px(crate::primitives::tokens::type_size::tiny()))
                             .font_weight(FontWeight::MEDIUM)
-                            .text_color(rgba(args.colors.on_panel))
+                            .text_color(args.colors.on_panel)
                             .child(counter_text),
                     ),
             )

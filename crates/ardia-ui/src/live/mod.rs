@@ -56,7 +56,6 @@ pub mod tokens {
     pub const DRAFT_DARK: u32 = 0x8B94_9EFF;
     pub const CONFLICT_DARK: u32 = 0xDB6D_28FF;
     pub const CI_TRACK_DARK: u32 = 0xFFFF_FF1A;
-    pub const CHIP_DARK: u32 = 0xFFFF_FF1A;
     pub const BADGE_RING_DARK: u32 = 0x0000_0059;
     pub const AVATAR_FILL_DARK: u32 = 0x4A4A_4FFF;
     pub const PENDING_LIGHT: u32 = 0x9A67_00FF;
@@ -64,7 +63,6 @@ pub mod tokens {
     pub const DRAFT_LIGHT: u32 = 0x6E77_81FF;
     pub const CONFLICT_LIGHT: u32 = 0xBC4C_00FF;
     pub const CI_TRACK_LIGHT: u32 = 0x0000_0014;
-    pub const CHIP_LIGHT: u32 = 0x0000_000F;
     pub const BADGE_RING_LIGHT: u32 = 0xFFFF_FFCC;
     pub const AVATAR_FILL_LIGHT: u32 = 0xD5D5_DAFF;
     pub const AVATAR_SCALE: f32 = 0.42;
