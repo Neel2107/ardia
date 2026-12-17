@@ -31,6 +31,11 @@ pub fn reveal_glow(elapsed: Duration) -> f32 {
     }
 }
 
+pub fn reveal_relit_at(now: std::time::Instant) -> std::time::Instant {
+    now.checked_sub(Duration::from_millis(REVEAL_IN_MS as u64))
+        .unwrap_or(now)
+}
+
 pub fn reveal_wash(p: &Palette) -> Hsla {
     p.form_accent.opacity(if p.dark { 0.22 } else { 0.16 })
 }
@@ -98,6 +103,12 @@ mod tests {
         assert_eq!(at(1_400), 0.0);
         assert_eq!(at(5_000), 0.0);
         assert_eq!(REVEAL_MS, 1_400);
+    }
+
+    #[test]
+    fn a_relit_reveal_starts_at_full_glow() {
+        let now = std::time::Instant::now() + Duration::from_secs(1);
+        assert_eq!(reveal_glow(now - reveal_relit_at(now)), 1.0);
     }
 
     #[test]

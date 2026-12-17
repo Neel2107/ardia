@@ -7,7 +7,9 @@ use gpui::{Bounds, Modifiers, Pixels, TestAppContext, VisualTestContext, WindowH
 use super::support::{SteppedClock, settings_window};
 use crate::UiHost;
 use crate::mock::MockUiHost;
-use crate::primitives::reveal_highlight::{REVEAL_SELECTOR, reveal_inset, reveal_outset};
+use crate::primitives::reveal_highlight::{
+    REVEAL_MS, REVEAL_SELECTOR, reveal_inset, reveal_outset,
+};
 use crate::settings::{PREVIEW_DELAY_MS, SettingsWindowView};
 use crate::sidebar::motion_clock;
 
@@ -146,4 +148,56 @@ fn a_revealed_section_header_is_outlined_with_room_on_every_side(cx: &mut TestAp
         reveal_outset(),
         "section highlight around its header",
     );
+}
+
+#[gpui::test]
+fn the_reveal_highlight_is_gone_once_its_envelope_ends(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
+    let mut s = Settings::open(cx);
+    s.search_and_open("theme", "appearance.theme");
+    s.advance(MID_HOLD);
+    assert!(s.highlight().is_some());
+    s.advance(Duration::from_millis(REVEAL_MS) - MID_HOLD);
+    assert!(s.highlight().is_none(), "still lit after {REVEAL_MS}ms");
+    assert_eq!(
+        s.handle
+            .read_with(&*s.cx, |v, _| v.flashed())
+            .expect("open"),
+        None
+    );
+}
+
+#[gpui::test]
+fn revealing_the_lit_row_again_keeps_it_lit_instead_of_blinking(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
+    let mut s = Settings::open(cx);
+    s.reveal("appearance.theme");
+    s.advance(MID_HOLD);
+    s.reveal("appearance.theme");
+    s.advance(Duration::from_millis(1));
+    let glow = s
+        .handle
+        .read_with(&*s.cx, |v, _| v.flash_glow("appearance.theme"))
+        .expect("open");
+    assert_eq!(glow, 1.0);
+}
+
+#[gpui::test]
+fn a_clicked_result_is_not_overtaken_by_the_pending_preview(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
+    let mut s = Settings::open(cx);
+    s.click("settings-search");
+    s.cx.simulate_input(s.handle.into(), "theme");
+    s.cx.run_until_parked();
+    let second = s
+        .handle
+        .read_with(&*s.cx, |v, _| crate::settings::panes::result_rows(v)[1].id)
+        .expect("open");
+    s.click(&format!("settings-result:{second}"));
+    s.advance(MID_HOLD);
+    let flashed = s
+        .handle
+        .read_with(&*s.cx, |v, _| v.flashed())
+        .expect("open");
+    assert_eq!(flashed, Some(second));
 }

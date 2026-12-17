@@ -838,7 +838,12 @@ impl SettingsWindowView {
                 self.visit_detail(destination, cx);
             }
         }
-        let flash_at = motion_clock::now();
+        let now = motion_clock::now();
+        let flash_at = if self.flash_glow(row.id) > 0.0 {
+            reveal_highlight::reveal_relit_at(now)
+        } else {
+            now
+        };
         self.flash = Some(row.id);
         self.flash_at = Some(flash_at);
         if let Some(index) =
@@ -1119,6 +1124,7 @@ impl SettingsWindowView {
                         self.selected_result,
                         !row.shown_in(&self.state.settings, &self.system),
                     );
+                    self.preview_task = None;
                     self.reveal(row.id, cx);
                 }
             }
@@ -2037,6 +2043,7 @@ impl SettingsWindowView {
                         panes::result_rows(self)[rank].shown_in(&self.state.settings, &self.system);
                     note_search_reveal(false, rank + panes::key_hits(self).len(), !shown);
                 }
+                self.preview_task = None;
                 self.reveal(id, cx);
             }
             other if other.starts_with(FILTER_COMMAND) => {
