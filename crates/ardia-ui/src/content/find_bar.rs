@@ -63,6 +63,10 @@ pub fn appear_offset(progress: f32) -> f32 {
     -FIND_APPEAR_RISE * (1.0 - progress.clamp(0.0, 1.0))
 }
 
+pub(crate) fn no_results_ink(p: &crate::look::Palette) -> gpui::Hsla {
+    p.panel_text.destructive
+}
+
 fn counter(find: &FindState, c: &Chrome, live: bool) -> Option<AnyElement> {
     let p = c.p;
     let label = div()
@@ -74,7 +78,7 @@ fn counter(find: &FindState, c: &Chrome, live: bool) -> Option<AnyElement> {
         MatchCount::Hidden => None,
         MatchCount::NoResults => Some(
             label
-                .text_color(p.destructive)
+                .text_color(no_results_ink(p))
                 .child(crate::i18n::t("No results"))
                 .into_any_element(),
         ),

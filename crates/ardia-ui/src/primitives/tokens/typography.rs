@@ -66,34 +66,44 @@ pub struct PanelText {
 }
 
 impl PanelText {
-    pub fn resolve(roles: &ardia_theme::ColorRoles, high_contrast: bool) -> Self {
-        use crate::primitives::theme_bridge::hsla;
+    pub fn resolve(
+        roles: &ardia_theme::ColorRoles,
+        high_contrast: bool,
+        tinted_panel: gpui::Hsla,
+    ) -> Self {
+        use crate::primitives::theme_bridge::{hsla, theme_color};
         let stock = ardia_theme::tokens::roles(roles.dark);
         let group = roles.group_fill.over(roles.panel);
-        let foreground = |ink: ardia_theme::RgbaColor, base, surface: ardia_theme::RgbaColor| {
-            if ink != base && !high_contrast {
-                return hsla(ink);
-            }
-            let floor = if high_contrast { 7. } else { 4.6 };
-            let candidate = (0..=16)
-                .map(|step| ink.mix(roles.text_primary, step as f32 / 16.))
-                .find(|color| color.over(surface).contrast_ratio(surface) >= floor)
-                .unwrap_or(roles.text_primary);
-            hsla(candidate)
-        };
+        let tinted_panel = theme_color(tinted_panel).opaque();
+        let foreground =
+            |ink: ardia_theme::RgbaColor, base, surfaces: &[ardia_theme::RgbaColor]| {
+                if ink != base && !high_contrast {
+                    return hsla(ink);
+                }
+                let floor = if high_contrast { 7. } else { 4.6 };
+                let candidate = (0..=16)
+                    .map(|step| ink.mix(roles.text_primary, step as f32 / 16.))
+                    .find(|color| {
+                        surfaces
+                            .iter()
+                            .all(|surface| color.over(*surface).contrast_ratio(*surface) >= floor)
+                    })
+                    .unwrap_or(roles.text_primary);
+                hsla(candidate)
+            };
         let label = roles.text_primary.with_alpha(roles.text_primary.a * 0.85);
         Self {
             label: if high_contrast {
                 hsla(roles.text_primary)
             } else {
-                foreground(label, label, roles.row_hover.over(group))
+                foreground(label, label, &[roles.row_hover.over(group)])
             },
-            supporting: foreground(roles.text_secondary, stock.text_secondary, group),
-            link: foreground(roles.form_accent, stock.form_accent, group),
+            supporting: foreground(roles.text_secondary, stock.text_secondary, &[group]),
+            link: foreground(roles.form_accent, stock.form_accent, &[group]),
             destructive: foreground(
                 roles.destructive,
                 stock.destructive,
-                roles.prompt_fill.over(group),
+                &[roles.prompt_fill.over(group), tinted_panel],
             ),
         }
     }
@@ -111,7 +121,7 @@ mod tests {
         roles.form_accent = roles.text_primary;
         roles.destructive = roles.warning;
         roles.text_secondary = roles.text_tab;
-        let ink = PanelText::resolve(&roles, false);
+        let ink = PanelText::resolve(&roles, false, hsla(roles.panel));
         assert_eq!(ink.supporting, hsla(roles.text_secondary));
         assert_eq!(ink.link, hsla(roles.form_accent));
         assert_eq!(ink.destructive, hsla(roles.destructive));

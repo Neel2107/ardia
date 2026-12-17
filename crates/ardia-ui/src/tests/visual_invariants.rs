@@ -1445,3 +1445,30 @@ fn the_url_path_stays_readable_one_step_below_the_host_on_any_site_color() {
     }
     assert!(violations.is_empty(), "{}", violations.join("\n"));
 }
+
+#[test]
+fn the_find_bars_no_results_text_reads_on_its_tinted_bar() {
+    let mut violations = Vec::new();
+    for dark in [false, true] {
+        for color in ProfileColor::ALL {
+            let theme = Theme::preset(ardia_theme::ThemeFamily::Preset(color), dark);
+            for (contrast, theme) in [
+                ("", theme.clone()),
+                (" increased contrast", theme.high_contrast()),
+            ] {
+                let p =
+                    crate::look::Palette::new(&theme, &theme.treatment(), theme.roles.text_primary);
+                let ink = crate::content::find_bar::no_results_ink(&p);
+                if let Err(err) = check_wcag_contrast(
+                    &format!("{color:?} dark={dark}{contrast}: No results"),
+                    hsla_to_rgba(ink),
+                    hsla_to_rgba(p.theme_panel),
+                    NORMAL_TEXT_CONTRAST,
+                ) {
+                    violations.push(err);
+                }
+            }
+        }
+    }
+    assert!(violations.is_empty(), "{}", violations.join("\n"));
+}
