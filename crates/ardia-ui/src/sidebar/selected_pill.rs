@@ -25,7 +25,8 @@ pub const GAP: f32 = ardia_theme::tokens::space::S;
 pub const ICON: f32 = 16.0;
 pub const PAD_LEFT: f32 = 10.0;
 pub const PAD_RIGHT: f32 = 9.0;
-const PILL_WHEEL_FADE: f32 = 0.5;
+const PILL_WHEEL_FADE: f32 = 0.75;
+const PILL_WHEEL_BLUR: f32 = 22.0;
 pub const ICON_GAP: f32 = ardia_theme::tokens::space::S;
 pub const ARROW: f32 = 10.0;
 pub const ENTER_SCALE_RISE: f32 = 13.0;
@@ -496,7 +497,7 @@ pub fn selected_row_pill(c: &Chrome) -> Option<AnyElement> {
                                 .child(div().absolute().left(gpui::px(x)).top(gpui::px(y)).child(
                                     crate::primitives::edge_fade::uniform_blur(
                                         face,
-                                        veil * crate::sidebar::profile_wheel::PEEK_BLUR,
+                                        veil * PILL_WHEEL_BLUR,
                                     ),
                                 )),
                         ),
