@@ -1,7 +1,4 @@
-use gpui::{
-    AnchoredPositionMode, AnyElement, IntoElement, anchored, canvas, deferred, div, point,
-    prelude::*,
-};
+use gpui::{AnyElement, IntoElement, canvas, deferred, div, prelude::*};
 
 use super::{ACTIVE_DOT, Dot, Opens, REACHABLE, TUNNEL_GAP, moving, over_dots, wheel, with_wheel};
 use crate::content::web_slot::page_hole;
@@ -28,6 +25,7 @@ pub fn pill(c: &Chrome, child: AnyElement) -> AnyElement {
         return child;
     }
     let probe_key = key.clone();
+    let fan = corner_wheel(c);
     div()
         .id("profile-pill-wheel")
         .relative()
@@ -39,8 +37,8 @@ pub fn pill(c: &Chrome, child: AnyElement) -> AnyElement {
         .child(
             canvas(
                 move |bounds, window, _| {
-                    with_wheel(&probe_key, |w| w.pill = Some(bounds));
-                    if moving(&probe_key, motion_clock::now()) {
+                    let moved = with_wheel(&probe_key, |w| w.pill.replace(bounds) != Some(bounds));
+                    if moved || moving(&probe_key, motion_clock::now()) {
                         window.request_animation_frame();
                     }
                 },
@@ -49,13 +47,11 @@ pub fn pill(c: &Chrome, child: AnyElement) -> AnyElement {
             .absolute()
             .inset_0(),
         )
+        .children(fan)
         .into_any_element()
 }
 
-pub fn top_wheel(c: &Chrome) -> Option<AnyElement> {
-    if !wanted(c) {
-        return None;
-    }
+fn corner_wheel(c: &Chrome) -> Option<AnyElement> {
     let key = c.window.id.as_str();
     let bounds = with_wheel(key, |w| w.pill)?;
     let ids = &c.state.profile_order;
@@ -91,17 +87,27 @@ pub fn top_wheel(c: &Chrome) -> Option<AnyElement> {
     )
 }
 
-pub(super) fn place(root: impl IntoElement, x0: f32, y0: f32) -> AnyElement {
-    let scale = crate::scale::current();
-    deferred(
-        anchored()
-            .position_mode(AnchoredPositionMode::Window)
-            .snap_to_window()
-            .position(point(gpui::px(x0 * scale), gpui::px(y0 * scale)))
-            .child(root),
-    )
-    .with_priority(2)
-    .into_any_element()
+pub(super) fn place(
+    root: gpui::Stateful<gpui::Div>,
+    key: &str,
+    x0: f32,
+    y0: f32,
+    held: bool,
+) -> AnyElement {
+    let origin = with_wheel(key, |w| w.pill).map_or((0.0, 0.0), |bounds| {
+        (
+            crate::scale::points(bounds.origin.x),
+            crate::scale::points(bounds.origin.y),
+        )
+    });
+    let root = root
+        .absolute()
+        .left(px(x0 - origin.0))
+        .top(px(y0 - origin.1));
+    if held {
+        return root.into_any_element();
+    }
+    deferred(root).with_priority(2).into_any_element()
 }
 
 pub(super) fn holes(

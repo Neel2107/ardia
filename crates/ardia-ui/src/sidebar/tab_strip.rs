@@ -4297,7 +4297,6 @@ pub fn tab_strip(c: &Chrome, rect: Rect) -> AnyElement {
                     .into_any_element(),
             ),
         ))
-        .children(crate::sidebar::profile_wheel::top_wheel(c))
         .into_any_element()
 }
 

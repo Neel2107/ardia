@@ -63,16 +63,23 @@ pub struct Slot {
 }
 
 mod face;
+mod fence;
 mod top;
 
 use face::faces;
 
-pub use top::{pill, top_wheel};
+pub use top::pill;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Opens {
     Up,
     Corner,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Pose {
+    pub scroll: Option<f32>,
+    pub hot: Option<usize>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -227,6 +234,7 @@ struct Wheel {
     hot: Option<usize>,
     under: Option<usize>,
     pill: Option<gpui::Bounds<gpui::Pixels>>,
+    held: Option<Pose>,
     count: usize,
     side: f32,
 }
@@ -248,6 +256,7 @@ impl Default for Wheel {
             hot: None,
             under: None,
             pill: None,
+            held: None,
             count: 0,
             side: SIDE_SLOTS,
         }
@@ -256,6 +265,9 @@ impl Default for Wheel {
 
 impl Wheel {
     fn aim(&mut self, now: Instant) {
+        if self.held.is_some() {
+            return;
+        }
         let want = if self.open {
             self.over_panel || self.over_dots
         } else {
@@ -277,6 +289,10 @@ impl Wheel {
         }
         self.count = count;
         self.side = side;
+        if let Some(pose) = self.held {
+            self.pose(pose, active, now);
+            return;
+        }
         if !allowed {
             self.over_dots = false;
             self.over_panel = false;
@@ -300,6 +316,26 @@ impl Wheel {
             self.scroll.toward(self.scroll_to, now, 0.0, GLIDE);
         }
         self.follow_pointer(now);
+    }
+
+    fn pose(&mut self, pose: Pose, active: usize, now: Instant) {
+        let scroll = pose
+            .scroll
+            .unwrap_or_else(|| home(self.count, active, self.side));
+        self.open = true;
+        self.want = None;
+        self.spun = None;
+        self.reveal = vec![Glide::at(1.0, now); self.count];
+        self.scroll = Glide::at(scroll, now);
+        self.scroll_to = scroll;
+        self.under = pose.hot;
+        self.hot = pose
+            .hot
+            .filter(|&index| index < self.count && self.reachable(index, now));
+        self.swell = (0..self.count)
+            .map(|index| Glide::at(if self.hot == Some(index) { SWELL } else { 0.0 }, now))
+            .collect();
+        self.label = Glide::at(if self.hot.is_some() { 1.0 } else { 0.0 }, now);
     }
 
     fn reachable(&self, index: usize, now: Instant) -> bool {
@@ -394,6 +430,18 @@ pub fn over_dots(key: &str, over: bool) {
     with_wheel(key, |w| {
         w.over_dots = over;
         w.aim(motion_clock::now());
+    });
+}
+
+pub fn hold(key: &str, pose: Option<Pose>) {
+    with_wheel(key, |w| {
+        w.held = pose;
+        if pose.is_none() {
+            let now = motion_clock::now();
+            w.over_dots = false;
+            w.over_panel = false;
+            w.aim(now);
+        }
     });
 }
 
@@ -532,7 +580,7 @@ pub fn wheel(
         Opens::Up => side_slots(width),
         Opens::Corner => CORNER_SIDE,
     };
-    let (open, reveal, swell, scroll, hot, label) = with_wheel(&key, |w| {
+    let (open, reveal, swell, scroll, hot, label, held) = with_wheel(&key, |w| {
         w.settle(count, side, active, allowed, now);
         (
             w.open,
@@ -541,6 +589,7 @@ pub fn wheel(
             w.scroll.value(now),
             w.hot,
             w.label.value(now),
+            w.held.is_some(),
         )
     });
     if count < 2 || !(open || reveal.iter().any(|t| *t > 0.001)) {
@@ -793,18 +842,29 @@ pub fn wheel(
             let gap = 6.0 - (1.0 - label) * 4.0;
             let plate =
                 crate::primitives::controls::tooltip_above_plate_raw(faces[h].name.clone(), &c.p);
-            let tag = div()
-                .absolute()
-                .left(px(at.0 - x0 - 100.0))
-                .w(px(200.0))
-                .flex()
-                .justify_center()
-                .opacity(label);
             match opens {
-                Opens::Up => tag
+                Opens::Up => div()
+                    .absolute()
+                    .left(px(0.0))
                     .bottom(px(bottom - (at.1 - size / 2.0) + gap))
-                    .child(plate),
+                    .opacity(label)
+                    .child(fence::fenced(
+                        plate
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .max_w(px(width - 2.0 * EDGE_GAP)),
+                        at.0 - x0,
+                        EDGE_GAP - x0,
+                        width - EDGE_GAP - x0,
+                    )),
                 Opens::Corner => {
+                    let tag = div()
+                        .absolute()
+                        .left(px(at.0 - x0 - 100.0))
+                        .w(px(200.0))
+                        .flex()
+                        .justify_center()
+                        .opacity(label);
                     let out = ((at.0 - hub.0) / reach_out, (at.1 - hub.1) / reach_out);
                     top::outward_tag(tag, out, at, size / 2.0 + gap, (x0, y0))
                         .child(top::holed(plate))
@@ -844,10 +904,11 @@ pub fn wheel(
         .children(tiles)
         .children(tag);
     Some(match opens {
+        Opens::Up if held => root.absolute().left(px(x0)).top(px(y0)).into_any_element(),
         Opens::Up => deferred(root.absolute().left(px(x0)).top(px(y0)))
             .with_priority(1)
             .into_any_element(),
-        Opens::Corner => top::place(root, x0, y0),
+        Opens::Corner => top::place(root, &key, x0, y0, held),
     })
 }
 
