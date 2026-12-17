@@ -89,7 +89,6 @@ no-restyle-primitive crates/ardia-ui/src/sidebar/selected_pill.rs the selected p
 no-restyle-primitive crates/ardia-ui/src/media/share.rs share rows restyle ListRow::new and wait for a ListRow density variant (flagged before the rule widened)
 no-restyle-primitive crates/ardia-ui/src/ntp/personalize.rs color swatches dim on press and layout cards pad PushButton::card; both wait for swatch and card variants
 no-restyle-primitive crates/ardia-ui/src/settings/panes.rs the update link sets its own caption size and the picture cards style choice_ring; both move with the settings batch
-no-restyle-primitive crates/ardia-ui/src/little_search.rs result rows pad and round ListRow::option_surface and wait for a command option variant
 no-restyle-primitive crates/ardia-ui/src/theme_editor.rs the theme slider pads Slider::custom_track to keep its thumb inside the measured track
 no-restyle-primitive crates/ardia-ui/src/media/volume.rs the volume slider fades Slider::custom_track with the pill reveal and waits for a revealed slider variant
 no-restyle-primitive crates/ardia-ui/src/import/mod.rs import cards and checkbox rows pad card_face, card and Checkbox::row and wait for card and row padding variants

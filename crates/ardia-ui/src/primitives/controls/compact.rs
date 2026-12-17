@@ -161,6 +161,24 @@ impl crate::primitives::list::ListRow {
             .cursor_pointer()
     }
 
+    pub fn command_option(
+        id: impl Into<gpui::ElementId>,
+        label: impl Into<gpui::SharedString>,
+        selected: bool,
+        p: &Palette,
+    ) -> Stateful<Div> {
+        let hover = if selected {
+            p.command_selected
+        } else {
+            p.command_hover
+        };
+        Self::option_surface(id, label, selected, p.command_selected, hover)
+            .rounded(px(radius::control()))
+            .px(px(space::L))
+            .gap(px(space::ML))
+            .cursor_pointer()
+    }
+
     pub(crate) fn option_surface(
         id: impl Into<gpui::ElementId>,
         label: impl Into<gpui::SharedString>,
