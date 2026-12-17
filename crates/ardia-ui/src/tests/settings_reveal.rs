@@ -334,3 +334,37 @@ fn a_hidden_result_lights_the_setting_that_turns_it_on(cx: &mut TestAppContext) 
     }
 }
 
+#[gpui::test]
+fn every_search_result_keeps_its_place_on_one_line(cx: &mut TestAppContext) {
+    use crate::primitives::tokens::line_height;
+    let _clock = SteppedClock::start();
+    let mut s = Settings::open(cx);
+    s.click("settings-search");
+    s.cx.simulate_input(s.handle.into(), "autofill");
+    s.cx.run_until_parked();
+    let plain: Vec<&'static str> = s
+        .handle
+        .read_with(&*s.cx, |v, _| {
+            crate::settings::panes::result_rows(v)
+                .into_iter()
+                .filter(|row| row.shown_in(&v.state.settings, &v.system))
+                .filter(|row| crate::settings::rows::keyword_note(row, "autofill").is_none())
+                .map(|row| row.id)
+                .collect()
+        })
+        .expect("open");
+    let one_line = line_height::caption();
+    let mut checked = 0;
+    for id in plain {
+        let Some(place) = s.bounds(&format!("settings-place:{id}")) else {
+            continue;
+        };
+        checked += 1;
+        assert!(
+            f32::from(place.size.height) <= one_line + 0.5,
+            "{id} wraps its place: {:?} tall, one line is {one_line}",
+            place.size.height
+        );
+    }
+    assert!(checked > 2, "only {checked} results checked");
+}

@@ -52,7 +52,7 @@ use crate::msg::{Emit, Msg};
 use crate::primitives::icons::Icon;
 use crate::primitives::reveal_highlight;
 use crate::primitives::text_input::{InputEvent, InputStyle, TextInput};
-use crate::primitives::tokens::{radius, space, type_size};
+use crate::primitives::tokens::{line_height, radius, space, type_size};
 use crate::primitives::{controls::NavigationCapsule, list::ListRow};
 use crate::settings::rows::Pane;
 use crate::store_link::StoreLink;
@@ -2432,8 +2432,8 @@ impl SettingsWindowView {
                             )
                             .child(
                                 div()
-                                    .text_size(px(crate::primitives::tokens::type_size::caption()))
-                                    .text_color(secondary)
+                                    .debug_selector(move || format!("settings-place:{}", row.id))
+                                    .flex()
                                     .child({
                                         let offset = place.len().saturating_sub(section.len());
                                         let marks: Vec<_> = if place.ends_with(section)
@@ -2442,16 +2442,19 @@ impl SettingsWindowView {
                                             rows::match_ranges(section, &self.query)
                                                 .into_iter()
                                                 .map(|range| {
-                                                    (
-                                                        range.start + offset..range.end + offset,
-                                                        bold(),
-                                                    )
+                                                    range.start + offset..range.end + offset
                                                 })
                                                 .collect()
                                         } else {
                                             Vec::new()
                                         };
-                                        gpui::StyledText::new(place).with_highlights(marks)
+                                        crate::primitives::fade_label::fade_label(
+                                            place,
+                                            secondary,
+                                            type_size::caption(),
+                                        )
+                                        .line_height(line_height::caption())
+                                        .bold(marks)
                                     }),
                             )
                             .when_some(
