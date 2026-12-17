@@ -6174,7 +6174,7 @@ impl BrowserWindowView {
                 root_portal.push((SlotId::TabStripRoot.as_str().into(), view));
                 None
             } else {
-                Some(tab_strip::uncovered_above(view, rect, strip_cover))
+                Some(tab_strip::uncovered_above(view, &layout, rect, strip_cover))
             }
         });
         let [card_under, card_over] =

@@ -3,7 +3,7 @@ use std::time::Duration;
 use ardia_state::model::TabLayout;
 use gpui::TestAppContext;
 
-use super::support::{Browser, SteppedClock, id_selector};
+use super::support::{Browser, InWindow, SteppedClock, id_selector};
 use crate::sidebar::motion_clock;
 use crate::window::layout::ChromeLayout;
 
@@ -16,6 +16,25 @@ struct Step {
     tab: Option<gpui::Bounds<gpui::Pixels>>,
     uncovered: Option<gpui::Bounds<gpui::Pixels>>,
     held: Option<gpui::Bounds<gpui::Pixels>>,
+    strip_ink: f32,
+}
+
+fn strip_ink_above_the_card(browser: &Browser, cx: &mut TestAppContext, card_top: f32) -> f32 {
+    cx.in_window(browser.handle.into(), |_, window, _| {
+        let scale = window.scale_factor();
+        let edge = gpui::ScaledPixels(card_top * scale + 0.5);
+        window
+            .rendered_scene()
+            .flatten_groups()
+            .quads
+            .iter()
+            .filter(|q| {
+                let mask = q.content_mask.bounds;
+                mask.size.height.0 > 0.0 && mask.origin.y.0 + mask.size.height.0 <= edge.0
+            })
+            .filter_map(|q| q.background.as_solid().map(|fill| fill.a))
+            .fold(0.0, f32::max)
+    })
 }
 
 fn step(browser: &Browser, cx: &mut TestAppContext, selector: &'static str) -> Step {
@@ -28,6 +47,11 @@ fn step(browser: &Browser, cx: &mut TestAppContext, selector: &'static str) -> S
         tab: browser.bounds(cx, selector),
         uncovered: browser.bounds(cx, "tab-strip-uncovered"),
         held: browser.bounds(cx, "page-held"),
+        strip_ink: browser
+            .view(cx, |view| view.chrome_layout())
+            .map_or(0.0, |layout| {
+                strip_ink_above_the_card(browser, cx, layout.card.y)
+            }),
     }
 }
 
@@ -80,6 +104,14 @@ fn the_top_strip_holds_still_while_the_card_uncovers_and_covers_it(cx: &mut Test
                     covered.then(|| gpui::px(step.layout.card.y)),
                     "hiding={hiding} frame {at}: the strip shows through the card instead of ending at its edge"
                 );
+                let row_covered =
+                    step.layout.card.y <= ardia_theme::layout::lights::TOP_STRIP_CENTER[1] - 6.0;
+                if row_covered {
+                    assert_eq!(
+                        step.strip_ink, 0.0,
+                        "hiding={hiding} frame {at}: the tops of the tabs peek out above the card"
+                    );
+                }
             }
             tops.push(step.layout.card.y);
             alphas.push(step.layout.lights_alpha(step.layout.strip_cover(0.0)));

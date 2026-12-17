@@ -223,13 +223,19 @@ pub fn peek_reveal(
     })
 }
 
-pub fn uncovered_above(strip: AnyElement, rect: Rect, cover: f32) -> AnyElement {
+pub fn uncovered_above(
+    strip: AnyElement,
+    layout: &ChromeLayout,
+    rect: Rect,
+    cover: f32,
+) -> AnyElement {
     if cover >= rect.bottom() - 0.5 {
         return strip;
     }
     div()
         .debug_selector(|| "tab-strip-uncovered".into())
         .place_at(Rect::new(rect.x, rect.y, rect.w, (cover - rect.y).max(0.0)))
+        .opacity(layout.strip_alpha(cover))
         .overflow_hidden()
         .child(
             div()

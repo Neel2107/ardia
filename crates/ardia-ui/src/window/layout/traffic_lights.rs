@@ -79,6 +79,10 @@ impl ChromeLayout {
         }
     }
 
+    pub fn strip_alpha(&self, cover: f32) -> f32 {
+        uncovered_share(cover, ardia_theme::layout::lights::TOP_STRIP_CENTER[1])
+    }
+
     pub fn lights_in_toolbar(&self) -> bool {
         self.lights.is_some() && toolbar_owns_lights(self.trailing, self.layout)
     }
