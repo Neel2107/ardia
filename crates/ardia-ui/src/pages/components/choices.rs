@@ -1,5 +1,5 @@
 use super::*;
-use crate::primitives::controls::ChoiceCard;
+use crate::primitives::controls::{ChoiceCard, TabControl};
 
 pub(super) fn examples(p: &Palette, folder: usize, cx: &Context<Gallery>) -> Div {
     stack()
@@ -29,6 +29,28 @@ pub(super) fn examples(p: &Palette, folder: usize, cx: &Context<Gallery>) -> Div
                 .gap(px(space::M))
                 .child(list::group_box(p).child(list::empty_line("No downloads yet", p)))
                 .child(list::group_well(p).child(list::empty_line("No matches", p))),
+        ))
+        .child(group(
+            p,
+            "Tab chips",
+            "Selected fill  ·  Backing  ·  Content inset  ·  Count chip",
+            row()
+                .gap(px(space::M))
+                .children([(0usize, "Pinned"), (1, "Muted")].map(|(index, name)| {
+                    let row_group = format!("gallery-tab-chip-{index}");
+                    let frame = TabControl::frame(
+                        ("gallery-tab-frame", index),
+                        space::XXL,
+                        radius::control(),
+                    )
+                    .group(row_group.clone())
+                    .gap(px(space::S))
+                    .child(div().flex_1().child(name))
+                    .child(TabControl::chip(row_group, space::L, radius::badge(), p).child("3"));
+                    let framed = TabControl::content_inset(frame, space::M, space::S);
+                    let filled = TabControl::selected_fill(framed, index == 0, p);
+                    TabControl::backing(filled, (index == 1).then_some(p.group_fill)).flex_1()
+                })),
         ))
         .child(group(
             p,
