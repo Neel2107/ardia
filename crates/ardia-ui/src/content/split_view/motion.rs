@@ -47,34 +47,7 @@ thread_local! {
     static FOLLOWING: RefCell<Option<(SplitId, Vec<f64>)>> = const { RefCell::new(None) };
 }
 
-#[cfg(test)]
-thread_local! {
-    static WATCHED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-}
-
-#[cfg(test)]
-pub(crate) struct WatchedSplitMotion;
-
-#[cfg(test)]
-impl WatchedSplitMotion {
-    pub(crate) fn start() -> Self {
-        WATCHED.set(true);
-        WatchedSplitMotion
-    }
-}
-
-#[cfg(test)]
-impl Drop for WatchedSplitMotion {
-    fn drop(&mut self) {
-        WATCHED.set(false);
-    }
-}
-
 pub(crate) fn animates() -> bool {
-    #[cfg(test)]
-    if !WATCHED.get() {
-        return false;
-    }
     !motion_clock::still()
 }
 
@@ -327,7 +300,7 @@ fn dividers_between(
     out
 }
 
-fn moving(window: &WindowId) -> bool {
+pub(crate) fn moving(window: &WindowId) -> bool {
     let now = motion_clock::now();
     SHOWN.with_borrow(|shown| match shown.get(window) {
         Some(Shown::Split(known)) => known.flight(now).is_some(),

@@ -27,7 +27,7 @@ use crate::window::layout::Rect;
 
 mod motion;
 pub use motion::{DROP_PREVIEW_FADE, LandingPresence};
-pub(crate) use motion::{animates, note_whole, settle};
+pub(crate) use motion::{animates, moving as split_moving, note_whole, settle};
 
 pub const MIN_PANE: f64 = 0.12;
 pub const MIN_PANE_POINTS: f32 = 220.0;

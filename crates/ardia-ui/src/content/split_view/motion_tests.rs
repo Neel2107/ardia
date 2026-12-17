@@ -5,7 +5,6 @@ use ardia_state::settings::SettingsPatch;
 use ardia_state::{Action, SplitId, TabId};
 use gpui::{Bounds, Modifiers, Pixels, TestAppContext, point};
 
-use super::motion::WatchedSplitMotion;
 use super::{LandingPresence, PaneDropSide};
 use crate::sidebar::motion_clock;
 use crate::tests::support::{Browser, SteppedClock, handle_of};
@@ -182,7 +181,7 @@ fn resize(b: &Browser, cx: &mut TestAppContext, split: &SplitId, sizes: Vec<f64>
 fn resizing_a_split_moves_the_divider_and_both_pane_edges_on_one_eased_value(
     cx: &mut TestAppContext,
 ) {
-    let (_clock, _watched) = (SteppedClock::start(), WatchedSplitMotion::start());
+    let _clock = SteppedClock::start();
     let (b, tabs, split) = split_pair(cx, Orientation::Horizontal);
     let start = frame(&b, cx, &tabs);
     resize(&b, cx, &split, vec![0.3, 0.7]);
@@ -233,7 +232,7 @@ fn resizing_a_split_moves_the_divider_and_both_pane_edges_on_one_eased_value(
 
 #[gpui::test]
 fn evening_a_split_and_cancelling_a_divider_drag_glide_back(cx: &mut TestAppContext) {
-    let (_clock, _watched) = (SteppedClock::start(), WatchedSplitMotion::start());
+    let _clock = SteppedClock::start();
     let (b, tabs, split) = split_pair(cx, Orientation::Horizontal);
     resize(&b, cx, &split, vec![0.3, 0.7]);
     wait(cx, SETTLE);
@@ -261,7 +260,7 @@ fn evening_a_split_and_cancelling_a_divider_drag_glide_back(cx: &mut TestAppCont
 
 #[gpui::test]
 fn a_resize_that_lands_mid_motion_carries_on_from_where_the_divider_is(cx: &mut TestAppContext) {
-    let (_clock, _watched) = (SteppedClock::start(), WatchedSplitMotion::start());
+    let _clock = SteppedClock::start();
     let (b, tabs, split) = split_pair(cx, Orientation::Horizontal);
     resize(&b, cx, &split, vec![0.3, 0.7]);
     let mut frames = run(&b, cx, &tabs, 8);
@@ -289,7 +288,7 @@ fn a_resize_that_lands_mid_motion_carries_on_from_where_the_divider_is(cx: &mut 
 
 #[gpui::test]
 fn reduce_motion_lands_a_resize_on_the_next_frame(cx: &mut TestAppContext) {
-    let (_clock, _watched) = (SteppedClock::start(), WatchedSplitMotion::start());
+    let _clock = SteppedClock::start();
     let (b, tabs, split) = split_pair(cx, Orientation::Horizontal);
     cx.update(|cx| cx.set_reduce_motion(true));
     b.redraw(cx);
@@ -306,7 +305,7 @@ fn reduce_motion_lands_a_resize_on_the_next_frame(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn dragging_the_divider_follows_the_pointer_with_no_lag(cx: &mut TestAppContext) {
-    let (_clock, _watched) = (SteppedClock::start(), WatchedSplitMotion::start());
+    let _clock = SteppedClock::start();
     let (b, tabs, _) = split_pair(cx, Orientation::Horizontal);
     let start = frame(&b, cx, &tabs);
     let grab = start.divider.expect("a divider").center();
@@ -337,7 +336,7 @@ fn dragging_the_divider_follows_the_pointer_with_no_lag(cx: &mut TestAppContext)
 
 #[gpui::test]
 fn flipping_a_split_moves_each_pane_to_its_new_place(cx: &mut TestAppContext) {
-    let (_clock, _watched) = (SteppedClock::start(), WatchedSplitMotion::start());
+    let _clock = SteppedClock::start();
     let (b, tabs, split) = split_pair(cx, Orientation::Horizontal);
     let start = frame(&b, cx, &tabs);
     b.act(cx, Action::FlipSplit { split });
@@ -370,7 +369,7 @@ fn flipping_a_split_moves_each_pane_to_its_new_place(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn creating_a_split_slides_the_new_pane_in_from_the_trailing_edge(cx: &mut TestAppContext) {
-    let (_clock, _watched) = (SteppedClock::start(), WatchedSplitMotion::start());
+    let _clock = SteppedClock::start();
     let (b, tabs) = page_pair(cx);
     let page = b.drawn(cx, "page");
     b.act(
@@ -504,7 +503,7 @@ fn hover_at(b: &Browser, cx: &mut TestAppContext, at: gpui::Point<Pixels>) {
 
 #[gpui::test]
 fn the_pane_handle_fades_out_and_back_in_from_where_it_is(cx: &mut TestAppContext) {
-    let (_clock, _watched) = (SteppedClock::start(), WatchedSplitMotion::start());
+    let _clock = SteppedClock::start();
     let (b, tabs, _) = split_pair(cx, Orientation::Horizontal);
     b.patch(cx, SettingsPatch::new().set("addressBar", "sidebar"));
     wait(cx, SETTLE);

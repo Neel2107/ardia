@@ -604,6 +604,27 @@ impl Browser {
         }
     }
 
+    pub fn settle_split_motion(&self, cx: &mut TestAppContext) {
+        assert!(
+            crate::sidebar::motion_clock::stepped(),
+            "settle_split_motion steps the motion clock; hold a SteppedClock first"
+        );
+        let rest = ardia_theme::motion::split_move()
+            .max(crate::primitives::tokens::hover_fade::show())
+            .max(crate::primitives::tokens::hover_fade::hide());
+        self.redraw(cx);
+        let mut waited = Duration::ZERO;
+        while waited <= rest {
+            crate::sidebar::motion_clock::advance(FRAME);
+            self.redraw(cx);
+            waited += FRAME;
+        }
+        assert!(
+            !crate::content::split_view::split_moving(&self.window),
+            "the split never came to rest"
+        );
+    }
+
     pub fn settle_peek(&self, cx: &mut TestAppContext) {
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
         while self.bounds(cx, "peek-overlay").is_some() && std::time::Instant::now() < deadline {

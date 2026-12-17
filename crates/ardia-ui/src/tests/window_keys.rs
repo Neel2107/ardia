@@ -738,9 +738,10 @@ fn empty_pane_and_pinned_folder_panel_keys(cx: &mut TestAppContext) {
                 url: None,
             },
         );
-        b.redraw(cx);
+        b.settle_split_motion(cx);
         b.active()
     };
+    let _clock = super::support::SteppedClock::start();
     let b = Browser::open(cx);
     let empty = open_empty(&b, cx, SplitSide::Right);
     b.typed(cx, "abc");

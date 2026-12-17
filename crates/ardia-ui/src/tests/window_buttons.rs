@@ -1328,6 +1328,7 @@ fn linux_native_content_clears_the_outer_curve_without_changing_the_page_frame(
 #[gpui::test]
 fn linux_frame_keeps_the_split_seam_and_tiled_edges_flush(cx: &mut TestAppContext) {
     let _linux = DrawnAsLinux::on();
+    let _clock = super::support::SteppedClock::start();
     let browser = Browser::open(cx);
     let first = browser.active();
     let second = browser.new_tab(cx, "https://second.example");
@@ -1361,7 +1362,7 @@ fn linux_frame_keeps_the_split_seam_and_tiled_edges_flush(cx: &mut TestAppContex
             },
         },
     );
-    browser.redraw(cx);
+    browser.settle_split_motion(cx);
     browser.update(cx, |view, window, _| {
         let mut panes = window
             .rendered_scene()
