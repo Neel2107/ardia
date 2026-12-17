@@ -56,6 +56,16 @@ pub struct Slot {
     pub haze: f32,
 }
 
+mod top;
+
+pub use top::{pill, top_wheel};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Opens {
+    Up,
+    Down,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Dot {
     pub x: f32,
@@ -88,6 +98,25 @@ pub fn slot(offset: f32, center_x: f32, dot_y: f32, side: f32) -> Slot {
         scale: 0.5 + 0.5 * shown,
         opacity: shown,
         haze: 1.0 - shown,
+    }
+}
+
+pub fn arc_slot(offset: f32, center_x: f32, dot_y: f32, side: f32, opens: Opens) -> Slot {
+    let up = slot(offset, center_x, dot_y, side);
+    match opens {
+        Opens::Up => up,
+        Opens::Down => Slot {
+            y: 2.0 * dot_y - up.y,
+            ..up
+        },
+    }
+}
+
+pub fn arc_center(middle: f32, width: f32, opens: Opens) -> f32 {
+    let span = RADIUS + TILE / 2.0 + EDGE_GAP;
+    match opens {
+        Opens::Up => middle,
+        Opens::Down => middle.min(width - span).max(span.min(width / 2.0)),
     }
 }
 
@@ -166,6 +195,7 @@ struct Wheel {
     spun: Option<Instant>,
     hot: Option<usize>,
     under: Option<usize>,
+    pill: Option<gpui::Bounds<gpui::Pixels>>,
     count: usize,
     side: f32,
 }
@@ -186,6 +216,7 @@ impl Default for Wheel {
             spun: None,
             hot: None,
             under: None,
+            pill: None,
             count: 0,
             side: SIDE_SLOTS,
         }
@@ -195,7 +226,7 @@ impl Default for Wheel {
 impl Wheel {
     fn aim(&mut self, now: Instant) {
         let want = if self.open {
-            self.over_panel
+            self.over_panel || self.over_dots
         } else {
             self.over_dots
         };
@@ -497,6 +528,7 @@ pub fn wheel(
     width: f32,
     keep_left: f32,
     allowed: bool,
+    opens: Opens,
 ) -> Option<AnyElement> {
     let key = c.window.id.as_str().to_owned();
     let now = motion_clock::now();
@@ -516,16 +548,20 @@ pub fn wheel(
     if count < 2 || !(open || reveal.iter().any(|t| *t > 0.001)) {
         return None;
     }
-    let center = (dots[0].x + dots[count - 1].x) / 2.0;
+    let center = arc_center((dots[0].x + dots[count - 1].x) / 2.0, width, opens);
     let dot_y = dots[0].y;
+    let lift = match opens {
+        Opens::Up => -TOP_LIFT + RADIUS,
+        Opens::Down => TOP_LIFT - RADIUS,
+    };
     let faces = faces(c, ids);
     let dark = c.p.dark;
     let glassy = crate::sidebar::pinned_grid::tile_glass(c);
     let ink = crate::sidebar::pinned_grid::tile_ink(c);
-    let hub = (center, dot_y - TOP_LIFT + RADIUS);
+    let hub = (center, dot_y + lift);
     let placed: Vec<Placed> = (0..count)
         .map(|i| {
-            let s = slot(i as f32 - scroll, center, dot_y, side);
+            let s = arc_slot(i as f32 - scroll, center, dot_y, side, opens);
             let t = reveal[i];
             let at = curve((dots[i].x, dots[i].y), (s.x, s.y), t);
             let base = lerp(dots[i].size, TILE * s.scale, t);
@@ -549,20 +585,27 @@ pub fn wheel(
         .iter()
         .filter(|p| p.slot.opacity * p.t > 0.1)
         .map(|p| (p.look, p.size));
-    let (mut x0, mut x1, mut y0) = (
+    let (mut x0, mut x1, mut top, mut low) = (
         dots[0].x - TILE / 2.0,
         dots[count - 1].x + TILE / 2.0,
         dot_y - TILE,
+        dot_y + TILE / 2.0,
     );
     for (at, size) in seen {
         x0 = x0.min(at.0 - size / 2.0);
         x1 = x1.max(at.0 + size / 2.0);
-        y0 = y0.min(at.1 - size / 2.0);
+        top = top.min(at.1 - size / 2.0);
+        low = low.max(at.1 + size / 2.0);
     }
     let x0 = (x0 - PAD).max(keep_left);
     let x1 = (x1 + PAD).min(width);
-    let y0 = y0 - LABEL_ROOM;
-    let bottom = ardia_theme::layout::sidebar::FOOTER_HEIGHT;
+    let (y0, bottom) = match opens {
+        Opens::Up => (
+            top - LABEL_ROOM,
+            ardia_theme::layout::sidebar::FOOTER_HEIGHT,
+        ),
+        Opens::Down => (top, low + LABEL_ROOM),
+    };
     let mut order: Vec<usize> = (0..count).collect();
     order.sort_by(|a, b| {
         (*b as f32 - scroll)
@@ -669,6 +712,16 @@ pub fn wheel(
             .left(px(at.0 - x0 - base / 2.0))
             .top(px(at.1 - y0 - base / 2.0))
             .size(px(base))
+            .when(opens == Opens::Down, |this| {
+                this.children(top::holes(
+                    base,
+                    pivot,
+                    1.0 + swell[i],
+                    corner,
+                    i == active,
+                    s.opacity * t,
+                ))
+            })
             .child(crate::primitives::edge_fade::uniform_blur(
                 Magnify {
                     child: picture.into_any_element(),
@@ -723,29 +776,30 @@ pub fn wheel(
     });
     let tag = hot.filter(|_| open && label > 0.01).map(|h| {
         let Placed { look: at, size, .. } = placed[h];
-        div()
+        let gap = 6.0 - (1.0 - label) * 4.0;
+        let plate =
+            crate::primitives::controls::tooltip_above_plate_raw(faces[h].name.clone(), &c.p);
+        let tag = div()
             .absolute()
             .left(px(at.0 - x0 - 100.0))
             .w(px(200.0))
-            .bottom(px(
-                bottom - y0 - (at.1 - y0 - size / 2.0) + 6.0 - (1.0 - label) * 4.0
-            ))
             .flex()
             .justify_center()
-            .opacity(label)
-            .child(crate::primitives::controls::tooltip_above_plate_raw(
-                faces[h].name.clone(),
-                &c.p,
-            ))
+            .opacity(label);
+        match opens {
+            Opens::Up => tag
+                .bottom(px(bottom - (at.1 - size / 2.0) + gap))
+                .child(plate),
+            Opens::Down => tag
+                .top(px(at.1 + size / 2.0 - y0 + gap))
+                .child(top::holed(plate)),
+        }
     });
     let hover_key = key.clone();
     let spin_key = key.clone();
     let root = div()
         .id("profile-wheel")
         .debug_selector(|| "profile-wheel".into())
-        .absolute()
-        .left(px(x0))
-        .top(px(y0))
         .w(px((x1 - x0).max(0.0)))
         .h(px(bottom - y0))
         .when(open, |this| {
@@ -773,7 +827,12 @@ pub fn wheel(
         })
         .children(tiles)
         .children(tag);
-    Some(deferred(root).with_priority(1).into_any_element())
+    Some(match opens {
+        Opens::Up => deferred(root.absolute().left(px(x0)).top(px(y0)))
+            .with_priority(1)
+            .into_any_element(),
+        Opens::Down => top::place(root, x0, y0),
+    })
 }
 
 #[cfg(test)]
@@ -823,6 +882,24 @@ mod tests {
         assert_eq!(home(12, 6, 3.0), 6.0);
         assert_eq!(home(12, 11, 3.0), 8.0);
         assert_eq!(home(12, 0, 2.0), 2.0);
+    }
+
+    #[test]
+    fn the_top_strip_wheel_hangs_below_the_pill_and_stays_in_the_window() {
+        let pill = (1180.0, 20.0);
+        let center = arc_center(pill.0, 1200.0, Opens::Down);
+        assert!(center < pill.0);
+        let middle = arc_slot(0.0, center, pill.1, 3.0, Opens::Down);
+        assert!((middle.y - (pill.1 + TOP_LIFT)).abs() < 1e-3);
+        for offset in [-4.6, -3.0, 3.0, 4.6] {
+            let end = arc_slot(offset, center, pill.1, 3.0, Opens::Down);
+            assert!(end.y > pill.1 && end.y < middle.y, "{offset}");
+            assert!(
+                end.x - TILE / 2.0 >= 0.0 && end.x + TILE / 2.0 <= 1200.0,
+                "{offset}"
+            );
+        }
+        assert_eq!(arc_center(140.0, 280.0, Opens::Up), 140.0);
     }
 
     fn open_wheel(now: Instant) -> Wheel {

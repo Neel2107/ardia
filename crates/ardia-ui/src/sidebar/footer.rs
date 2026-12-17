@@ -708,6 +708,7 @@ fn dots(c: &Chrome, side_room: f32, position: f32) -> AnyElement {
                 0.0
             },
             !reordering && !tab_dragging,
+            crate::sidebar::profile_wheel::Opens::Up,
         ))
         .into_any_element()
 }
