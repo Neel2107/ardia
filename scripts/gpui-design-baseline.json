@@ -5,9 +5,6 @@
   "raw-spacing": {},
   "literal-wash": {
     "crates/ardia-ui/src/bookmarks_bar/mod.rs": 1,
-    "crates/ardia-ui/src/content/split_empty.rs": 1,
-    "crates/ardia-ui/src/content/split_view.rs": 1,
-    "crates/ardia-ui/src/content/toolbar.rs": 1,
     "crates/ardia-ui/src/look.rs": 1,
     "crates/ardia-ui/src/onboarding/mock.rs": 2,
     "crates/ardia-ui/src/onboarding/parts.rs": 1,
@@ -29,12 +26,10 @@
     "crates/ardia-ui/src/site/parts.rs": 1,
     "crates/ardia-ui/src/site/prompts.rs": 1,
     "crates/ardia-ui/src/window/caption_buttons.rs": 1,
-    "crates/ardia-ui/src/window/chrome.rs": 2,
-    "crates/ardia-ui/src/window/page_overlays.rs": 5
+    "crates/ardia-ui/src/window/page_overlays.rs": 2
   },
   "restyled-primitive": {
     "crates/ardia-ui/src/bookmarks_bar/mod.rs": 3,
-    "crates/ardia-ui/src/content/toolbar.rs": 1,
     "crates/ardia-ui/src/omnibox/view.rs": 2,
     "crates/ardia-ui/src/sidebar/folders.rs": 2,
     "crates/ardia-ui/src/sidebar/tab_row.rs": 6,
@@ -44,10 +39,6 @@
     "crates/ardia-ui/src/sidebar/update_button.rs": 3
   },
   "hand-text-style": {
-    "crates/ardia-ui/src/content/auto_hide.rs": 1,
-    "crates/ardia-ui/src/content/split_empty.rs": 1,
-    "crates/ardia-ui/src/content/split_view.rs": 1,
-    "crates/ardia-ui/src/content/web_slot.rs": 1,
     "crates/ardia-ui/src/popovers/cast.rs": 2,
     "crates/ardia-ui/src/popovers/downloads.rs": 3,
     "crates/ardia-ui/src/popovers/panel.rs": 1,
@@ -56,10 +47,7 @@
     "crates/ardia-ui/src/sidebar/mod.rs": 1,
     "crates/ardia-ui/src/sidebar/tab_strip.rs": 2,
     "crates/ardia-ui/src/site/parts.rs": 6,
-    "crates/ardia-ui/src/site/prompts.rs": 6,
-    "crates/ardia-ui/src/window/capture/overlay.rs": 1,
-    "crates/ardia-ui/src/window/chrome.rs": 2,
-    "crates/ardia-ui/src/window/page_overlays.rs": 3
+    "crates/ardia-ui/src/site/prompts.rs": 6
   },
   "hand-text-pair": {
     "crates/ardia-ui/src/alert.rs": 1,
@@ -70,7 +58,6 @@
   },
   "hand-built-card-or-pill": {
     "crates/ardia-ui/src/bookmarks_bar/menus.rs": 1,
-    "crates/ardia-ui/src/content/toolbar.rs": 1,
     "crates/ardia-ui/src/icon_picker/mod.rs": 1,
     "crates/ardia-ui/src/import/steps.rs": 1,
     "crates/ardia-ui/src/onboarding/parts.rs": 1,

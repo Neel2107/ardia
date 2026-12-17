@@ -7,8 +7,8 @@ use ardia_state::{Action, BrowserState, TabId, WindowId};
 use ardia_theme::layout::panel;
 use ardia_theme::tokens::{radius, space};
 use gpui::{
-    AnyElement, App, ClickEvent, FontWeight, Hsla, IntoElement, ParentElement, ScrollDelta,
-    ScrollEvent, SharedString, Styled, TouchPhase, Window, div, prelude::*,
+    AnyElement, App, ClickEvent, Hsla, IntoElement, ParentElement, ScrollDelta, ScrollEvent,
+    SharedString, Styled, TouchPhase, Window, div, prelude::*,
 };
 
 use crate::content::load_fill::{LoadFill, LoadFrame};
@@ -83,8 +83,8 @@ pub fn control_line(caller: Option<&ControlCaller>) -> (String, String, String) 
     }
 }
 
-pub const CONTROL_HOLD: Duration = Duration::from_millis(3000);
-pub const CONTROL_PILL_MOTION: Duration = Duration::from_millis(150);
+pub const CONTROL_HOLD_TIMEOUT: Duration = Duration::from_millis(3000);
+pub const CONTROL_PILL_MOTION: Duration = crate::primitives::tokens::duration::BASE;
 pub const CONTROL_PILL_HEIGHT: f32 = 32.0;
 pub const CONTROL_PILL_BOTTOM: f32 = 12.0;
 pub const CONTROL_DOT: f32 = 20.0;
@@ -221,11 +221,11 @@ pub const STATUS_FLIP_BAND: f64 = 48.0;
 pub fn status_at_top(from_bottom: Option<f64>) -> bool {
     from_bottom.is_some_and(|distance| distance < STATUS_FLIP_BAND)
 }
-pub const STATUS_SHOW: Duration = Duration::from_millis(100);
-pub const STATUS_HIDE: Duration = Duration::from_millis(250);
-pub const STATUS_HIDE_DELAY: Duration = Duration::from_millis(180);
+pub const STATUS_SHOW: Duration = crate::primitives::tokens::duration::FAST;
+pub const STATUS_HIDE: Duration = crate::primitives::tokens::duration::SLOW;
+pub const STATUS_HIDE_DEBOUNCE: Duration = Duration::from_millis(180);
 pub const LOADING_SHOW_AFTER: Duration = crate::content::load_fill::LASTING_AFTER;
-pub const LOADING_LONG_SHOW: Duration = Duration::from_secs(10);
+pub const LOADING_LONG_DEADLINE: Duration = Duration::from_secs(10);
 pub const LOADING_GLOW_WIDTH: f32 = 280.0;
 pub const LOADING_GLOW_PAGE_SHARE: f32 = 0.8;
 pub const LOADING_GLOW_HEIGHT: f32 = 48.0;
@@ -262,7 +262,11 @@ pub fn window_colors(dark: bool) -> WindowColors {
             p.tooltip_text
                 .with_alpha(if dark { 217.0 } else { 199.0 } / 255.0),
         ),
-        frozen_wash: hsla(p.on_primary.with_alpha(if dark { 0.25 } else { 0.4 })),
+        frozen_wash: hsla(p.on_primary.with_alpha(if dark {
+            ardia_theme::tokens::opacity::MARKER
+        } else {
+            ardia_theme::tokens::opacity::DIMMED
+        })),
     }
 }
 
@@ -692,7 +696,7 @@ impl StatusPresence {
             }
             None if self.text.is_some() => {
                 if appear.target() > 0.0 {
-                    let hide_at = *self.hide_at.get_or_insert(now + STATUS_HIDE_DELAY);
+                    let hide_at = *self.hide_at.get_or_insert(now + STATUS_HIDE_DEBOUNCE);
                     if now >= hide_at {
                         appear.go(0.0, STATUS_HIDE, Curve::EaseInQuad, now);
                         self.hide_at = None;
@@ -739,7 +743,8 @@ impl LoadingPresence {
         if load.loading {
             let since = *self.loading_since.get_or_insert(now);
             if !self.long_counted
-                && now.saturating_duration_since(since) >= LOADING_LONG_SHOW + LOADING_SHOW_AFTER
+                && now.saturating_duration_since(since)
+                    >= LOADING_LONG_DEADLINE + LOADING_SHOW_AFTER
             {
                 self.long_counted = true;
                 ardia_telemetry::counts::count("loading_pill_long_shows");
@@ -798,7 +803,7 @@ impl ControlPresence {
         let ran = self.seen_runs.is_some_and(|seen| seen != control.runs);
         self.seen_runs = Some(control.runs);
         if control.connected || ran {
-            self.hide_at = (!control.connected).then_some(now + CONTROL_HOLD);
+            self.hide_at = (!control.connected).then_some(now + CONTROL_HOLD_TIMEOUT);
             self.live = true;
             let keep_caller = self
                 .shown
@@ -810,7 +815,7 @@ impl ControlPresence {
                 ..control.clone()
             });
         } else if self.live {
-            let hide_at = *self.hide_at.get_or_insert(now + CONTROL_HOLD);
+            let hide_at = *self.hide_at.get_or_insert(now + CONTROL_HOLD_TIMEOUT);
             if now >= hide_at {
                 self.live = false;
                 self.hide_at = None;
@@ -1274,10 +1279,9 @@ fn crashed_page(c: &Chrome, page: Rect, tab: &TabId) -> AnyElement {
             .child(icon(Icon::Warning, 30.0, p.text_secondary)),
     )
     .child(
-        div()
+        crate::primitives::tokens::typography::TextRole::Heading
+            .apply(div())
             .mb(px(space::S))
-            .text_size(px(crate::primitives::tokens::type_size::large()))
-            .font_weight(FontWeight::SEMIBOLD)
             .text_color(p.text)
             .child(crate::i18n::t("This tab needs to reload")),
     )
@@ -1347,14 +1351,13 @@ fn handoff_card(c: &Chrome, page: Rect, tab: &TabId, card: &HandoffCard) -> AnyE
                 .gap(px(space::S))
                 .child(icon(Icon::Shield, 14.0, p.text_secondary))
                 .child(
-                    div()
+                    crate::primitives::tokens::typography::TextRole::Title
+                        .apply(div())
                         .debug_selector(|| "handoff-site".into())
                         .min_w_0()
                         .overflow_hidden()
                         .whitespace_nowrap()
                         .text_ellipsis()
-                        .text_size(px(crate::primitives::tokens::type_size::title()))
-                        .font_weight(FontWeight::SEMIBOLD)
                         .text_color(p.text)
                         .child(SharedString::from(format!("Your turn in {}", card.site))),
                 ),
@@ -1497,7 +1500,7 @@ fn agent_edge(c: &Chrome, page: Rect) -> AnyElement {
                 .absolute()
                 .inset_0()
                 .border(px(AGENT_EDGE))
-                .border_color(c.p.accent.opacity(0.45)),
+                .border_color(c.p.accent.opacity(ardia_theme::tokens::agent::RING_ALPHA)),
             c,
         ))
         .child(edge_hole().top_0().left_0().w_full().h(px(AGENT_EDGE)))
@@ -1526,7 +1529,10 @@ fn agent_cursor(c: &Chrome, page: Rect, point: (i32, i32)) -> AnyElement {
             .rounded_full()
             .border(px(AGENT_EDGE))
             .border_color(c.p.accent)
-            .bg(c.p.accent.opacity(0.25)),
+            .bg(c
+                .p
+                .accent
+                .opacity(ardia_theme::tokens::agent::CURSOR_FILL_ALPHA)),
         AGENT_CURSOR / 2.0,
     )
     .into_any_element()
@@ -1550,9 +1556,8 @@ fn unresponsive_dialog(c: &Chrome, page: Rect, tab: &TabId) -> AnyElement {
                 .flex()
                 .flex_col()
                 .child(
-                    div()
-                        .text_size(px(crate::primitives::tokens::type_size::title()))
-                        .font_weight(FontWeight::SEMIBOLD)
+                    crate::primitives::tokens::typography::TextRole::Title
+                        .apply(div())
                         .text_color(p.text)
                         .child(crate::i18n::t("Page Unresponsive")),
                 )
@@ -1965,7 +1970,7 @@ mod tests {
         let gone = start + Duration::from_secs(1);
         assert!(status.sync(None, None, false, gone));
         assert_eq!(status.opacity(gone), 1.0);
-        let fading = gone + STATUS_HIDE_DELAY;
+        let fading = gone + STATUS_HIDE_DEBOUNCE;
         status.sync(None, None, false, fading);
         assert!(status.opacity(fading + STATUS_HIDE / 2) < 1.0);
         let done = fading + STATUS_HIDE;
@@ -2164,7 +2169,11 @@ mod tests {
         pill.sync(&off, false, start + Duration::from_secs(1));
         assert!(pill.live);
         assert_eq!(pill.shown.as_ref().map(|s| s.connected), Some(false));
-        pill.sync(&off, false, start + Duration::from_secs(1) + CONTROL_HOLD);
+        pill.sync(
+            &off,
+            false,
+            start + Duration::from_secs(1) + CONTROL_HOLD_TIMEOUT,
+        );
         assert!(!pill.live);
         assert_eq!(
             pill.shown

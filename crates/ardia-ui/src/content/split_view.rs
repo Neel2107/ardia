@@ -10,9 +10,9 @@ use ardia_state::splits::{SplitSide, SplitSlot, SplitView};
 use ardia_state::windows::BrowserWindow;
 use ardia_state::{Action, BrowserState, SplitId, TabId};
 use gpui::{
-    AnyElement, App, CursorStyle, DispatchPhase, DragMoveEvent, FontWeight, Hsla, IntoElement,
-    MouseButton, MouseDownEvent, MouseUpEvent, ParentElement, RenderOnce, SharedString, Styled,
-    Window, div, prelude::*,
+    AnyElement, App, CursorStyle, DispatchPhase, DragMoveEvent, Hsla, IntoElement, MouseButton,
+    MouseDownEvent, MouseUpEvent, ParentElement, RenderOnce, SharedString, Styled, Window, div,
+    prelude::*,
 };
 
 pub use crate::content::held_viewport::{
@@ -31,8 +31,6 @@ pub const MIN_PANE_POINTS: f32 = 220.0;
 pub const HANDLE_SLOP: f32 = 2.0;
 pub const HANDLE_THICKNESS: f32 = 4.0;
 pub const HANDLE_LENGTH: f32 = 36.0;
-pub const HANDLE_HOVER_OPACITY: f32 = 0.32;
-pub const HANDLE_DRAG_OPACITY: f32 = 0.55;
 pub const FOCUS_RING_WIDTH: f32 = 2.0;
 pub const FOCUS_RING_GAP: f32 = 1.0;
 pub const SEPARATOR_THICKNESS: f32 = 1.0;
@@ -523,7 +521,7 @@ pub const EDGE_BAND_MAX: f32 = 180.0;
 pub const HELD_SLACK: f32 = 16.0;
 pub const DROP_PREVIEW_INSET: f32 = ardia_theme::tokens::space::S;
 pub const DROP_PREVIEW_RADIUS: f32 = ardia_theme::tokens::radius::PANEL;
-pub const DROP_PREVIEW_FADE: Duration = Duration::from_millis(100);
+pub const DROP_PREVIEW_FADE: Duration = crate::primitives::tokens::duration::FAST;
 
 fn edge_band(length: f32) -> f32 {
     (length * EDGE_BAND_SHARE)
@@ -1232,7 +1230,8 @@ pub fn drop_preview(rect: Rect, side: PaneDropSide, stacked: bool) -> gpui::Stat
         })
         .border(px(1.5))
         .border_color(
-            crate::primitives::theme_bridge::hsla(ardia_theme::tokens::SPECULAR).opacity(0.85),
+            crate::primitives::theme_bridge::hsla(ardia_theme::tokens::SPECULAR)
+                .opacity(crate::primitives::tokens::opacity::NEAR_OPAQUE),
         )
         .shadow(crate::window::page_overlays::hud_shadows(true))
         .flex()
@@ -1254,12 +1253,11 @@ pub fn drop_preview(rect: Rect, side: PaneDropSide, stacked: bool) -> gpui::Stat
         )
         .when(labelled, |this| {
             this.child(
-                div()
+                crate::primitives::tokens::typography::TextRole::Label
+                    .apply(div())
                     .ml(px(space::S))
                     .min_w_0()
                     .truncate()
-                    .text_size(px(crate::primitives::tokens::type_size::body()))
-                    .font_weight(FontWeight::SEMIBOLD)
                     .text_color(crate::primitives::theme_bridge::hsla(
                         ardia_theme::tokens::SPECULAR,
                     ))

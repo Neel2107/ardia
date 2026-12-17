@@ -105,23 +105,24 @@ pub fn inline_incognito_pill(c: &Chrome, ink: ToolbarInk) -> AnyElement {
         .a11y(crate::primitives::a11y::Role::Group, "Incognito")
         .debug_selector(|| "url-incognito".into())
         .flex_none()
-        .h(px(20.))
-        .px(px(space::M))
-        .mr(px(space::XS))
-        .rounded_full()
-        .bg(c.p.toolbar_hover)
         .flex()
-        .items_center()
-        .gap(px(space::XS))
-        .text_size(px(crate::primitives::tokens::type_size::small()))
-        .text_color(ink.secondary)
+        .mr(px(space::XS))
         .tooltip(crate::primitives::controls::tooltip(
             "Incognito".into(),
             c.p,
         ))
-        .child(icon(Icon::Incognito, 12., ink.secondary))
-        .child(crate::i18n::t("Incognito"))
+        .child(incognito_badge(c, ink.secondary))
         .into_any_element()
+}
+
+fn incognito_badge(c: &Chrome, ink: Hsla) -> crate::primitives::controls::Badge {
+    crate::primitives::controls::Badge::new(crate::i18n::t("Incognito"), c.p)
+        .size(crate::primitives::controls::BadgeSize::L)
+        .tone(crate::primitives::controls::BadgeTone::Custom {
+            fill: c.p.toolbar_hover,
+            ink,
+        })
+        .icon(Icon::Incognito)
 }
 
 pub fn floating_incognito_overlay(c: &Chrome, card: Rect) -> Option<AnyElement> {
@@ -143,22 +144,15 @@ pub fn floating_incognito_overlay(c: &Chrome, card: Rect) -> Option<AnyElement> 
             .absolute()
             .top(px(card.y + c.layout.toolbar + 8.0))
             .right(px(right_inset))
-            .h(px(22.))
-            .px(px(space::M))
-            .rounded_full()
-            .bg(c.p.toolbar_hover)
             .flex()
-            .items_center()
-            .gap(px(space::XS))
-            .text_size(px(crate::primitives::tokens::type_size::small()))
-            .text_color(c.p.text_secondary)
             .tooltip(crate::primitives::controls::tooltip(
                 "Incognito".into(),
                 c.p,
             ))
-            .child(crate::content::web_slot::page_hole(11.))
-            .child(icon(Icon::Incognito, 12., c.p.text_secondary))
-            .child(crate::i18n::t("Incognito"))
+            .child(crate::content::web_slot::page_hole(
+                incognito_badge(c, c.p.text_secondary).corner(),
+            ))
+            .child(incognito_badge(c, c.p.text_secondary))
             .into_any_element(),
     )
 }
@@ -781,7 +775,7 @@ fn field_text(c: &Chrome, ink: &ToolbarInk, tab: &Tab, hovered: bool) -> AnyElem
                     .min_w_0()
                     .truncate()
                     .text_color(if c.look.glass {
-                        ink.text.opacity(0.78)
+                        ink.text.opacity(crate::primitives::tokens::opacity::STRONG)
                     } else {
                         ink.secondary
                     })
@@ -816,7 +810,7 @@ pub fn dark_site_glass(ink: &ToolbarInk) -> bool {
 
 mod address_glass;
 use crate::primitives::tokens::space;
-use address_glass::address_glass;
+use address_glass::address_face;
 
 pub fn glass_lit(ink: &ToolbarInk, look: &crate::look::Look) -> Hsla {
     let lift = crate::primitives::theme_bridge::hsla(crate::primitives::glass::painted_glass_lift(
@@ -1053,15 +1047,10 @@ fn address(
         })
         .when(custom, |el| el.flex_1().min_w_0().w_full())
         .h(px(row.field))
-        .pr(px(FIELD_TRAILING_INSET))
-        .rounded(px(row.field_radius))
         .flex()
         .items_center()
         .cursor_pointer()
-        .when(hovered && !c.look.glass, |this| this.bg(ink.pill))
-        .when(c.look.glass, |this| {
-            this.child(address_glass(ink, c.look, row.field_radius, hovered))
-        })
+        .child(address_face(ink, c.look, row.field_radius, hovered))
         .on_hover(move |hovered, window, cx| emit.send(Msg::UrlHover(*hovered), window, cx))
         .map(|field| {
             let open = send_all(c.emit, focus_first(Msg::OPEN_COMMAND_BAR));
@@ -1099,6 +1088,7 @@ fn address(
             div()
                 .id("url-field-buttons")
                 .flex_none()
+                .mr(px(FIELD_TRAILING_INSET))
                 .flex()
                 .items_center()
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -1564,9 +1554,8 @@ pub fn field_load_color_on(c: &Chrome, backdrop: Hsla) -> Hsla {
     crate::content::load_color::legible_on(field_load_color(c), backdrop)
 }
 
-pub const DIM: f32 = 0.5;
-pub const DIM_MOTION: std::time::Duration = std::time::Duration::from_millis(150);
-pub const BAND_MOTION: std::time::Duration = std::time::Duration::from_millis(150);
+pub const DIM_MOTION: std::time::Duration = crate::primitives::tokens::duration::BASE;
+pub const BAND_MOTION: std::time::Duration = crate::primitives::tokens::duration::BASE;
 
 #[derive(Clone, Copy)]
 struct Eased {
@@ -1612,7 +1601,7 @@ impl gpui::RenderOnce for Band {
             };
             if want != eased.to {
                 let t = eased.start.map_or(1.0, |start| {
-                    crate::content::load_fill::ease_enter(
+                    crate::primitives::tokens::ease::out_cubic(
                         now.saturating_duration_since(start).as_secs_f32()
                             / BAND_MOTION.as_secs_f32(),
                     )
@@ -1629,7 +1618,7 @@ impl gpui::RenderOnce for Band {
                         mix(
                             eased.from,
                             eased.to,
-                            crate::content::load_fill::ease_enter(t),
+                            crate::primitives::tokens::ease::out_cubic(t),
                         ),
                         true,
                     )
@@ -1664,7 +1653,11 @@ impl gpui::RenderOnce for Dimmed {
     fn render(self, window: &mut gpui::Window, cx: &mut gpui::App) -> impl IntoElement {
         let now = motion_clock::now();
         let reduce = cx.reduce_motion();
-        let target = if self.focused { 1.0 } else { DIM };
+        let target = if self.focused {
+            1.0
+        } else {
+            crate::primitives::tokens::opacity::HALF
+        };
         let state = window.use_keyed_state(self.key, cx, |_, _| {
             (target, target, None::<std::time::Instant>)
         });
@@ -1673,7 +1666,7 @@ impl gpui::RenderOnce for Dimmed {
                 Some(at) => {
                     let t =
                         now.saturating_duration_since(at).as_secs_f32() / DIM_MOTION.as_secs_f32();
-                    from + (to - from) * crate::content::load_fill::ease_enter(t)
+                    from + (to - from) * crate::primitives::tokens::ease::out_cubic(t)
                 }
                 None => to,
             };

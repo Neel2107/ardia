@@ -13,8 +13,6 @@ no-literal-shadow crates/ardia-ui/src/onboarding/preview/desktop.rs 2 S4 moves t
 no-literal-shadow crates/ardia-ui/src/onboarding/preview/desktop/surface.rs 2 S4 moves the onboarding illustration shadows onto named shadow levels
 no-literal-shadow crates/ardia-ui/src/sidebar/pinned_grid.rs 2 S3b moves these onto shadows(&shadow::LEVEL, dark) or a named level such as shadow::INSET_RING from S0
 no-literal-shadow crates/ardia-ui/src/sidebar/pinned_split.rs 2 S3b moves these onto shadows(&shadow::LEVEL, dark) or a named level such as shadow::INSET_RING from S0
-no-local-easing crates/ardia-ui/src/content/load_fill.rs 2 S6 moves these onto the ardia_theme::motion curves and bezier constants added by S0
-no-local-easing crates/ardia-ui/src/content/peek_motion.rs 1 S6 moves these onto the ardia_theme::motion curves and bezier constants added by S0
 no-local-easing crates/ardia-ui/src/onboarding/intro_window.rs 3 S4 moves these onto the ardia_theme::motion curves and bezier constants added by S0
 no-local-easing crates/ardia-ui/src/onboarding/mock.rs 1 S4 moves these onto the ardia_theme::motion curves and bezier constants added by S0
 no-local-easing crates/ardia-ui/src/onboarding/mod.rs 2 S4 moves these onto the ardia_theme::motion curves and bezier constants added by S0
@@ -22,9 +20,6 @@ no-local-easing crates/ardia-ui/src/onboarding/overlay_motion.rs 2 S4 moves thes
 no-local-easing crates/ardia-ui/src/onboarding/tour.rs 2 S4 moves these onto the ardia_theme::motion curves and bezier constants added by S0
 no-local-easing crates/ardia-ui/src/popovers/toast_motion.rs 3 S8a moves these onto the ardia_theme::motion curves and bezier constants added by S0
 no-raw-alpha-const crates/ardia-ui/src/bookmarks_bar/fit.rs 1 S8a moves these onto the opacity scale and wash roles added by S0
-no-raw-alpha-const crates/ardia-ui/src/content/drag_card.rs 1 S6 moves these onto the opacity scale and wash roles added by S0
-no-raw-alpha-const crates/ardia-ui/src/content/split_view.rs 2 S6 moves these onto the opacity scale and wash roles added by S0
-no-raw-alpha-const crates/ardia-ui/src/content/toolbar.rs 1 S6 moves these onto the opacity scale and wash roles added by S0
 no-raw-alpha-const crates/ardia-ui/src/onboarding/parts.rs 1 S4 moves these onto the opacity scale and wash roles added by S0
 no-raw-alpha-const crates/ardia-ui/src/onboarding/plugins_step.rs 1 S4 moves these onto the opacity scale and wash roles added by S0
 no-raw-alpha-const crates/ardia-ui/src/popovers/toast_motion.rs 1 S8a moves these onto the opacity scale and wash roles added by S0
@@ -36,20 +31,10 @@ no-raw-alpha-const crates/ardia-ui/src/sidebar/pinned_grid.rs 1 S3b moves these 
 no-raw-alpha-const crates/ardia-ui/src/sidebar/row_look.rs 3 S3a moves these onto the opacity scale and wash roles added by S0
 no-raw-alpha-const crates/ardia-ui/src/sidebar/strip_layout.rs 2 S3b moves these onto the opacity scale and wash roles added by S0
 no-raw-alpha-const crates/ardia-ui/src/site/parts.rs 1 S8b moves these onto the opacity scale and wash roles added by S0
-no-raw-alpha-const crates/ardia-ui/src/window/capture/overlay.rs 1 S6 moves these onto the opacity scale and wash roles added by S0
 no-raw-duration crates/ardia-ui/src/bookmarks_bar/fit.rs 5 S8a moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/bookmarks_bar/menus.rs 1 S8a moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/content/auto_hide.rs 3 S6 moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/content/drag_card.rs 2 S6 moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/content/find_bar.rs 1 S6 moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/content/load_fill.rs 7 S6 moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/content/nav_buttons.rs 5 S6 moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/content/pane_drag.rs 1 S6 moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/content/split_view.rs 1 S6 moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/content/toolbar.rs 2 S6 moves these onto the ardia_theme::motion::duration scale added by S0
+no-raw-duration crates/ardia-ui/src/content/drag_card.rs 1 CARD_MORPH is the Dia-measured 60 ms pill-to-card morph (spec/dia-spec.md, pinned by the_pill_holds_thirty_ms_then_grows_into_the_card_in_sixty), off the duration scale
 no-raw-duration crates/ardia-ui/src/icon_picker/mod.rs 1 S8a moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/little_ardia/gestures.rs 1 S6 moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/little_ardia/mod.rs 1 S6 moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/media/marquee.rs 1 S7 moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/media/share.rs 1 S7 moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/omnibox/pulse.rs 1 S8a moves these onto the ardia_theme::motion::duration scale added by S0
@@ -88,26 +73,11 @@ no-raw-duration crates/ardia-ui/src/sidebar/tab_badge_motion.rs 2 S3b moves thes
 no-raw-duration crates/ardia-ui/src/sidebar/tab_strip.rs 3 S3b moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/sidebar/tab_switcher.rs 1 S1 moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/sidebar/update_button.rs 1 S3b moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/window/browser_window.rs 3 S6 moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/window/browser_window/switch_redraw.rs 1 S6 moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/window/capture/blocks.rs 1 S6 moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/window/full_screen_restore.rs 2 S6 moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/window/hover_hold.rs 1 S6 moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/window/motion.rs 1 S6 moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/window/new_tab_linger.rs 2 S6 moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/window/ntp_reveal.rs 1 S6 moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/window/page_full_screen.rs 4 S6 moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/window/page_overlays.rs 6 S6 moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/window/parts.rs 1 S6 moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/window/saved_frame.rs 1 S6 moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/window/swipe_overlay.rs 2 S6 moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/window/switch_hold.rs 2 S6 moves these onto the ardia_theme::motion::duration scale added by S0
-no-restyle-shell crates/ardia-ui/src/content/toolbar.rs 1 the URL field is a Dia-measured PushButton::target with its own pill; it moves onto read_only_field(.., ReadOnlyFace::Boxed, ..) (file under active edit elsewhere)
+no-raw-duration crates/ardia-ui/src/window/switch_hold.rs 2 SWITCH_HOLD_MAX and SWITCH_ACTIVATE_AFTER are tab-switch timeouts, not motion; ardia-app (webkit/page.rs, reconcile.rs) imports them, so the *_TIMEOUT rename waits for a change that may edit ardia-app
 no-restyle-shell crates/ardia-ui/src/sidebar/update_button.rs 1 the update pill moves onto PushButton::tinted with PushTint and tinted_label (file under active edit elsewhere)
 no-restyle-shell crates/ardia-ui/src/sidebar/tab_switcher/deck.rs 1 the switcher deck card is a PushButton::on_press carrying its rounded plate; it waits for a switcher card component built from tokens
 no-restyle-shell crates/ardia-ui/src/sidebar/tab_switcher.rs 1 the switcher list row is a PushButton::on_press with its own corner, inset and focus fill; it moves onto ListRow
 no-restyle-shell crates/ardia-ui/src/pages/components/glass.rs 2 the glass gallery builds control-glass samples on PushButton::surface to show the merge; they move onto a glass control variant
-no-local-control crates/ardia-ui/src/content/toolbar/pane.rs 1 the lock-warning badge is a closure-built clickable; it moves onto IconButton::new(..).size(..) (file under active edit elsewhere)
 no-local-control crates/ardia-ui/src/onboarding/parts.rs 2 option_radio and role_tile build radio and tile choices from option_panel; they move onto ChoiceCard::ink(ChoiceInk) (file under active edit elsewhere)
 no-local-control crates/ardia-ui/src/sidebar/pinned_grid.rs 1 folder_face is a drag-surface face helper the pinned grid paints itself; the rule stays clean only with this hold (file under active edit elsewhere)
 no-local-control crates/ardia-ui/src/pages/components/sidebar.rs 1 the gallery shows pinned_grid::tile_face, a drag-surface face helper; the rule stays clean only with this hold

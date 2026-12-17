@@ -10,8 +10,8 @@ use ardia_state::windows::CommandBarPlacementState;
 use ardia_state::{Action, BrowserState, TabId};
 use ardia_theme::FieldSurface;
 use gpui::{
-    AnyElement, Context, FontWeight, Hsla, IntoElement, MouseButton, ParentElement, SharedString,
-    Styled, Subscription, Window, div, prelude::*,
+    AnyElement, Context, Hsla, IntoElement, MouseButton, ParentElement, SharedString, Styled,
+    Subscription, Window, div, prelude::*,
 };
 
 use crate::content::toolbar::empty_pane_height;
@@ -102,11 +102,12 @@ pub fn empty_state_fill(dark: bool) -> Hsla {
             r: 34.0 / 255.0,
             g: 32.0 / 255.0,
             b: 33.0 / 255.0,
-            a: 0.92,
+            a: crate::primitives::tokens::opacity::NEAR_OPAQUE,
         }
         .into()
     } else {
-        crate::primitives::theme_bridge::hsla(ardia_theme::tokens::SPECULAR).opacity(0.92)
+        crate::primitives::theme_bridge::hsla(ardia_theme::tokens::SPECULAR)
+            .opacity(crate::primitives::tokens::opacity::NEAR_OPAQUE)
     }
 }
 
@@ -770,12 +771,11 @@ pub fn split_empty_state(
                 .flex()
                 .flex_col()
                 .child(
-                    div()
+                    crate::primitives::tokens::typography::TextRole::Label
+                        .apply(div())
                         .px(px(space::XL))
                         .pt(px(space::XS))
                         .pb(px(space::ML))
-                        .text_size(px(crate::primitives::tokens::type_size::body()))
-                        .font_weight(FontWeight::SEMIBOLD)
                         .child(TITLE),
                 )
                 .child(search)

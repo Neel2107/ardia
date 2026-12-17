@@ -224,7 +224,8 @@ impl Render for TabDragGhost {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let p = &self.drag.p;
         let corner = ardia_theme::tokens::radius::chrome();
-        div()
+        crate::primitives::tokens::typography::TextRole::BodyEmphasis
+            .apply(div())
             .relative()
             .w(px(200.))
             .h(px(ardia_theme::layout::sidebar::ROW_HEIGHT))
@@ -236,8 +237,6 @@ impl Render for TabDragGhost {
             .flex()
             .items_center()
             .gap(px(ardia_theme::layout::sidebar::DIA_ROW_TITLE_GAP))
-            .text_size(px(crate::primitives::tokens::type_size::body()))
-            .font_weight(FontWeight::MEDIUM)
             .text_color(p.text)
             .when_some(self.drag.container, |d, mark| {
                 d.child(crate::sidebar::row_look::container_wash_inside_border(
@@ -341,12 +340,13 @@ impl TabHoverCard {
         let p = &self.p;
         let title_size = crate::primitives::tokens::type_size::body();
         let address = if p.glass {
-            p.text.opacity(0.84)
+            p.text
+                .opacity(crate::primitives::tokens::opacity::NEAR_OPAQUE)
         } else {
             p.text_secondary
         };
         let detail = if p.glass {
-            p.text.opacity(0.76)
+            p.text.opacity(crate::primitives::tokens::opacity::STRONG)
         } else {
             p.text_tertiary
         };
@@ -387,10 +387,9 @@ impl TabHoverCard {
             )
             .when(!self.address.is_empty(), |this| {
                 this.child(
-                    div()
+                    crate::primitives::tokens::typography::TextRole::Caption
+                        .apply(div())
                         .mt(px(SPACE_XS))
-                        .text_size(px(crate::primitives::tokens::type_size::caption()))
-                        .line_height(px(crate::primitives::tokens::line_height::caption()))
                         .text_color(address)
                         .when(full_url, |d| d.line_clamp(2))
                         .when(!full_url, |d| d.truncate())
