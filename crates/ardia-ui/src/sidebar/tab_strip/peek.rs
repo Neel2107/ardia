@@ -27,6 +27,7 @@ pub struct PeekState {
     pub from: f32,
     pub leave_by_drag: bool,
     pub disarmed: bool,
+    pub drawn: f32,
 }
 
 impl PeekState {
@@ -224,25 +225,32 @@ pub fn peek_reveal(
     reduce_motion: bool,
     now: std::time::Instant,
 ) -> PeekReveal {
-    if !shown {
-        return PeekReveal::default();
-    }
     with_peek(window, |p| {
-        p.tick(now);
-        if reduce_motion {
+        let reveal = if !shown {
+            PeekReveal::default()
+        } else if reduce_motion {
+            p.tick(now);
             PeekReveal {
                 slide: p.target(),
                 running: p.leave_at.is_some(),
                 sliding: false,
             }
         } else {
+            p.tick(now);
             PeekReveal {
                 slide: p.value(now),
                 running: p.running(now),
                 sliding: p.sliding(now),
             }
-        }
+        };
+        p.drawn = reveal.slide;
+        reveal
     })
+}
+
+pub fn peek_drop(window: &WindowId, layout: &ChromeLayout) -> f32 {
+    let slide = with_peek(window, |p| p.drawn);
+    (layout.strip_cover(slide) - layout.card.y).max(0.0)
 }
 
 pub fn uncovered_above(
@@ -263,7 +271,7 @@ pub fn uncovered_above(
             div()
                 .absolute()
                 .left(px(-rect.x))
-                .top(px(-rect.y))
+                .top(px(layout.strip_tuck(cover) - rect.y))
                 .size_full()
                 .child(strip),
         )
@@ -283,7 +291,7 @@ pub fn strip_band(layout: &ChromeLayout, cover: f32) -> Option<TabStripSpec> {
     let rect = layout.strip.or_else(|| {
         (cover > layout.card.y).then(|| crate::window::layout::strip_rect(layout.width))
     })?;
-    let sink = layout.selected_sink(cover);
+    let sink = layout.tuck_share(cover);
     Some(TabStripSpec { rect, sink })
 }
 

@@ -26,9 +26,9 @@ use crate::window::chrome::{Chrome, TabDrag};
 use crate::window::layout::Rect;
 
 mod motion;
-pub use motion::{DROP_PREVIEW_FADE, LandingPresence};
 #[cfg(test)]
 pub(crate) use motion::moving as split_moving;
+pub use motion::{DROP_PREVIEW_FADE, LandingPresence};
 pub(crate) use motion::{animates, note_whole, settle};
 
 pub const MIN_PANE: f64 = 0.12;
@@ -1549,7 +1549,8 @@ pub fn split_view(
         )
         .when_some(active_rect, |this, rect| {
             let pane = card_panes(vec![(TabId::new(""), rect)], toolbar)[0].1;
-            let pane = Rect::new(pane.x, pane.y - toolbar, pane.w, pane.h);
+            let drop = crate::sidebar::tab_strip::peek_drop(&c.window.id, c.layout);
+            let pane = Rect::new(pane.x, pane.y - toolbar + drop, pane.w, pane.h - drop);
             let ring_box = Rect::new(
                 pane.x - outset,
                 pane.y - outset,

@@ -60,7 +60,17 @@ fn step(browser: &Browser, cx: &mut TestAppContext, selector: &'static str) -> S
 }
 
 fn strip_browser(cx: &mut TestAppContext) -> (Browser, &'static str) {
+    strip_browser_framed(cx, None)
+}
+
+fn strip_browser_framed(cx: &mut TestAppContext, frame: Option<u8>) -> (Browser, &'static str) {
     let browser = Browser::open(cx);
+    if let Some(frame) = frame {
+        browser.patch(
+            cx,
+            ardia_state::settings::SettingsPatch::new().set("pageFrame", frame),
+        );
+    }
     browser.set_tab_layout(cx, TabLayout::Top);
     browser.new_tab(cx, "https://one.test/");
     let active = browser.new_tab(cx, "https://two.test/");
@@ -78,8 +88,14 @@ fn rising(values: &[f32]) -> bool {
 
 #[gpui::test]
 fn the_top_strip_holds_still_while_the_card_uncovers_and_covers_it(cx: &mut TestAppContext) {
+    for frame in [0, 9, 12] {
+        strip_holds_still_under_a_frame_of(cx, frame);
+    }
+}
+
+fn strip_holds_still_under_a_frame_of(cx: &mut TestAppContext, frame: u8) {
     let _clock = SteppedClock::start();
-    let (browser, selector) = strip_browser(cx);
+    let (browser, selector) = strip_browser_framed(cx, Some(frame));
     let rest = browser
         .bounds(cx, selector)
         .expect("the selected tab is drawn");
@@ -99,10 +115,14 @@ fn the_top_strip_holds_still_while_the_card_uncovers_and_covers_it(cx: &mut Test
         for (at, step) in steps.iter().enumerate() {
             if step.layout.strip.is_some() {
                 sinks.extend(step.body.map(|body| f32::from(body.top() - body_rest)));
+                let tuck = step.layout.strip_tuck(step.layout.card.y);
                 assert_eq!(
                     step.tab,
-                    Some(rest),
-                    "hiding={hiding} frame {at}: the selected tab moved under the card"
+                    Some(gpui::Bounds {
+                        origin: rest.origin + gpui::point(gpui::px(0.0), gpui::px(tuck)),
+                        ..rest
+                    }),
+                    "frame {frame} hiding={hiding} frame {at}: the selected tab moved other than tucking {tuck} under the card"
                 );
                 assert_eq!(
                     step.layout.controls,
@@ -120,6 +140,13 @@ fn the_top_strip_holds_still_while_the_card_uncovers_and_covers_it(cx: &mut Test
                     inks.push(step.strip_ink);
                 }
                 if above_rest <= 1.0 {
+                    let highest = step.tab.map_or(0.0, |tab| f32::from(tab.top()))
+                        + crate::sidebar::strip_layout::STRIP_ITEMS_TOP;
+                    assert!(
+                        highest >= step.layout.frame.inset - 0.5,
+                        "frame {frame} hiding={hiding} frame {at}: the tabs' tops stay above the card's landing line at {highest} over {}",
+                        step.layout.frame.inset
+                    );
                     assert!(
                         step.strip_ink <= 0.2,
                         "hiding={hiding} frame {at}: the tops of the tabs peek out above the landed card at {}",
