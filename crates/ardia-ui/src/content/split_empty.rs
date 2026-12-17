@@ -572,62 +572,56 @@ fn row(c: &Chrome, spec: RowSpec) -> AnyElement {
         press,
     } = spec;
     let p = c.p;
-    let (hover_fill, pressed_fill) = (p.row_hover, p.row_selected);
     let hover_emit = c.emit.clone();
-    let row = crate::primitives::list::ListRow::surface(
+    crate::primitives::list::ListRow::highlight_surface(
         id.clone(),
         label.clone(),
-        ardia_theme::tokens::radius::control(),
+        highlighted,
+        hover.is_none(),
+        p,
         c.emit.click(press),
-    );
-    row.debug_selector(move || id.to_string())
-        .h(px(SPLIT_ROW_HEIGHT))
-        .mx(px(space::S))
-        .px(px(space::ML))
-        .gap(px(space::M))
-        .when(highlighted, |this| this.bg(hover_fill))
-        .when(hover.is_none(), |this| {
-            this.hover(move |s| s.bg(hover_fill))
+    )
+    .debug_selector(move || id.to_string())
+    .h(px(SPLIT_ROW_HEIGHT))
+    .mx(px(space::S))
+    .when_some(hover, |this, msg| {
+        this.on_hover(move |hovered, window, cx| {
+            if *hovered {
+                hover_emit.send(msg.clone(), window, cx);
+            }
         })
-        .active(move |s| s.bg(pressed_fill))
-        .when_some(hover, |this, msg| {
-            this.on_hover(move |hovered, window, cx| {
-                if *hovered {
-                    hover_emit.send(msg.clone(), window, cx);
-                }
-            })
-        })
-        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-        .child(leading)
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .flex()
-                .items_center()
-                .overflow_hidden()
-                .whitespace_nowrap()
-                .text_size(px(crate::primitives::tokens::type_size::body()))
-                .child(
+    })
+    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+    .child(leading)
+    .child(
+        div()
+            .flex_1()
+            .min_w_0()
+            .flex()
+            .items_center()
+            .overflow_hidden()
+            .whitespace_nowrap()
+            .text_size(px(crate::primitives::tokens::type_size::body()))
+            .child(
+                div()
+                    .flex_none()
+                    .max_w_full()
+                    .truncate()
+                    .text_color(if secondary { p.text_secondary } else { p.text })
+                    .child(label),
+            )
+            .when_some(detail, |this, detail| {
+                this.child(
                     div()
-                        .flex_none()
-                        .max_w_full()
+                        .flex_1()
+                        .min_w_0()
                         .truncate()
-                        .text_color(if secondary { p.text_secondary } else { p.text })
-                        .child(label),
+                        .text_color(p.text_tertiary)
+                        .child(format!("\u{a0}\u{a0}{detail}")),
                 )
-                .when_some(detail, |this, detail| {
-                    this.child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .truncate()
-                            .text_color(p.text_tertiary)
-                            .child(format!("\u{a0}\u{a0}{detail}")),
-                    )
-                }),
-        )
-        .into_any_element()
+            }),
+    )
+    .into_any_element()
 }
 
 fn glyph_box(glyph: Icon, size: f32, tint: Hsla) -> AnyElement {
