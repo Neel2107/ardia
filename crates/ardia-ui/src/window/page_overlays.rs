@@ -194,12 +194,6 @@ pub enum PaneOverlayMsg {
         tab: TabId,
         id: String,
     },
-    Pager {
-        phase: TouchPhase,
-        dx: f32,
-        dy: f32,
-        precise: bool,
-    },
     Swipe {
         surface: SwipeSurface,
         phase: TouchPhase,
@@ -1026,7 +1020,6 @@ impl PaneOverlays {
             }
             PaneOverlayMsg::AnswerHandoff { tab, id, done } => host.answer_handoff(tab, id, done),
             PaneOverlayMsg::TakeOverHandoff { tab, id } => host.take_over_handoff(tab, id),
-            PaneOverlayMsg::Pager { .. } => {}
             PaneOverlayMsg::Unresponsive { tab, exit } => {
                 host.send(HostCommand::ResolveUnresponsive(tab, exit))
             }

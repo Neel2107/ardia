@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
 use ardia_state::windows::{Popover, Toast, ToastKind};
-use ardia_state::{Action, ProfileId, TabId};
+use ardia_state::{ProfileId, TabId};
 use gpui::{Bounds, Modifiers, Pixels, ScaledPixels, TestAppContext, point, px};
 
 use super::support::{Browser, InWindow, swipe_event};
@@ -13,7 +13,6 @@ use crate::sidebar::group_list::motion::GroupUi;
 use crate::sidebar::scroll_edge::EdgeFade;
 use crate::sidebar::selected_pill::{PillTransition, Side};
 use crate::sidebar::{hover_card, scroll_hold, strip_hover};
-use crate::window::profile_pager::ProfilePager;
 
 fn encloses(scaled: Bounds<ScaledPixels>, scale: f32, target: Bounds<Pixels>) -> bool {
     scaled.left().0 / scale <= f32::from(target.left()) + 2.0
@@ -464,7 +463,7 @@ fn strip_hover_is_interrupted_immediately_by_profile_switch_and_popover(cx: &mut
 }
 
 #[test]
-fn unit_interruptibility_of_group_box_selected_pill_scroll_edge_profile_pager_player_and_toast() {
+fn unit_interruptibility_of_group_box_selected_pill_scroll_edge_player_and_toast() {
     let t0 = Instant::now();
     let ms = |n: u64| t0 + Duration::from_millis(n);
 
@@ -561,64 +560,6 @@ fn unit_interruptibility_of_group_box_selected_pill_scroll_edge_profile_pager_pl
         sw3.leaving
             .as_ref()
             .is_some_and(|(p, v)| *p == Popover::Zoom && *v > 0.0)
-    );
-
-    let mut state = crate::mock::fresh_state();
-    let ids = ardia_state::ids::IdGen::with_launch("pager-int");
-    let home = state.profile_order[0].clone();
-    state
-        .apply(
-            Action::CreateProfile {
-                name: "Work".into(),
-                color: None,
-                icon: None,
-            },
-            1,
-            &ids,
-        )
-        .expect("profile");
-    let mut pager = ProfilePager::default();
-    pager.begin(&state, &home, 200.0, t0);
-    let _ = pager.precise(gpui::TouchPhase::Moved, -80.0, 0.0, 200.0, ms(10));
-    let _ = pager.precise(gpui::TouchPhase::Ended, 0.0, 0.0, 200.0, ms(20));
-    let before = pager.offset(ms(50));
-    assert!(before.abs() > 0.05, "still settling at 50ms: {before}");
-    pager.begin(&state, &home, 200.0, ms(50));
-    let after = pager.offset(ms(50));
-    assert!(
-        (after - before).abs() < 1e-3,
-        "catching mid-settle must preserve offset {before}, got {after}"
-    );
-
-    let mut pager = ProfilePager::default();
-    pager.begin(&state, &home, 200.0, t0);
-    let _ = pager.precise(gpui::TouchPhase::Moved, -80.0, 0.0, 200.0, ms(10));
-    let _ = pager.precise(gpui::TouchPhase::Ended, 0.0, 0.0, 200.0, ms(20));
-    let caught = pager.offset(ms(50));
-    assert!(caught.abs() > 0.05, "still settling at 50ms: {caught}");
-    pager.begin(&state, &home, 200.0, ms(50));
-    let _ = pager.precise(gpui::TouchPhase::Moved, 0.0, -30.0, 200.0, ms(60));
-    let _ = pager.precise(gpui::TouchPhase::Ended, 0.0, 0.0, 200.0, ms(70));
-    let after = ms(70) + crate::window::profile_pager::PAGER_SETTLE;
-    pager.settled(after);
-    assert!(
-        pager.offset(after).abs() < 1e-4,
-        "a caught settle that turns into a vertical scroll must still settle home, got {}",
-        pager.offset(after)
-    );
-    assert!(!pager.running(after));
-
-    let mut pager = ProfilePager::default();
-    pager.begin(&state, &home, 200.0, t0);
-    let _ = pager.precise(gpui::TouchPhase::Moved, -80.0, 0.0, 200.0, ms(10));
-    let _ = pager.precise(gpui::TouchPhase::Ended, 0.0, 0.0, 200.0, ms(20));
-    pager.begin(&state, &home, 200.0, ms(50));
-    let _ = pager.precise(gpui::TouchPhase::Ended, 0.0, 0.0, 200.0, ms(55));
-    let after = ms(55) + crate::window::profile_pager::PAGER_SETTLE;
-    pager.settled(after);
-    assert!(
-        pager.offset(after).abs() < 1e-4,
-        "a caught settle released without moving must settle home"
     );
 
     let mut stack = ToastStack::default();
