@@ -77,11 +77,11 @@ pub fn section(view: &SettingsWindowView, row: &'static Row) -> AnyElement {
                 .into_any_element(),
         );
     }
-    div()
-        .id(SharedString::from(format!("setting:{}", row.id)))
-        .debug_selector(move || format!("setting:{}", row.id))
-        .child(crate::primitives::list::group(&p, rows).into_any_element())
-        .into_any_element()
+    panes::revealed_block(
+        view,
+        row,
+        div().child(crate::primitives::list::group(&p, rows)),
+    )
 }
 
 fn add_row(view: &SettingsWindowView, empty: bool) -> AnyElement {

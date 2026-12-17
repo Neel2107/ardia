@@ -18,6 +18,7 @@ mod navigation;
 pub mod panes;
 mod platform_rows;
 pub mod profiles;
+pub mod reveal_targets;
 pub mod rows;
 mod search_field;
 pub mod section_telemetry;
@@ -51,7 +52,7 @@ use crate::msg::{Emit, Msg};
 use crate::primitives::icons::Icon;
 use crate::primitives::reveal_highlight;
 use crate::primitives::text_input::{InputEvent, InputStyle, TextInput};
-use crate::primitives::tokens::{radius, space, type_size};
+use crate::primitives::tokens::{line_height, radius, space, type_size};
 use crate::primitives::{controls::NavigationCapsule, list::ListRow};
 use crate::settings::rows::Pane;
 use crate::store_link::StoreLink;
@@ -828,7 +829,8 @@ impl SettingsWindowView {
     }
 
     pub fn reveal(&mut self, id: &str, cx: &mut Context<Self>) {
-        let Some(row) = rows::find(id) else {
+        let id = reveal_targets::stand_in(id, &self.state);
+        let Some(row) = reveal_targets::target(id, &self.state.settings, &self.system) else {
             return;
         };
         let destination = subpages::Preferences::for_row(row).map(subpages::Detail::Preferences);
@@ -849,8 +851,12 @@ impl SettingsWindowView {
         if let Some(index) =
             panes::block_index(&self.state.settings, &self.system, row.pane, row.id)
         {
-            self.scroll
-                .scroll_to_item_with_insets(index, px(TITLEBAR), px(panes::PANE_BOTTOM));
+            let room = reveal_highlight::reveal_outset();
+            self.scroll.scroll_to_item_with_insets(
+                index,
+                px(TITLEBAR + room),
+                px(panes::PANE_BOTTOM + room),
+            );
         } else {
             ardia_telemetry::counts::count("settings_reveal_misses");
         }
@@ -2384,7 +2390,7 @@ impl SettingsWindowView {
                 row.pane.label().to_owned()
             };
             let needs = (!row.shown_in(settings, &self.system) && !row.needs.is_empty())
-                .then_some(crate::i18n::t(row.needs));
+                .then(|| crate::primitives::fade_label::without_orphan(crate::i18n::t(row.needs)));
             div()
                 .debug_selector(move || format!("settings-result:{}", row.id))
                 .flex_none()
@@ -2426,8 +2432,8 @@ impl SettingsWindowView {
                             )
                             .child(
                                 div()
-                                    .text_size(px(crate::primitives::tokens::type_size::caption()))
-                                    .text_color(secondary)
+                                    .debug_selector(move || format!("settings-place:{}", row.id))
+                                    .flex()
                                     .child({
                                         let offset = place.len().saturating_sub(section.len());
                                         let marks: Vec<_> = if place.ends_with(section)
@@ -2436,16 +2442,19 @@ impl SettingsWindowView {
                                             rows::match_ranges(section, &self.query)
                                                 .into_iter()
                                                 .map(|range| {
-                                                    (
-                                                        range.start + offset..range.end + offset,
-                                                        bold(),
-                                                    )
+                                                    range.start + offset..range.end + offset
                                                 })
                                                 .collect()
                                         } else {
                                             Vec::new()
                                         };
-                                        gpui::StyledText::new(place).with_highlights(marks)
+                                        crate::primitives::fade_label::fade_label(
+                                            place,
+                                            secondary,
+                                            type_size::caption(),
+                                        )
+                                        .line_height(line_height::caption())
+                                        .bold(marks)
                                     }),
                             )
                             .when_some(

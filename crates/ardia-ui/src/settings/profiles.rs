@@ -869,7 +869,6 @@ pub fn profile_bar(view: &SettingsWindowView) -> AnyElement {
             }
         });
     div()
-        .debug_selector(|| "setting:profiles.profiles".into())
         .child(
             div()
                 .mt(px(BAR_TOP))

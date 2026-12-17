@@ -201,3 +201,170 @@ fn a_clicked_result_is_not_overtaken_by_the_pending_preview(cx: &mut TestAppCont
         .expect("open");
     assert_eq!(flashed, Some(second));
 }
+
+fn searchable_rows(s: &mut Settings) -> Vec<&'static str> {
+    s.handle
+        .read_with(&*s.cx, |v, _| {
+            crate::settings::rows::ROWS
+                .iter()
+                .filter(|row| row.searchable_in(&v.state.settings, &v.system))
+                .map(|row| row.id)
+                .collect()
+        })
+        .expect("open")
+}
+
+fn unlit_or_out_of_view(s: &mut Settings) -> Vec<String> {
+    let mut misses = Vec::new();
+    for id in searchable_rows(s) {
+        s.reveal(id);
+        s.advance(MID_HOLD);
+        let viewport = s.bounds("settings-content").expect("pane content shown");
+        let top = viewport.top() + gpui::px(crate::settings::TITLEBAR);
+        match s.highlight() {
+            None => misses.push(format!("{id}: nothing lit")),
+            Some(lit) if lit.top() < top - gpui::px(0.5) || lit.bottom() > viewport.bottom() => {
+                misses.push(format!(
+                    "{id}: lit {:?}..{:?} outside {:?}..{:?}",
+                    lit.top(),
+                    lit.bottom(),
+                    top,
+                    viewport.bottom()
+                ))
+            }
+            Some(_) => {}
+        }
+        s.advance(Duration::from_millis(REVEAL_MS));
+    }
+    misses
+}
+
+#[gpui::test]
+fn every_searchable_row_lights_a_block_inside_the_scrolled_viewport(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
+    let mut s = Settings::open(cx);
+    let misses = unlit_or_out_of_view(&mut s);
+    assert!(misses.is_empty(), "{misses:#?}");
+}
+
+fn syncing() -> crate::host_data::SyncStatus {
+    use crate::host_data::SyncStatus;
+    use crate::sync_api::{FolderInfo, SyncEngineView, SyncState, SyncedDevice};
+    let folder = FolderInfo {
+        path: "/tmp/sync-test/Ardia Sync".into(),
+        default_path: "/tmp/sync-test/Ardia Sync".into(),
+        icloud_available: true,
+        exists: true,
+        writable: true,
+        ..FolderInfo::default()
+    };
+    SyncStatus {
+        loaded: true,
+        enabled: true,
+        folder: Some(folder.path.clone()),
+        engine: SyncEngineView {
+            state: SyncState::Updated,
+            folder_info: Some(folder),
+            devices: (0..6)
+                .map(|n| SyncedDevice {
+                    id: format!("D{n}"),
+                    name: format!("Mac {n}"),
+                    current: n == 0,
+                    ..SyncedDevice::default()
+                })
+                .collect(),
+            ..SyncEngineView::default()
+        },
+        ..SyncStatus::default()
+    }
+}
+
+#[gpui::test]
+fn every_searchable_row_lights_inside_the_viewport_while_syncing(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
+    let host = MockUiHost::fresh();
+    host.open_window(WindowKind::Main, Some("https://example.com"))
+        .expect("main");
+    host.set_sync_status(syncing());
+    let shared: Arc<dyn UiHost> = host;
+    let handle = settings_window(cx, shared);
+    cx.run_until_parked();
+    let mut s = Settings { handle, cx };
+    assert!(
+        s.handle
+            .read_with(&*s.cx, |v, _| v.system.sync_on)
+            .expect("open")
+    );
+    let misses = unlit_or_out_of_view(&mut s);
+    assert!(misses.is_empty(), "{misses:#?}");
+}
+
+#[gpui::test]
+fn a_hidden_result_lights_the_setting_that_turns_it_on(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
+    let mut s = Settings::open(cx);
+    for (hidden, enabler) in [
+        (
+            "appearance.minimalismPinnedIcons",
+            "appearance.minimalismMode",
+        ),
+        ("general.syncFolder", "general.sync"),
+        ("general.whatSyncs", "general.sync"),
+        ("general.syncDevices", "general.sync"),
+    ] {
+        s.reveal(hidden);
+        s.advance(MID_HOLD);
+        let flashed = s
+            .handle
+            .read_with(&*s.cx, |v, _| v.flashed())
+            .expect("open");
+        assert_eq!(flashed, Some(enabler), "{hidden}");
+        let shown = s
+            .bounds(&format!("setting:{enabler}"))
+            .or_else(|| s.bounds("sync-section"));
+        let lit = s
+            .highlight()
+            .unwrap_or_else(|| panic!("{hidden} lit nothing"));
+        let shown = shown.unwrap_or_else(|| panic!("{enabler} not shown"));
+        assert!(
+            shown.intersects(&lit),
+            "{hidden}: {lit:?} away from {shown:?}"
+        );
+        s.advance(Duration::from_millis(REVEAL_MS));
+    }
+}
+
+#[gpui::test]
+fn every_search_result_keeps_its_place_on_one_line(cx: &mut TestAppContext) {
+    use crate::primitives::tokens::line_height;
+    let _clock = SteppedClock::start();
+    let mut s = Settings::open(cx);
+    s.click("settings-search");
+    s.cx.simulate_input(s.handle.into(), "autofill");
+    s.cx.run_until_parked();
+    let plain: Vec<&'static str> = s
+        .handle
+        .read_with(&*s.cx, |v, _| {
+            crate::settings::panes::result_rows(v)
+                .into_iter()
+                .filter(|row| row.shown_in(&v.state.settings, &v.system))
+                .filter(|row| crate::settings::rows::keyword_note(row, "autofill").is_none())
+                .map(|row| row.id)
+                .collect()
+        })
+        .expect("open");
+    let one_line = line_height::caption();
+    let mut checked = 0;
+    for id in plain {
+        let Some(place) = s.bounds(&format!("settings-place:{id}")) else {
+            continue;
+        };
+        checked += 1;
+        assert!(
+            f32::from(place.size.height) <= one_line + 0.5,
+            "{id} wraps its place: {:?} tall, one line is {one_line}",
+            place.size.height
+        );
+    }
+    assert!(checked > 2, "only {checked} results checked");
+}

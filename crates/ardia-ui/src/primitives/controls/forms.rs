@@ -368,6 +368,17 @@ pub fn slider_key(keystroke: &gpui::Keystroke, value: f32, steps: Option<u32>) -
     }
 }
 
+pub const SLIDER_WIDTH: f32 = 160.;
+pub const SLIDER_THUMB_ROOM: f32 = 7.;
+
+pub fn slider_well(key: &'static str) -> gpui::Div {
+    div()
+        .debug_selector(move || format!("slider-well:{key}"))
+        .flex_none()
+        .w(px(SLIDER_WIDTH))
+        .px(px(SLIDER_THUMB_ROOM))
+}
+
 #[derive(IntoElement)]
 pub struct Slider {
     id: ElementId,
@@ -574,6 +585,11 @@ pub use select::Select;
 
 pub const CHECK_BOX: f32 = 14.;
 pub const CHECK_GLYPH: f32 = 9.;
+
+pub fn check_label_inset() -> f32 {
+    CHECK_BOX + spacing(space::M)
+}
+
 #[derive(IntoElement)]
 pub struct Checkbox {
     id: ElementId,
@@ -630,7 +646,7 @@ impl Checkbox {
             .min_w_0()
             .gap(px(space::XXS))
             .child(self)
-            .child(div().ml(px(CHECK_BOX + spacing(space::M))).child(detail))
+            .child(div().ml(px(check_label_inset())).child(detail))
     }
 
     pub fn mixed(mut self, mixed: bool) -> Self {

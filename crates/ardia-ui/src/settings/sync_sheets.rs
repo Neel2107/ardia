@@ -1789,6 +1789,22 @@ pub fn off_detail_on(platform: Platform, info: Option<&FolderInfo>) -> String {
     }
 }
 
+fn lit(view: &SettingsWindowView, rows: Vec<AnyElement>) -> Vec<AnyElement> {
+    let parts = [
+        "general.sync",
+        "general.syncFolder",
+        "general.whatSyncs",
+        "general.syncDevices",
+    ];
+    let glow = |index: usize| parts.get(index).map_or(0.0, |id| view.flash_glow(id));
+    rows.into_iter()
+        .enumerate()
+        .map(|(index, row)| {
+            crate::primitives::list::revealed_row(row, glow(index), &view.look.p).into_any_element()
+        })
+        .collect()
+}
+
 fn header(
     p: &Palette,
     title: &'static str,
@@ -1860,13 +1876,16 @@ pub fn section(view: &SettingsWindowView) -> AnyElement {
         return out
             .child(crate::primitives::list::group(
                 &p,
-                vec![row(
-                    &p,
-                    None,
-                    Some("Sync".into()),
-                    Some("Sync isn’t available in this build.".into()),
-                    Vec::new(),
-                )],
+                lit(
+                    view,
+                    vec![row(
+                        &p,
+                        None,
+                        Some("Sync".into()),
+                        Some("Sync isn’t available in this build.".into()),
+                        Vec::new(),
+                    )],
+                ),
             ))
             .into_any_element();
     }
@@ -2021,7 +2040,7 @@ pub fn section(view: &SettingsWindowView) -> AnyElement {
                 )],
             ));
         }
-        out = out.child(crate::primitives::list::group(&p, rows));
+        out = out.child(crate::primitives::list::group(&p, lit(view, rows)));
         if let Some(failure) = view.sync.failure.clone() {
             out = out.child(caption(&p, failure, true));
         }
@@ -2170,7 +2189,7 @@ pub fn section(view: &SettingsWindowView) -> AnyElement {
             remove.into_iter().collect(),
         ));
     }
-    out = out.child(crate::primitives::list::group(&p, rows));
+    out = out.child(crate::primitives::list::group(&p, lit(view, rows)));
     if let Some(failure) = view.sync.failure.clone() {
         out = out.child(caption(&p, failure, true));
     }
