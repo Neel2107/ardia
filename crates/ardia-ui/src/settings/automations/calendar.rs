@@ -1,3 +1,4 @@
+use crate::primitives::tokens::typography::TextRole;
 use ardia_state::live::{AlertCondition, CalendarPatch};
 use ardia_state::settings::SettingsPatch;
 use gpui::{AnyElement, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
@@ -289,12 +290,10 @@ fn calendar_list(
     div()
         .py(px(space::S))
         .child(
-            div()
+            TextRole::CaptionStrong
+                .apply(div())
                 .ml(px(space::L))
                 .mb(px(space::XXS))
-                .text_size(px(crate::primitives::tokens::type_size::caption()))
-                .line_height(px(crate::primitives::tokens::line_height::caption()))
-                .font_weight(gpui::FontWeight::SEMIBOLD)
                 .text_color(p.text_secondary)
                 .child(crate::i18n::t(title)),
         )

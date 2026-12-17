@@ -1,3 +1,5 @@
+use crate::primitives::controls::TabControl;
+use crate::primitives::tokens::typography::TextRole;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -466,10 +468,9 @@ pub fn head(view: &SettingsWindowView) -> Option<AnyElement> {
                 .child(profile_badge(&*view.host, found, HEAD_BADGE)),
             )
             .child(
-                div()
+                TextRole::Supporting
+                    .apply(div())
                     .flex()
-                    .text_size(px(crate::primitives::tokens::type_size::small()))
-                    .line_height(px(crate::primitives::tokens::line_height::small()))
                     .text_color(p.text_secondary)
                     .child(crate::settings::panes::profile_stats(view, &profile)),
             )
@@ -1016,6 +1017,10 @@ impl RenderOnce for ProfileTray {
         let content_origin = Rc::clone(&content_left);
         let width_cell = Rc::clone(&view_width);
         let width_asked = Rc::clone(&state.read(cx).width_asked);
+        let pill_palette = Palette {
+            pinned_selected_fill: p.form_accent,
+            ..p
+        };
         let pills = self.profiles.iter().enumerate().map(|(index, found)| {
             let id = found.id.clone();
             let chosen = selected.as_ref() == Some(&id);
@@ -1027,14 +1032,7 @@ impl RenderOnce for ProfileTray {
             let measure_id = id.clone();
             let anchor_key = pill_anchor_key(id.as_str());
             let press_state = state.clone();
-            let fill = if chosen {
-                None
-            } else if is_lifted {
-                Some(p.panel)
-            } else {
-                None
-            };
-            let pill = crate::primitives::controls::TabControl::pill(
+            let pill = TabControl::pill(
                 SharedString::from(format!("profile-pill:{id}")),
                 found.name.clone(),
                 chosen,
@@ -1047,8 +1045,12 @@ impl RenderOnce for ProfileTray {
                 move || format!("profile-pill:{id}")
             })
             .left(px(offset))
-            .when(chosen && thumb.is_none(), |this| this.bg(p.form_accent))
-            .when_some(fill, |this, fill| this.bg(fill))
+            .when(chosen && thumb.is_none(), |pill| {
+                TabControl::selected_fill(pill, chosen, &pill_palette)
+            })
+            .when(!chosen && is_lifted, |pill| {
+                TabControl::backing(pill, p.panel)
+            })
             .track_focus(&focus[index])
             .on_key_down({
                 let focus = Rc::clone(&focus);

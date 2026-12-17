@@ -1,3 +1,4 @@
+use crate::primitives::tokens::typography::TextRole;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -1143,11 +1144,9 @@ fn sheet_title(
         .flex_col()
         .debug_selector(|| "sync-sheet-title".into())
         .child(
-            div()
+            TextRole::Title
+                .apply(div())
                 .mt(px(-TITLE_LIFT))
-                .text_size(px(type_size::title()))
-                .line_height(px(line_height::title()))
-                .font_weight(gpui::FontWeight::SEMIBOLD)
                 .text_color(p.text)
                 .child(title.into()),
         )
@@ -1190,12 +1189,11 @@ fn phrase_sheet(
         .mt(px(space::S - PHRASE_COUNT_LIFT))
         .flex()
         .child(
-            div()
+            TextRole::Caption
+                .apply(div())
                 .debug_selector(|| "sync-phrase-error".into())
                 .flex_1()
                 .min_w_0()
-                .text_size(px(type_size::caption()))
-                .line_height(px(line_height::caption()))
                 .text_color(if error.is_some() {
                     p.destructive
                 } else {
@@ -1487,12 +1485,11 @@ fn connect_sheet(
             .flex()
             .flex_wrap()
             .children(words.iter().enumerate().map(|(i, word)| {
-                div()
+                TextRole::Supporting
+                    .apply(div())
                     .w(gpui::relative(0.25))
                     .py(px(space::XS))
                     .font_family(crate::look::mono_font())
-                    .text_size(px(type_size::small()))
-                    .line_height(px(line_height::small()))
                     .flex()
                     .child(
                         div()
@@ -1817,11 +1814,10 @@ fn header(
 }
 
 fn caption(p: &Palette, text: String, destructive: bool) -> AnyElement {
-    div()
+    TextRole::Caption
+        .apply(div())
         .debug_selector(|| "sync-failure".into())
         .mt(px(space::M))
-        .text_size(px(type_size::caption()))
-        .line_height(px(line_height::caption()))
         .text_color(if destructive {
             p.destructive
         } else {
@@ -1849,12 +1845,11 @@ fn error_row(p: &Palette, error: String) -> AnyElement {
                 .child(icon(Icon::ExclamationCircleFill, 11., p.destructive)),
         )
         .child(
-            div()
+            TextRole::Caption
+                .apply(div())
                 .debug_selector(|| "sync-error-text".into())
                 .flex_1()
                 .min_w_0()
-                .text_size(px(type_size::caption()))
-                .line_height(px(line_height::caption()))
                 .text_color(p.text_secondary)
                 .child(SharedString::from(error)),
         )

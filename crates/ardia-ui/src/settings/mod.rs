@@ -2777,12 +2777,7 @@ pub fn mouse_stored(button: gpui::MouseButton, modifiers: gpui::Modifiers) -> Op
 }
 
 pub fn sidebar_material(spec: gpui::BackdropLayerSpec) -> gpui::BackdropLayerSpec {
-    let clear = gpui::Rgba {
-        r: 0.0,
-        g: 0.0,
-        b: 0.0,
-        a: 0.0,
-    };
+    let clear: gpui::Rgba = gpui::transparent_black().into();
     gpui::BackdropLayerSpec {
         top: clear,
         mid: clear,

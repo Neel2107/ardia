@@ -1,3 +1,4 @@
+use crate::primitives::tokens::typography::TextRole;
 mod programs;
 
 use std::collections::HashMap;
@@ -8,8 +9,8 @@ use ardia_state::omnibox::url::host_of;
 use ardia_state::settings::SettingsPatch;
 use ardia_state::{Action, BrowserState, NewTab, ProfileId, WindowId};
 use gpui::{
-    AnyElement, ClipboardItem, Context, Entity, FontWeight, IntoElement, ParentElement,
-    SharedString, Styled, Subscription, Window, div, prelude::*,
+    AnyElement, ClipboardItem, Context, Entity, IntoElement, ParentElement, SharedString, Styled,
+    Subscription, Window, div, prelude::*,
 };
 
 use crate::host::{OfficialPlugin, OfficialPluginState, PluginCommand, PluginDetail, UiHost};
@@ -545,10 +546,9 @@ fn official_row(view: &SettingsWindowView, plugin: &OfficialPlugin) -> AnyElemen
             )
         });
     let description = (!shown.coming_soon && !line.is_empty()).then(|| {
-        div()
+        TextRole::Caption
+            .apply(div())
             .mt(px(space::XXS))
-            .text_size(px(crate::primitives::tokens::type_size::caption()))
-            .line_height(px(crate::primitives::tokens::line_height::caption()))
             .text_color(if failed {
                 p.destructive
             } else {
@@ -905,12 +905,11 @@ pub fn plugin_title(view: &SettingsWindowView) -> Option<SharedString> {
 }
 
 pub(crate) fn section(_: &crate::look::Palette, title: &'static str) -> AnyElement {
-    div()
+    TextRole::Label
+        .apply(div())
         .mt(px(subpages::SECTION_TOP))
         .mb(px(space::S))
         .px(px(space::S))
-        .text_size(px(crate::primitives::tokens::type_size::body()))
-        .font_weight(FontWeight::SEMIBOLD)
         .child(crate::i18n::t(title))
         .into_any_element()
 }
@@ -1138,11 +1137,10 @@ pub fn plugin_page(view: &SettingsWindowView, name: &str) -> AnyElement {
 }
 
 fn intro(p: &crate::look::Palette, text: &str) -> AnyElement {
-    div()
+    TextRole::Supporting
+        .apply(div())
         .px(px(space::S))
         .mb(px(space::XS))
-        .text_size(px(crate::primitives::tokens::type_size::small()))
-        .line_height(px(crate::primitives::tokens::line_height::small()))
         .text_color(p.text_secondary)
         .child(text.to_owned())
         .into_any_element()
