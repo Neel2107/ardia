@@ -383,7 +383,6 @@ pub fn site_controls_panel(
                     title: look.chip.into(),
                     color: look.color,
                     open: false,
-                    quiet: false,
                     tooltip: Some("Connection Details".into()),
                 },
                 Some(menu_click(c, spec.connection.clone())),

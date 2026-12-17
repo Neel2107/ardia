@@ -25,7 +25,8 @@ use crate::look::{Look, ui_font};
 use crate::msg::{Emit, Msg};
 use crate::primitives::a11y::{Accessible, Role};
 use crate::primitives::controls::{
-    ButtonKind, Checkbox, MenuRow, PopUp, PushButton, RadioLook, popover, radio, spinner,
+    ButtonKind, Checkbox, MenuRow, Notice, NoticeTone, PopUp, PushButton, RadioLook, popover,
+    radio, spinner,
 };
 use crate::primitives::icons::{Icon, icon};
 use crate::primitives::pop_up_menu::{self, PopUpChoice};
@@ -862,26 +863,14 @@ pub fn missing_note(name: &str) -> String {
 }
 
 fn missing_notice(name: &str, p: &crate::look::Palette) -> gpui::AnyElement {
-    let note = missing_note(name);
-    PushButton::card_face(div(), false, p)
-        .id("import-missing-source")
-        .a11y_raw(Role::Status, note.clone())
-        .debug_selector(|| "import-missing-source".to_owned())
+    div()
         .mb(px(space::L))
-        .px(px(space::L))
-        .py(px(space::M))
-        .flex()
-        .items_center()
-        .gap(px(space::M))
-        .child(icon(Icon::Info, 16., p.text_secondary))
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .text_size(px(TypeSize::Body.points()))
-                .text_color(p.text_secondary)
-                .child(SharedString::from(note)),
-        )
+        .child(Notice::new(
+            "import-missing-source",
+            NoticeTone::Info,
+            missing_note(name),
+            p,
+        ))
         .into_any_element()
 }
 

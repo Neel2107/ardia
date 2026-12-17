@@ -1,7 +1,8 @@
 use super::*;
 use crate::primitives::controls::{
-    Badge, BadgeSize, BadgeTone, ButtonKind, CloseButton, IconButton, KEY_CAP_HEIGHT, KeyCap,
-    PUSH_HEIGHT, PillButton, PushButton, STEPPER_HEIGHT, STEPPER_WIDTH, StepperButton,
+    ActionTile, ActionTileSize, Badge, BadgeSize, BadgeTone, ButtonKind, CloseButton, IconButton,
+    KEY_CAP_HEIGHT, KeyCap, Notice, NoticeTone, PUSH_HEIGHT, PillButton, PushButton,
+    STEPPER_HEIGHT, STEPPER_WIDTH, StepperButton,
 };
 use crate::primitives::shapes::{Divider, HoverSlot, IconTile, IconTileSize};
 use ardia_theme::tokens::{icon_button, pill_height};
@@ -289,6 +290,96 @@ fn badge_examples(p: &Palette) -> Div {
     )
 }
 
+fn action_tile_examples(p: &Palette) -> Div {
+    let tile = |id: &'static str, label: &'static str, glyph: Icon| {
+        ActionTile::new(id, label, p)
+            .icon(glyph)
+            .on_click(|_, _, _| {})
+    };
+    let slot = |tile: ActionTile| {
+        div()
+            .w(px(space::HUGE * 2.0))
+            .child(tile)
+            .into_any_element()
+    };
+    let compact = ActionTileSize::Compact;
+    let samples: [(&'static str, gpui::AnyElement); 6] = [
+        (
+            "Action",
+            slot(tile("tile-action", "Copy link", Icon::Copy).outlined()),
+        ),
+        (
+            "Selected",
+            slot(
+                tile("tile-selected", "Bookmark", Icon::BookmarkFill)
+                    .outlined()
+                    .selected(true),
+            ),
+        ),
+        (
+            "Compact",
+            slot(tile("tile-compact", "Extension", Icon::Globe).size(compact)),
+        ),
+        (
+            "Inline",
+            tile("tile-inline", "Secure", Icon::Lock)
+                .inline()
+                .size(compact)
+                .into_any_element(),
+        ),
+        (
+            "Open",
+            tile("tile-open", "Secure", Icon::Lock)
+                .inline()
+                .size(compact)
+                .open(true)
+                .into_any_element(),
+        ),
+        (
+            "Stacked",
+            slot(tile("tile-stacked", "Pin", Icon::Pin).stacked()),
+        ),
+    ];
+    let tiles = row()
+        .justify_around()
+        .children(samples.map(|(name, tile)| sample(name, tile, p)));
+    group(
+        p,
+        "Action tiles",
+        format!(
+            "Action {} pt  ·  Compact {} pt  ·  Stacked {} pt",
+            ActionTileSize::Action.height(),
+            ActionTileSize::Compact.height(),
+            ActionTileSize::Stacked.height()
+        ),
+        tiles,
+    )
+}
+
+fn notice_examples(p: &Palette) -> Div {
+    let notices = stack().gap(px(space::M)).children([
+        Notice::new(
+            "gallery-notice-info",
+            NoticeTone::Info,
+            "Safari has no data to import yet: open it once, or pick another browser.",
+            p,
+        ),
+        Notice::new(
+            "gallery-notice-warning",
+            NoticeTone::Warning,
+            "Save a copy of your Recovery Kit to another device.",
+            p,
+        ),
+        Notice::new(
+            "gallery-notice-error",
+            NoticeTone::Error,
+            "Sync stopped: sign in again to keep this device up to date.",
+            p,
+        ),
+    ]);
+    group(p, "Notices", "Info  ·  Warning  ·  Error", notices)
+}
+
 fn key_examples(p: &Palette) -> Div {
     let controls = row().justify_around().children([
         sample("Assigned", KeyCap::new("⌘T", p), p),
@@ -387,6 +478,7 @@ impl Gallery {
             .child(pill_examples(self.button_state, p, cx))
             .child(bar_examples(self.button_state, look, cx))
             .child(compact_examples(self.button_state, p, cx))
+            .child(action_tile_examples(p))
     }
 
     pub(super) fn icons(&self, p: &Palette, cx: &Context<Self>) -> Div {
@@ -430,6 +522,7 @@ impl Gallery {
             .debug_selector(|| "gallery-badges".into())
             .gap(px(space::XXL))
             .child(badge_examples(p))
+            .child(notice_examples(p))
             .child(key_examples(p))
     }
 }

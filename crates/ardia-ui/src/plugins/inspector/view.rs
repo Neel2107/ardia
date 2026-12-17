@@ -542,15 +542,12 @@ impl Render for PluginInspectorView {
                     ))
             }))
             .children(banner.map(|banner| {
-                div()
-                    .id("inspector-safe-mode-banner")
-                    .debug_selector(|| "inspector-safe-mode-banner".into())
-                    .p(px(space::ML))
-                    .rounded(px(ardia_theme::tokens::radius::control()))
-                    .bg(p.warning.opacity(0.15))
-                    .text_color(p.text)
-                    .text_size(px(crate::primitives::tokens::type_size::small()))
-                    .child(banner)
+                crate::primitives::controls::Notice::new(
+                    "inspector-safe-mode-banner",
+                    crate::primitives::controls::NoticeTone::Warning,
+                    banner,
+                    p,
+                )
             }))
             .children(empty.then(|| line("No Plugins v3 plugins are installed.", p.text_secondary)))
             .children(cards)

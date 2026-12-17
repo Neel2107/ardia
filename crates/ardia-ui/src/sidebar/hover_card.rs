@@ -15,11 +15,8 @@ use gpui::{
 };
 
 use crate::msg::{Emit, Msg};
-use crate::primitives::glass_states::{
-    GLASS_CONTROL_GROUP, GlassBacking, GlassStates, stateful_glass,
-};
-use crate::primitives::icons::{Icon, icon};
-use crate::sidebar::pinned_grid::TileInk;
+use crate::primitives::controls::ActionTile;
+use crate::primitives::icons::Icon;
 use crate::sidebar::row_look;
 use crate::window::backdrop_fallback::PanelFallback;
 use crate::window::chrome::Chrome;
@@ -30,9 +27,8 @@ pub const PAD: f32 = ardia_theme::tokens::space::ML;
 pub const HEADER: f32 = 18.0;
 pub const WINDOW_MARGIN: f32 = ardia_theme::tokens::space::M;
 pub const LEAVE_TOWARD_MS: u64 = ardia_theme::motion::HOVER_CARD_LEAVE_TOWARD_MS;
-pub const ACTION_HEIGHT: f32 = 44.0;
+pub const ACTION_HEIGHT: f32 = crate::primitives::controls::ActionTileSize::Stacked.height();
 pub const ACTION_GAP: f32 = ardia_theme::tokens::space::XS;
-pub const CAPTION_RISE: f32 = 1.0;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Shown {
@@ -1162,68 +1158,12 @@ pub fn away_from_pin(tab: &Tab) -> bool {
     crate::sidebar::away_title::away_from_pin(tab)
 }
 
-fn tile_fill(
-    tile: gpui::Stateful<gpui::Div>,
-    look: &crate::look::Look,
-    glass: bool,
-    ink: TileInk,
-) -> gpui::Stateful<gpui::Div> {
-    let radius = ardia_theme::tokens::radius::pinned();
-    let tile = tile.relative().rounded(px(radius)).continuous_corners();
-    if glass {
-        return tile.group(GLASS_CONTROL_GROUP).child(stateful_glass(
-            look,
-            radius,
-            GlassStates::TILE,
-            GlassBacking::Native,
-        ));
-    }
-    crate::sidebar::pinned_grid::tile_ink_fill(tile, ink, false, true)
-}
-
-fn action_label_color(p: &crate::look::Palette, glass: bool) -> gpui::Hsla {
-    if glass { p.text } else { p.text_secondary }
-}
-
 pub(crate) fn action_face(
     id: impl Into<gpui::ElementId>,
-    look: &crate::look::Look,
-    glass: bool,
-    ink: TileInk,
-    glyph: impl IntoElement,
+    p: &crate::look::Palette,
     label: impl Into<SharedString>,
-) -> gpui::Stateful<gpui::Div> {
-    div()
-        .id(id)
-        .flex_1()
-        .min_w_0()
-        .h(px(ACTION_HEIGHT))
-        .map(|this| tile_fill(this, look, glass, ink))
-        .flex()
-        .flex_col()
-        .items_center()
-        .justify_center()
-        .gap(px(ACTION_GAP))
-        .cursor_pointer()
-        .child(
-            div()
-                .w(px(18.))
-                .h(px(16.))
-                .flex()
-                .items_center()
-                .justify_center()
-                .child(glyph),
-        )
-        .child(
-            div()
-                .text_size(px(crate::primitives::tokens::type_size::tiny()))
-                .line_height(px(crate::primitives::tokens::line_height::tiny()))
-                .relative()
-                .top(px(-CAPTION_RISE))
-                .text_color(action_label_color(&look.p, glass))
-                .whitespace_nowrap()
-                .child(label.into()),
-        )
+) -> ActionTile {
+    ActionTile::new(id, label, p).stacked()
 }
 
 pub(crate) fn action_row(actions: Vec<AnyElement>) -> gpui::Div {
@@ -1233,23 +1173,6 @@ pub(crate) fn action_row(actions: Vec<AnyElement>) -> gpui::Div {
         .flex()
         .gap(px(ACTION_GAP))
         .children(actions)
-}
-
-fn chrome_action_face(
-    c: &Chrome,
-    id: &'static str,
-    glyph: Icon,
-    color: gpui::Hsla,
-    label: &'static str,
-) -> gpui::Stateful<gpui::Div> {
-    action_face(
-        id,
-        c.look,
-        crate::sidebar::pinned_grid::tile_glass(c),
-        crate::sidebar::pinned_grid::tile_ink(c),
-        icon(glyph, 13., color),
-        label,
-    )
 }
 
 fn action_tile(
@@ -1262,16 +1185,22 @@ fn action_tile(
 ) -> AnyElement {
     let emit: Emit = c.emit.clone();
     let window_key = c.window.id.as_str().to_owned();
-    let color = if active { c.p.accent } else { c.p.icon };
-    chrome_action_face(c, key, glyph, color, label)
-        .debug_selector(move || format!("hover-card-{key}"))
-        .on_click(move |_, window, cx| {
-            crate::press_telemetry::note_hover_card_press(key == "reset");
-            for msg in &msgs {
-                emit.send(msg.clone(), window, cx);
-            }
-            dismiss(&window_key, window, cx);
-        })
+    div()
+        .flex_1()
+        .min_w_0()
+        .child(
+            action_face(key, c.p, label)
+                .icon(glyph)
+                .selected(active)
+                .selector(format!("hover-card-{key}"))
+                .on_click(move |_, window, cx| {
+                    crate::press_telemetry::note_hover_card_press(key == "reset");
+                    for msg in &msgs {
+                        emit.send(msg.clone(), window, cx);
+                    }
+                    dismiss(&window_key, window, cx);
+                }),
+        )
         .into_any_element()
 }
 
@@ -1279,19 +1208,19 @@ fn pip_tile(c: &Chrome, tab: &ardia_state::TabId, pip: bool) -> AnyElement {
     let host = Arc::clone(c.host);
     let id = tab.clone();
     let window_key = c.window.id.as_str().to_owned();
-    chrome_action_face(
-        c,
-        "pip",
-        Icon::PictureInPicture,
-        c.p.icon,
-        if pip { "Exit PiP" } else { "PiP" },
-    )
-    .on_click(move |_, window, cx| {
-        crate::press_telemetry::note_hover_card_press(false);
-        host.send(crate::HostCommand::ToggleMediaPip(id.clone()));
-        dismiss(&window_key, window, cx);
-    })
-    .into_any_element()
+    div()
+        .flex_1()
+        .min_w_0()
+        .child(
+            action_face("pip", c.p, if pip { "Exit PiP" } else { "PiP" })
+                .icon(Icon::PictureInPicture)
+                .on_click(move |_, window, cx| {
+                    crate::press_telemetry::note_hover_card_press(false);
+                    host.send(crate::HostCommand::ToggleMediaPip(id.clone()));
+                    dismiss(&window_key, window, cx);
+                }),
+        )
+        .into_any_element()
 }
 
 fn bookmark_of(c: &Chrome, tab: &Tab) -> Option<ardia_state::ids::BookmarkId> {
@@ -1414,23 +1343,6 @@ mod tests {
             side,
             window_width: 1200.,
             sidebar_edge,
-        }
-    }
-
-    #[test]
-    fn hover_card_glass_labels_contrast_with_sampled_plum_tiles() {
-        use ardia_theme::{ProfileColor, RgbaColor, Theme, ThemeFamily};
-
-        for (dark, tile) in [
-            (false, RgbaColor::rgb8(240, 217, 221)),
-            (true, RgbaColor::rgb8(83, 68, 71)),
-        ] {
-            let theme = Theme::preset(ThemeFamily::Preset(ProfileColor::Plum), dark);
-            let p = crate::look::Palette::new(&theme, &theme.treatment(), theme.roles.text_primary);
-            let ink = gpui::Rgba::from(action_label_color(&p, true));
-            let label = RgbaColor::new(ink.r, ink.g, ink.b, ink.a).over(tile);
-            assert!(label.contrast_ratio(tile) >= 4.5);
-            assert_eq!(action_label_color(&p, false), p.text_secondary);
         }
     }
 

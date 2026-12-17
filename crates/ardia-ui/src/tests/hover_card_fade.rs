@@ -149,10 +149,15 @@ struct CardGlass {
     surface_alpha: Option<f32>,
     tiles: Vec<f32>,
     under_metal: usize,
-    on_tiles: usize,
+    washes: usize,
 }
 
-fn card_glass(browser: &Browser, cx: &mut TestAppContext, card: Bounds<Pixels>) -> CardGlass {
+fn card_glass(
+    browser: &Browser,
+    cx: &mut TestAppContext,
+    card: Bounds<Pixels>,
+    tiles: &[Bounds<Pixels>],
+) -> CardGlass {
     cx.in_window(browser.handle.into(), |_, window, cx| {
         window.refresh();
         window.draw(cx).clear(cx);
@@ -165,36 +170,32 @@ fn card_glass(browser: &Browser, cx: &mut TestAppContext, card: Bounds<Pixels>) 
             .groups
             .iter()
             .find(|group| group.surface.is_some() && same_frame(group.bounds, scale, card));
-        let tiles = surface.map_or_else(Vec::new, |group| {
-            group
-                .surface_glass
-                .iter()
-                .filter(|region| {
-                    on_card(region.bounds)
-                        && region.style == gpui::LiquidGlassStyle::InteractiveClear
-                })
-                .copied()
-                .collect::<Vec<_>>()
-        });
         CardGlass {
             surface_alpha: surface.map(|group| group.alpha),
-            tiles: tiles.iter().map(|region| region.alpha).collect(),
+            tiles: surface.map_or_else(Vec::new, |group| {
+                group
+                    .surface_glass
+                    .iter()
+                    .filter(|region| {
+                        on_card(region.bounds) && !same_frame(region.bounds, scale, card)
+                    })
+                    .map(|region| region.alpha)
+                    .collect()
+            }),
             under_metal: scene
                 .liquid_glass_regions
                 .iter()
                 .filter(|region| on_card(region.bounds))
                 .count(),
-            on_tiles: surface.map_or(0, |group| {
-                group
-                    .content
-                    .borrow()
-                    .quads
+            washes: surface.map_or(0, |group| {
+                let content = group.content.borrow();
+                tiles
                     .iter()
-                    .filter(|quad| quad.background.as_solid().is_some_and(|fill| fill.a > 0.0))
-                    .filter(|quad| {
-                        tiles
-                            .iter()
-                            .any(|tile| encloses(tile.bounds, 1.0, pixel_bounds(quad.bounds)))
+                    .filter(|tile| {
+                        content.quads.iter().any(|quad| {
+                            quad.background.as_solid().is_some_and(|fill| fill.a > 0.0)
+                                && same_frame(quad.bounds, scale, **tile)
+                        })
                     })
                     .count()
             }),
@@ -214,17 +215,17 @@ fn pixel_bounds(bounds: Bounds<ScaledPixels>) -> Bounds<Pixels> {
 }
 
 fn assert_tiles_ride_on_the_card_glass(glass: &CardGlass, rest: &CardGlass, phase: &str) {
-    assert_eq!(
-        glass.tiles, rest.tiles,
-        "{phase}: every action tile stays native glass on the card's own glass, at its resting alpha, since the card's layer fades it: {glass:?}"
+    assert!(
+        glass.tiles.is_empty(),
+        "{phase}: action tiles are solid washes on the card's glass, never glass on glass: {glass:?}"
     );
     assert_eq!(
         glass.under_metal, 0,
         "{phase}: no glass on the card sits under GPUI's Metal layer: {glass:?}"
     );
     assert_eq!(
-        glass.on_tiles, rest.on_tiles,
-        "{phase}: no frost stands in for a tile inside the card: {glass:?}"
+        glass.washes, rest.washes,
+        "{phase}: every tile keeps its solid wash inside the card's fading layer: {glass:?}"
     );
 }
 
@@ -266,10 +267,15 @@ fn the_hover_card_is_one_native_glass_surface_above_the_page_through_the_whole_f
         }
         assert!(waited < 2000, "the card shows once the pointer rests");
     };
+    let tiles: Vec<Bounds<Pixels>> = ["hover-card-pin", "hover-card-bookmark", "hover-card-split"]
+        .into_iter()
+        .filter_map(|tile| visual.debug_bounds(tile))
+        .collect();
+    assert_eq!(tiles.len(), 3, "the card offers pin, bookmark and split");
     let mut fading_in = Vec::new();
     let mut waited = 0;
     loop {
-        let glass = card_glass(&browser, cx, card);
+        let glass = card_glass(&browser, cx, card, &tiles);
         match glass.surface_alpha {
             Some(alpha) if alpha >= 1.0 => break,
             Some(_) => fading_in.push(glass),
@@ -280,19 +286,11 @@ fn the_hover_card_is_one_native_glass_surface_above_the_page_through_the_whole_f
         assert!(waited < 1000, "the card settles: {fading_in:?}");
     }
     step(cx, &browser, 400);
-    let rest = card_glass(&browser, cx, card);
-    let strength = crate::primitives::glass::CONTROL_GLASS_STRENGTH;
+    let rest = card_glass(&browser, cx, card, &tiles);
     assert_eq!(rest.surface_alpha, Some(1.0), "{rest:?}");
     assert_eq!(
-        rest.tiles.len(),
-        3,
-        "each of the three action tiles is native glass on the card: {rest:?}"
-    );
-    assert!(
-        rest.tiles
-            .iter()
-            .all(|alpha| (alpha - strength).abs() < 1e-5),
-        "{rest:?}"
+        rest.washes, 3,
+        "each of the three action tiles is one solid wash on the card: {rest:?}"
     );
     assert_tiles_ride_on_the_card_glass(&rest, &rest, "rest");
     assert!(
@@ -320,7 +318,7 @@ fn the_hover_card_is_one_native_glass_surface_above_the_page_through_the_whole_f
     let mut fading_out = Vec::new();
     let mut waited = 0;
     loop {
-        let glass = card_glass(&browser, cx, card);
+        let glass = card_glass(&browser, cx, card, &tiles);
         match glass.surface_alpha {
             Some(alpha) if alpha < 1.0 => fading_out.push(glass),
             None if !fading_out.is_empty() => break,
