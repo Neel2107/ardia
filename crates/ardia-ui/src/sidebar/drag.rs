@@ -25,6 +25,7 @@ use crate::primitives::fade_label::fade_label;
 use crate::primitives::favicon::{Favicon, render_favicon};
 use crate::primitives::icons::{Icon, icon};
 use crate::primitives::theme_bridge::hsla;
+use crate::primitives::tokens::icon_size;
 use crate::sidebar::drag_motion::{
     self, Lane, Metrics, Preview, Room, RoomKey, RowFrame, aim_preview, aim_rows, aim_section,
     gap_beside, pins_a_row, room_targets, split_hit,
@@ -36,8 +37,8 @@ use crate::window::chrome::{Chrome, TabDrag};
 pub const PIN_ZONE_HYSTERESIS: f32 = 6.0;
 pub const INTO_GROUP_HYSTERESIS: f32 = 1.0;
 pub const PIN_ZONE_SLOP: f32 = 6.0;
-pub const SPLIT_HOLD_MS: u64 = 250;
-pub const SPLIT_STAGE_MS: u64 = 900;
+pub const SPLIT_HOLD_DEBOUNCE_MS: u64 = 250;
+pub const SPLIT_STAGE_DEBOUNCE_MS: u64 = 900;
 pub const HELD_BAND: f32 = 0.1;
 pub const SPLIT_REST_SLOP: f32 = 4.0;
 pub const PANE_ZONE_SLOP: f32 = 6.0;
@@ -45,9 +46,10 @@ pub const SPLIT_GAP: f32 = 14.0;
 pub const EDGE_BAND: f32 = 24.0;
 pub const EDGE_REACH: f32 = 32.0;
 pub const EDGE_SLOP: f32 = 10.0;
-pub const EDGE_HOLD_MS: u64 = 320;
+pub const EDGE_HOLD_DEBOUNCE_MS: u64 = 320;
 pub const EDGE_GLOW_WIDTH: f32 = 36.0;
-pub const GHOST_OPACITY: f32 = 0.96;
+const FRAME_TICK: Duration = Duration::from_millis(16);
+pub const GHOST_OPACITY: f32 = ardia_theme::tokens::opacity::NEAR_OPAQUE;
 pub const GHOST_STEP_DEEPER: f64 = 0.07;
 pub const GHOST_STEP_LIGHTER: f64 = 0.015;
 pub const TILE_GHOST_POINTER: f32 = 0.37;
@@ -443,7 +445,8 @@ impl DragState {
         match self {
             Self::Active(_) => true,
             Self::External { at, .. } => {
-                crate::sidebar::motion_clock::since(*at) < Duration::from_millis(EXTERNAL_HOLD_MS)
+                crate::sidebar::motion_clock::since(*at)
+                    < Duration::from_millis(EXTERNAL_HOLD_DEBOUNCE_MS)
             }
             Self::Idle | Self::Armed(_) => false,
         }
@@ -597,7 +600,7 @@ pub fn dragged_group(window: &str) -> Option<ardia_state::GroupId> {
     with_drag(window, |s| s.subject.group_id().cloned())
 }
 
-pub const FOLDER_HOLD_MS: u64 = 400;
+pub const FOLDER_HOLD_DEBOUNCE_MS: u64 = 400;
 pub const FOLDER_REACH: f32 = 0.3;
 pub const FOLDER_REACH_HELD: f32 = 0.45;
 
@@ -679,7 +682,7 @@ pub fn tile_part(
     (Some(index), part)
 }
 
-pub const EXTERNAL_HOLD_MS: u64 = 400;
+pub const EXTERNAL_HOLD_DEBOUNCE_MS: u64 = 400;
 
 impl ActiveDrag {
     fn preview_group(&self) -> bool {
@@ -1393,9 +1396,7 @@ fn auto_scroll(window: &str, win: &mut Window, cx: &mut App) {
     let key = window.to_owned();
     win.spawn(cx, async move |cx| {
         loop {
-            cx.background_executor()
-                .timer(Duration::from_millis(16))
-                .await;
+            cx.background_executor().timer(FRAME_TICK).await;
             let more = cx
                 .update(|window, cx| {
                     let moved = with_drag(&key, |s| {
@@ -1610,7 +1611,7 @@ pub fn retarget(window: &str, win: &mut Window, cx: &mut App) -> bool {
                             let ready = rest.is_armed()
                                 || (still
                                     && crate::sidebar::motion_clock::since(rest.since)
-                                        >= Duration::from_millis(SPLIT_HOLD_MS));
+                                        >= Duration::from_millis(SPLIT_HOLD_DEBOUNCE_MS));
                             if ready || still {
                                 (ready, false)
                             } else {
@@ -1622,7 +1623,7 @@ pub fn retarget(window: &str, win: &mut Window, cx: &mut App) -> bool {
                     if started {
                         let now = crate::sidebar::motion_clock::now();
                         s.aim.rest = Some(SplitRest::new(target.clone(), pointer, now));
-                        hold = Some(Duration::from_millis(SPLIT_HOLD_MS + 5));
+                        hold = Some(Duration::from_millis(SPLIT_HOLD_DEBOUNCE_MS + 5));
                     }
                     if ready {
                         if let Some(rest) = s.aim.rest.as_mut() {
@@ -1734,8 +1735,8 @@ fn hand_seam_room(s: &mut ActiveDrag, pointer: Point<Pixels>, m: Metrics) -> Opt
 }
 
 fn two_stage_hold(rest: &mut SplitRest, now: Instant) -> (bool, Option<Duration>) {
-    let arm = Duration::from_millis(SPLIT_HOLD_MS);
-    let split = Duration::from_millis(SPLIT_STAGE_MS);
+    let arm = Duration::from_millis(SPLIT_HOLD_DEBOUNCE_MS);
+    let split = Duration::from_millis(SPLIT_STAGE_DEBOUNCE_MS);
     let over = now.saturating_duration_since(rest.since);
     if over >= arm && matches!(rest.stage, HoldStage::Waiting) {
         rest.stage = HoldStage::Group;
@@ -1940,7 +1941,7 @@ pub(crate) fn aim_edge(
     let emit = emit.clone();
     win.spawn(cx, async move |cx| {
         cx.background_executor()
-            .timer(Duration::from_millis(EDGE_HOLD_MS))
+            .timer(Duration::from_millis(EDGE_HOLD_DEBOUNCE_MS))
             .await;
         let _ = cx.update(|window, cx| {
             let fire = with_drag(&key, |s| {
@@ -1950,7 +1951,7 @@ pub(crate) fn aim_edge(
                         if cur == edge
                             && edge_may_hop(s)
                             && crate::sidebar::motion_clock::since(since)
-                                >= Duration::from_millis(EDGE_HOLD_MS)
+                                >= Duration::from_millis(EDGE_HOLD_DEBOUNCE_MS)
                 );
                 if held {
                     s.profiles.edge = EdgeHold::Spent;
@@ -3940,7 +3941,7 @@ fn arm_folder_later(window: &str, head: TabId, since: Instant, win: &mut Window,
     win.spawn(cx, async move |cx| {
         crate::sidebar::motion_clock::sleep_until(
             cx.background_executor().clone(),
-            since + Duration::from_millis(FOLDER_HOLD_MS),
+            since + Duration::from_millis(FOLDER_HOLD_DEBOUNCE_MS),
         )
         .await;
         let _ = cx.update(|window, _| {
@@ -4379,9 +4380,7 @@ fn retarget_after_relift(key: &str, win: &mut Window, cx: &mut App) {
     let key = key.to_owned();
     win.spawn(cx, async move |cx| {
         loop {
-            cx.background_executor()
-                .timer(Duration::from_millis(16))
-                .await;
+            cx.background_executor().timer(FRAME_TICK).await;
             let more = cx
                 .update(|window, cx| {
                     if retarget(&key, window, cx) {
@@ -4691,7 +4690,7 @@ pub fn edge_glow(c: &Chrome) -> Option<AnyElement> {
                         )
                         .with_animation(
                             "edge-glow",
-                            gpui::Animation::new(Duration::from_millis(180)),
+                            gpui::Animation::new(ardia_theme::motion::duration::MEDIUM),
                             |d, t| d.opacity(t),
                         ),
                 ),
@@ -4716,7 +4715,7 @@ pub fn pin_slot_zone(c: &Chrome) -> AnyElement {
         .flex()
         .items_center()
         .justify_center()
-        .child(icon(Icon::Pin, 13., tokens.drop_mark))
+        .child(icon(Icon::Pin, icon_size::XL, tokens.drop_mark))
         .into_any_element()
 }
 
@@ -4904,7 +4903,7 @@ pub fn pin_slot_overlay(c: &Chrome) -> Option<AnyElement> {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .child(icon(Icon::Pin, 13., tokens.drop_mark)),
+                    .child(icon(Icon::Pin, icon_size::XL, tokens.drop_mark)),
             )
             .into_any_element(),
     )
@@ -5450,7 +5449,7 @@ pub(super) mod tests {
 
     #[test]
     fn edge_detection_handles_bands_overshoot_docking_wobble_and_scale() {
-        const { assert!(EDGE_HOLD_MS <= 350 && EDGE_HOLD_MS > SPLIT_HOLD_MS) };
+        const { assert!(EDGE_HOLD_DEBOUNCE_MS <= 350 && EDGE_HOLD_DEBOUNCE_MS > SPLIT_HOLD_DEBOUNCE_MS) };
         let right = edge_fade(Edge::Right);
         assert_eq!(
             (right.first(), right.last(), edge_fade(Edge::Left)[1]),
@@ -5572,7 +5571,7 @@ pub(super) mod tests {
         with_window(window, |s| {
             s.phase = DragState::External {
                 spot: DropSpot::BeforeRow(id("a")),
-                at: Instant::now() - Duration::from_millis(EXTERNAL_HOLD_MS + 50),
+                at: Instant::now() - Duration::from_millis(EXTERNAL_HOLD_DEBOUNCE_MS + 50),
             };
         });
         assert_eq!(external_index(window, &order), None);

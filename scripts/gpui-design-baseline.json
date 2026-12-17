@@ -12,13 +12,6 @@
     "crates/ardia-ui/src/popovers/downloads.rs": 1,
     "crates/ardia-ui/src/popovers/menu_items.rs": 1,
     "crates/ardia-ui/src/shell_widgets.rs": 7,
-    "crates/ardia-ui/src/sidebar/header.rs": 1,
-    "crates/ardia-ui/src/sidebar/pinned_grid.rs": 3,
-    "crates/ardia-ui/src/sidebar/pinned_split.rs": 1,
-    "crates/ardia-ui/src/sidebar/tab_row.rs": 1,
-    "crates/ardia-ui/src/sidebar/tab_strip.rs": 2,
-    "crates/ardia-ui/src/sidebar/tile_transition/paint.rs": 1,
-    "crates/ardia-ui/src/sidebar/update_button.rs": 1,
     "crates/ardia-ui/src/site/parts.rs": 1,
     "crates/ardia-ui/src/site/prompts.rs": 1,
     "crates/ardia-ui/src/window/caption_buttons.rs": 1,
@@ -27,12 +20,8 @@
   "restyled-primitive": {
     "crates/ardia-ui/src/bookmarks_bar/mod.rs": 3,
     "crates/ardia-ui/src/omnibox/view.rs": 2,
-    "crates/ardia-ui/src/sidebar/folders.rs": 2,
-    "crates/ardia-ui/src/sidebar/tab_row.rs": 6,
-    "crates/ardia-ui/src/sidebar/tab_strip.rs": 7,
     "crates/ardia-ui/src/sidebar/tab_switcher.rs": 1,
-    "crates/ardia-ui/src/sidebar/tab_switcher/deck.rs": 8,
-    "crates/ardia-ui/src/sidebar/update_button.rs": 3
+    "crates/ardia-ui/src/sidebar/tab_switcher/deck.rs": 8
   },
   "hand-text-style": {
     "crates/ardia-ui/src/popovers/cast.rs": 2,
@@ -40,8 +29,6 @@
     "crates/ardia-ui/src/popovers/panel.rs": 1,
     "crates/ardia-ui/src/popovers/side_panel.rs": 1,
     "crates/ardia-ui/src/report/sheet.rs": 11,
-    "crates/ardia-ui/src/sidebar/mod.rs": 1,
-    "crates/ardia-ui/src/sidebar/tab_strip.rs": 2,
     "crates/ardia-ui/src/site/parts.rs": 6,
     "crates/ardia-ui/src/site/prompts.rs": 6
   },

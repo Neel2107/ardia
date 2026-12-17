@@ -33,7 +33,7 @@ pub(super) fn examples(p: &Palette, folder: usize, cx: &Context<Gallery>) -> Div
         .child(group(
             p,
             "Tab chips",
-            "Selected fill  ·  Backing  ·  Content inset  ·  Count chip",
+            "Selected fill  ·  Backing  ·  Outline  ·  Content inset  ·  Count chip",
             row()
                 .gap(px(space::M))
                 .children([(0usize, "Pinned"), (1, "Muted")].map(|(index, name)| {
@@ -49,7 +49,13 @@ pub(super) fn examples(p: &Palette, folder: usize, cx: &Context<Gallery>) -> Div
                     .child(TabControl::chip(row_group, space::L, radius::badge(), p).child("3"));
                     let framed = TabControl::content_inset(frame, space::M, space::S);
                     let filled = TabControl::selected_fill(framed, index == 0, p);
-                    TabControl::backing(filled, (index == 1).then_some(p.group_fill)).flex_1()
+                    let backed = TabControl::backing(filled, (index == 1).then_some(p.group_fill));
+                    TabControl::outline(
+                        backed,
+                        crate::primitives::tokens::HAIRLINE,
+                        p.pinned_resting_stroke,
+                    )
+                    .flex_1()
                 })),
         ))
         .child(group(

@@ -239,10 +239,10 @@ thread_local! {
     static LIST_CADENCE: RefCell<ScrollCadence> = RefCell::new(ScrollCadence::default());
 }
 
-const NEW_SCROLL_GAP_MS: f32 = 250.0;
+const NEW_SCROLL_WINDOW_MS: f32 = 250.0;
 const STALL_GAP_MS: f32 = 34.0;
-const FRAME_PACED_GAP_MS: f32 = 24.0;
-const STEADY_PT_PER_MS: f32 = 0.2;
+const FRAME_PACED_WINDOW_MS: f32 = 24.0;
+const STEADY_PT_PER_MS_FLOOR: f32 = 0.2;
 
 #[derive(Debug, Default)]
 pub struct ScrollCadence {
@@ -261,10 +261,12 @@ impl ScrollCadence {
             None => (f32::INFINITY, 0.0, false),
         };
         let was_steady = same_list && self.steady;
-        self.steady =
-            same_list && gap > 0.0 && gap <= FRAME_PACED_GAP_MS && moved / gap >= STEADY_PT_PER_MS;
+        self.steady = same_list
+            && gap > 0.0
+            && gap <= FRAME_PACED_WINDOW_MS
+            && moved / gap >= STEADY_PT_PER_MS_FLOOR;
         self.last = Some((at, y, list.to_owned()));
-        if gap > NEW_SCROLL_GAP_MS {
+        if gap > NEW_SCROLL_WINDOW_MS {
             Some("sidebar_scrolls")
         } else if gap > STALL_GAP_MS && was_steady {
             Some("sidebar_scroll_stalls")
@@ -771,12 +773,11 @@ fn field_page(c: &Chrome, show_incognito: bool) -> Vec<AnyElement> {
             .flex()
             .items_center()
             .child(
-                div()
+                crate::primitives::tokens::typography::TextRole::BodyEmphasis
+                    .apply(div())
                     .flex_shrink(1.0)
                     .min_w_0()
                     .truncate()
-                    .text_size(px(crate::primitives::tokens::type_size::body()))
-                    .font_weight(gpui::FontWeight::MEDIUM)
                     .text_color(p.text)
                     .child(SharedString::from(host)),
             )
@@ -790,8 +791,12 @@ fn field_page(c: &Chrome, show_incognito: bool) -> Vec<AnyElement> {
                         this.debug_selector(|| "url-trail-shown".into())
                     })
                     .child(
-                        crate::primitives::fade_label::fade_label(trail, p.text_secondary, 13.0)
-                            .fade_width(FIELD_TRAIL_FADE),
+                        crate::primitives::fade_label::fade_label(
+                            trail,
+                            p.text_secondary,
+                            crate::primitives::tokens::type_size::body(),
+                        )
+                        .fade_width(FIELD_TRAIL_FADE),
                     ),
             )
             .into_any_element(),

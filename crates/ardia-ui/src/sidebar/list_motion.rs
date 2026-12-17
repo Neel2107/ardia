@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use ardia_state::TabId;
-use ardia_theme::motion::CubicBezier;
+use ardia_theme::motion::{CubicBezier, duration};
 use gpui::{
     AnyElement, App, Bounds, Element, GlobalElementId, InspectorElementId, IntoElement, LayoutId,
     Pixels, Point, Styled, Window, canvas, point,
@@ -10,8 +10,8 @@ use gpui::{
 
 use crate::sidebar::motion_clock;
 
-pub const SLIDE_MS: u64 = 140;
-pub const APPEAR_MS: u64 = 140;
+pub const SLIDE_MS: u64 = duration::BASE.as_millis() as u64;
+pub const APPEAR_MS: u64 = duration::BASE.as_millis() as u64;
 pub const MAX_APPEARING: usize = 4;
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -47,7 +47,7 @@ crate::window::forget::window_state! {
 
 pub fn note_jumps(window: &str, jumped: &[TabId]) {
     let now = motion_clock::now();
-    let reach = Duration::from_millis(SLIDE_MS + EMERGE_SLACK_MS);
+    let reach = Duration::from_millis(SLIDE_MS + EMERGE_SLACK_GUARD_MS);
     JUMPS.with(|j| {
         let mut j = j.borrow_mut();
         j.retain(|(w, _), at| w != window && motion_clock::since(*at) < reach);
@@ -58,7 +58,7 @@ pub fn note_jumps(window: &str, jumped: &[TabId]) {
 }
 
 fn jumping(key: &(String, TabId)) -> bool {
-    let reach = Duration::from_millis(SLIDE_MS + EMERGE_SLACK_MS);
+    let reach = Duration::from_millis(SLIDE_MS + EMERGE_SLACK_GUARD_MS);
     JUMPS.with(|j| {
         j.borrow()
             .get(key)
@@ -67,7 +67,7 @@ fn jumping(key: &(String, TabId)) -> bool {
 }
 
 fn opening(key: &(String, TabId)) -> bool {
-    let reach = Duration::from_millis(SLIDE_MS + EMERGE_SLACK_MS);
+    let reach = Duration::from_millis(SLIDE_MS + EMERGE_SLACK_GUARD_MS);
     OPENING.with(|o| {
         o.borrow()
             .get(key)
@@ -301,7 +301,7 @@ pub fn opened_rows(before: &[TabId], after: &[TabId]) -> Vec<TabId> {
     opened
 }
 
-pub const LIST_CHANGE_REACH_MS: u64 = 150;
+pub const LIST_CHANGE_REACH_WINDOW_MS: u64 = 150;
 
 pub const LIST_CHANGE_REACH_PASSES: u64 = 2;
 
@@ -331,7 +331,7 @@ fn list_changed(window: &str) -> bool {
     let now_in = pass(window);
     LIST_CHANGES.with(|c| {
         c.borrow().get(window).is_some_and(|change| {
-            motion_clock::since(change.at) < Duration::from_millis(LIST_CHANGE_REACH_MS)
+            motion_clock::since(change.at) < Duration::from_millis(LIST_CHANGE_REACH_WINDOW_MS)
                 && now_in <= change.pass + LIST_CHANGE_REACH_PASSES
         })
     })
@@ -354,7 +354,7 @@ pub fn note_opens(window: &str, opened: &[TabId]) {
             a.insert((window.to_owned(), id.clone()), now);
         }
     });
-    let reach = Duration::from_millis(SLIDE_MS + EMERGE_SLACK_MS);
+    let reach = Duration::from_millis(SLIDE_MS + EMERGE_SLACK_GUARD_MS);
     OPENING.with(|o| {
         let mut o = o.borrow_mut();
         o.retain(|_, at| motion_clock::since(*at) < reach);
@@ -364,7 +364,7 @@ pub fn note_opens(window: &str, opened: &[TabId]) {
     });
 }
 
-pub const EMERGE_SLACK_MS: u64 = 50;
+pub const EMERGE_SLACK_GUARD_MS: u64 = 50;
 
 pub fn appear_progress(elapsed: Duration) -> f32 {
     let t = elapsed.as_secs_f64() / Duration::from_millis(APPEAR_MS).as_secs_f64();
@@ -887,9 +887,9 @@ mod tests {
     }
 
     #[test]
-    fn the_slide_eases_to_rest_in_140_ms() {
+    fn the_slide_eases_to_rest_in_150_ms() {
         assert_eq!(slide_progress(Duration::ZERO), 0.0);
-        assert!((slide_progress(Duration::from_millis(140)) - 1.0).abs() < 1e-4);
-        assert!(slide_progress(Duration::from_millis(70)) > 0.5);
+        assert!((slide_progress(Duration::from_millis(150)) - 1.0).abs() < 1e-4);
+        assert!(slide_progress(Duration::from_millis(75)) > 0.5);
     }
 }

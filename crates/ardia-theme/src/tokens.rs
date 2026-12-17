@@ -952,6 +952,7 @@ pub mod shadow {
     pub const FLOATING_SIDEBAR: ShadowLevel = panel_share(1.0, 20.0, [0.0, 6.0]);
     pub const HUD: ShadowLevel = level(0.3, 0.1, 12.0, 2.0);
     pub const CONTACT: ShadowLevel = level(0.15, 0.08, 4.0, 1.0);
+    pub const TILE_GLOW: ShadowLevel = level(0.15, 0.12, 3.0, 0.5);
     pub const RESTING_LIFT: [ShadowLevel; 2] =
         [level(0.08, 0.08, 2.0, 0.5), level(0.04, 0.04, 1.0, 2.0)];
 }

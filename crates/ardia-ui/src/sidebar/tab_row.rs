@@ -590,7 +590,7 @@ pub fn speaker_badge(
         .debug_selector(move || selector.to_string())
         .w(px(w))
         .justify_center()
-        .when_some(badge.backing, |this, fill| this.bg(fill))
+        .map(|this| TabControl::backing(this, badge.backing))
         .tooltip(tooltip(title.into(), c.p))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .on_click(toggle_mute_press(c, tab))
@@ -1180,7 +1180,7 @@ pub(crate) fn agent_mark(c: &Chrome, tab: &TabId, radius: f32) -> AnyElement {
         .debug_selector(move || format!("agent-row:{}", id.as_str()))
         .rounded(px(radius))
         .border(px(GROUP_RING_WIDTH))
-        .border_color(c.p.accent.opacity(0.45))
+        .border_color(c.p.accent.opacity(ardia_theme::tokens::agent::RING_ALPHA))
         .into_any_element()
 }
 
@@ -1709,9 +1709,8 @@ fn split_pane(
         })
         .flex_1()
         .min_w_0()
-        .pl(px(leading))
-        .pr(px(PANE_CLOSE_INSET))
-        .when_some(shown, |this, color| this.bg(color))
+        .map(|this| TabControl::content_inset(this, leading, PANE_CLOSE_INSET))
+        .map(|this| TabControl::backing(this, shown))
         .map(|this| TabControl::press_wash(this, pressed))
         .on_hover(crate::sidebar::scroll_hold::held_hover(
             c.window.id.as_str().to_owned(),
@@ -2223,8 +2222,13 @@ pub fn new_tab_row(c: &Chrome, at_list_end: bool) -> AnyElement {
                     new_tab_button
                         .a11y_button(crate::i18n::t("New Tab"))
                         .flex_1()
-                        .pl(px(sidebar::ROW_CONTENT_LEFT))
-                        .pr(px(new_tab_press_right(show_tab_menu_button)))
+                        .map(|row| {
+                            TabControl::content_inset(
+                                row,
+                                sidebar::ROW_CONTENT_LEFT,
+                                new_tab_press_right(show_tab_menu_button),
+                            )
+                        })
                         .gap(px(TITLE_GAP))
                         .map(|row| paint_row(row, fill, Vec::new(), true, Some(row_hovered)))
                         .tooltip(tooltip(new_tab_tooltip(c).into(), c.p))

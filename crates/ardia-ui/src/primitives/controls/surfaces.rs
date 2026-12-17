@@ -30,6 +30,10 @@ pub fn level_shadow(color: Hsla, level: &ShadowLevel) -> BoxShadow {
     }
 }
 
+pub fn tinted_shadows(color: Hsla, level: &ShadowLevel, dark: bool) -> Vec<BoxShadow> {
+    vec![level_shadow(color.opacity(level.opacity(dark)), level)]
+}
+
 pub fn panel_shadows(p: &Palette) -> Vec<BoxShadow> {
     vec![level_shadow(p.popover_shadow, &shadow::POPOVER)]
 }
@@ -512,4 +516,34 @@ pub(crate) fn theme_panel_fill(treatment: &ardia_theme::WindowTreatment) -> gpui
     }
     .color_at([size[0] / 2.0, size[1] / 2.0], size)
     .into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tinted_shadows_scale_the_tint_by_the_level_for_each_appearance() {
+        let state = crate::mock::fresh_state();
+        for appearance in [gpui::WindowAppearance::Dark, gpui::WindowAppearance::Light] {
+            let p = crate::look::Look::new(&state, "missing", appearance).p;
+            let glow = tinted_shadows(p.mark, &shadow::TILE_GLOW, p.dark);
+            assert_eq!(glow.len(), 1);
+            assert_eq!(
+                glow[0].color,
+                p.mark.opacity(shadow::TILE_GLOW.opacity(p.dark))
+            );
+            assert_eq!(
+                glow[0].offset,
+                point(px(0.), px(shadow::TILE_GLOW.offset[1]))
+            );
+            assert_eq!(glow[0].blur_radius, px(shadow::TILE_GLOW.radius));
+        }
+        assert_eq!(shadow::TILE_GLOW.opacity(true), 0.15);
+        assert_eq!(shadow::TILE_GLOW.opacity(false), 0.12);
+        assert_eq!(
+            (shadow::TILE_GLOW.radius, shadow::TILE_GLOW.offset),
+            (3.0, [0.0, 0.5])
+        );
+    }
 }

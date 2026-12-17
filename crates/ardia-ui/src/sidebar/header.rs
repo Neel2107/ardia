@@ -8,6 +8,7 @@ use crate::window::place_at::PlaceAt;
 use ardia_state::shortcuts::Platform;
 use ardia_state::windows::{Popover, WindowKind};
 use ardia_theme::layout::{lights, sidebar};
+use ardia_theme::tokens::opacity::TINT_BLEND;
 use gpui::{
     AnyElement, App, Element, FontWeight, GlobalElementId, InspectorElementId, LayoutId,
     MouseButton, ParentElement, Pixels, SharedString, Styled, TextRun, Window, div, prelude::*,
@@ -608,12 +609,9 @@ pub fn downloads_button(c: &Chrome, spot: ButtonSpot) -> AnyElement {
         p.downloads_tint,
     ))
     .when_some(progress, |this, fraction| {
-        this.child(div().centred_overlay().child(progress_ring(
-            19.,
-            fraction as f32,
-            p.downloads_tint.opacity(0.2),
-            p.form_accent,
-        )))
+        let track = p.downloads_tint.opacity(TINT_BLEND);
+        let ring = progress_ring(19., fraction as f32, track, p.form_accent);
+        this.child(div().centred_overlay().child(ring))
     })
     .into_any_element()
 }

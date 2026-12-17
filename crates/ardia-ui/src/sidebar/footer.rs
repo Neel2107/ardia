@@ -27,10 +27,10 @@ pub const SWITCHER_ICON_CELL: f32 = 26.0;
 pub const SWITCHER_ICON: f32 = 11.0;
 pub const FOOTER_BOTTOM_GAP: f32 = 3.0;
 pub const DOT_TOOLTIP_LIFT: f32 = 18.25;
-pub const TOOLTIP_DELAY: Duration = Duration::from_millis(500);
-pub const TOOLTIP_FADE: Duration = Duration::from_millis(100);
+pub const TOOLTIP_DEBOUNCE: Duration = Duration::from_millis(500);
+pub const TOOLTIP_FADE: Duration = ardia_theme::motion::duration::FAST;
 pub const DOT_DRAG_START: f32 = 4.0;
-pub const DOT_SETTLE: Duration = Duration::from_millis(150);
+pub const DOT_SETTLE: Duration = ardia_theme::motion::duration::BASE;
 pub const SQUEEZED_DOT_GAP: f32 = ardia_theme::tokens::space::XXS;
 pub const SQUEEZED_CELL_MIN: f32 = 4.0;
 
@@ -291,7 +291,7 @@ fn shifted(state: &mut FooterState, id: &ProfileId, target: f32, now: Instant) -
 
 fn tooltip_above(c: &Chrome, name: SharedString, cell: f32, key: String) -> AnyElement {
     let p = *c.surface().p;
-    let delay = TOOLTIP_DELAY.as_secs_f32();
+    let delay = TOOLTIP_DEBOUNCE.as_secs_f32();
     let total = delay + TOOLTIP_FADE.as_secs_f32();
     deferred(
         div()

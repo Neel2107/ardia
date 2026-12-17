@@ -35,6 +35,7 @@ use crate::primitives::glass::{GlassState, pinned_grid_glass_group};
 use crate::primitives::glass_states::{GLASS_CONTROL_GROUP, grouped_tile_glass};
 use crate::primitives::icons::{Icon, icon};
 use crate::primitives::theme_bridge::hsla;
+use crate::primitives::tokens::opacity;
 use crate::primitives::unread::tile_unread;
 use crate::sidebar::drag::{self, DragKind, DropContext, Ghost, GridPlace, GridTarget};
 use crate::sidebar::drag_motion;
@@ -66,7 +67,7 @@ pub fn tile_look(selection: &DockSelection) -> TileLook {
             None,
         ),
         DockRing::BlurredIcon { width, backing, .. } => {
-            (Some((hsla(backing).opacity(0.75), width)), None)
+            (Some((hsla(backing).opacity(opacity::STRONG), width)), None)
         }
         DockRing::Rim { rim, outline } => (Some((hsla(rim), 0.5)), Some((hsla(outline), 0.5))),
     };
@@ -87,9 +88,9 @@ pub fn selected_tile_look(theme: IconTheme, look: &Look) -> TileLook {
     let mut look = tile_look(&dock_selection(theme, &look.theme.roles, style));
     match theme {
         IconTheme::Blur { mean, .. } => {
-            look.fill = look.fill.blend(hsla(mean).opacity(0.22));
+            look.fill = look.fill.blend(hsla(mean).opacity(opacity::TINT_BLEND));
             if let Some((_, width)) = look.ring {
-                look.ring = Some((hsla(mean).opacity(0.9), width));
+                look.ring = Some((hsla(mean).opacity(opacity::NEAR_OPAQUE), width));
             }
         }
         IconTheme::Template { .. } | IconTheme::Default => {}
@@ -220,7 +221,7 @@ pub(crate) fn top_app_look(
 }
 
 pub const GLASS_RING: f32 = 2.0;
-pub const SOFT_LIGHT_RING_ALPHA: f32 = 0.3;
+pub const SOFT_LIGHT_RING_ALPHA: f32 = opacity::TINT_HOVER;
 pub const PEEK_MARK_ICON: f32 = 16.0;
 
 pub fn glass_selection(look: TileLook) -> TileLook {

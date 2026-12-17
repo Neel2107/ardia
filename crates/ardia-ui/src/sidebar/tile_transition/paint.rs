@@ -9,7 +9,8 @@ use gpui::{
 };
 
 use crate::look::Look;
-use crate::primitives::controls::shadow;
+use crate::primitives::controls::level_shadow;
+use ardia_theme::tokens::shadow::TILE_GLOW;
 use crate::primitives::glass_glow::{GlowHue, HUE_OPACITY_DARK, HUE_OPACITY_LIGHT};
 use crate::scale::px;
 use crate::sidebar::pinned_grid::{TileLook, TileStyle, glow_hue, selected_face, sized_glass_hue};
@@ -120,7 +121,7 @@ impl TileSwatch {
 }
 
 pub fn tile_glow(mark: Hsla, dark: bool) -> Hsla {
-    mark.opacity(if dark { 0.15 } else { 0.12 })
+    mark.opacity(TILE_GLOW.opacity(dark))
 }
 
 fn backdrop_image(image: Arc<RenderImage>, radius: f32) -> AnyElement {
@@ -142,7 +143,7 @@ pub fn settled(
 ) -> Vec<AnyElement> {
     let glow: Vec<_> = face
         .inner
-        .map(|_| shadow(tile_glow(mark, dark), 0.5, 3.))
+        .map(|_| level_shadow(tile_glow(mark, dark), &TILE_GLOW))
         .into_iter()
         .collect();
     let surface = div()
@@ -354,7 +355,7 @@ pub fn layers(fx: &TileEffect, frame: Frame, extra: Option<AnyElement>) -> AnyEl
     let glow = fx
         .settled()
         .glow
-        .map(|color| vec![shadow(color.opacity(fx.presence()), 0.5, 3.)]);
+        .map(|color| vec![level_shadow(color.opacity(fx.presence()), &TILE_GLOW)]);
     let extra = extra.map(|extra| {
         div()
             .absolute()

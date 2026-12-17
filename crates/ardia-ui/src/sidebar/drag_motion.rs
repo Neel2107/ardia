@@ -17,7 +17,7 @@ pub const MORPH_OMEGA: f32 = std::f32::consts::TAU / 0.1;
 pub const REST_PROGRESS: f32 = 0.998;
 pub const LIFT_SLOP: f32 = 10.0;
 pub const AWAY_SLOP: f32 = 40.0;
-pub const SETTLE_LIMIT_MS: u64 = 600;
+pub const SETTLE_TIMEOUT_MS: u64 = 600;
 pub const PANE_INSET: f32 = ardia_theme::tokens::space::XS;
 pub const PANE_GAP: f32 = ardia_theme::tokens::space::XS;
 pub const SCROLL_EDGE: f32 = 28.0;
@@ -618,7 +618,7 @@ fn with_settle<R>(window: &str, f: impl FnOnce(&mut Settle, Instant) -> R) -> Op
     SETTLES.with(|cell| {
         let mut map = cell.borrow_mut();
         let settle = map.get_mut(window)?;
-        if now.saturating_duration_since(settle.since) >= Duration::from_millis(SETTLE_LIMIT_MS) {
+        if now.saturating_duration_since(settle.since) >= Duration::from_millis(SETTLE_TIMEOUT_MS) {
             settle.released = true;
         }
         let landed = settle

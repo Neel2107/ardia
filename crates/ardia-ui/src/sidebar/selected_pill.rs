@@ -5,6 +5,7 @@ use crate::primitives::a11y::Accessible;
 use crate::scale::px;
 use ardia_state::TabId;
 use ardia_theme::layout::sidebar;
+use ardia_theme::motion::duration;
 use gpui::{
     AnyElement, ElementId, IntoElement, MouseButton, ParentElement, Pixels, SharedString, Styled,
     div, point, prelude::*,
@@ -29,10 +30,10 @@ pub const ICON_GAP: f32 = ardia_theme::tokens::space::S;
 pub const ARROW: f32 = 10.0;
 pub const ENTER_SCALE_RISE: f32 = 13.0;
 pub const EXIT_DROP: f32 = 2.0;
-pub const ENTER_MS: u64 = 150;
+pub const ENTER_MS: u64 = duration::BASE.as_millis() as u64;
 pub const ENTER_SCALE: f32 = 0.2;
 pub const EXIT_SCALE: f32 = 0.5;
-pub const EXIT_MS: u64 = 60;
+pub const EXIT_MS: u64 = duration::INSTANT.as_millis() as u64;
 pub const SETTLE_MS: u64 = 400;
 pub const REVEAL_MARGIN: f32 = ardia_theme::tokens::space::S;
 

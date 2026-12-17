@@ -497,12 +497,12 @@ fn row_hovered(
         let hold = with_state(window_key, |s| {
             let shown = s.shown.as_ref().filter(|shown| &shown.tab != tab)?;
             if calendar_crossing(shown, mouse, side) {
-                return Some(CALENDAR_CROSSING_MS);
+                return Some(CALENDAR_CROSSING_DEBOUNCE_MS);
             }
             let from = s.exit.unwrap_or(mouse);
             s.card
                 .is_some_and(|card| card_reach(card, from, mouse) != CardReach::Away)
-                .then_some(AIM_HOLD_MS)
+                .then_some(AIM_HOLD_DEBOUNCE_MS)
         });
         if let Some(hold) = hold {
             hold_for_aim(window_key, tab, side, calendar_preview, hold, window, cx);
@@ -596,7 +596,7 @@ fn row_hovered(
     let key = window_key.to_owned();
     let generation = shown.generation;
     let wait = Duration::from_millis(if crossing {
-        CALENDAR_CROSSING_MS
+        CALENDAR_CROSSING_DEBOUNCE_MS
     } else {
         LEAVE_TOWARD_MS
     });
@@ -617,8 +617,8 @@ fn row_hovered(
         .detach();
 }
 
-pub const AIM_HOLD_MS: u64 = 200;
-const CALENDAR_CROSSING_MS: u64 = 300;
+pub const AIM_HOLD_DEBOUNCE_MS: u64 = 200;
+const CALENDAR_CROSSING_DEBOUNCE_MS: u64 = 300;
 const EXIT_SLOP: f32 = 1.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

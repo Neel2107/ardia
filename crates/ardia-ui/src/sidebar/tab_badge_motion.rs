@@ -10,8 +10,8 @@ use crate::host_data::CaptureBadge;
 use crate::primitives::favicon::Favicon;
 use crate::sidebar::motion_clock;
 
-pub const BADGE_MS: u64 = 170;
-pub const MUTE_SWAP_MS: u64 = 170;
+pub const BADGE_MS: u64 = ardia_theme::motion::duration::BASE.as_millis() as u64;
+pub const MUTE_SWAP_MS: u64 = BADGE_MS;
 pub const BADGE_SCALE_FROM: f32 = 0.72;
 pub const SWAP_SCALE_FROM: f32 = 0.76;
 pub const MUTE_PULSE_DEPTH: f32 = 0.12;

@@ -307,7 +307,7 @@ fn hold_a_row_on_a_tile(
 #[gpui::test]
 fn a_row_held_on_a_tile_makes_a_folder_with_it(cx: &mut TestAppContext) {
     let _clock = SteppedClock::start();
-    let hold = Duration::from_millis(crate::sidebar::drag::FOLDER_HOLD_MS);
+    let hold = Duration::from_millis(crate::sidebar::drag::FOLDER_HOLD_DEBOUNCE_MS);
     let held = hold_a_row_on_a_tile(cx, hold, hold);
     assert!(
         held.folder_of(&held.tab).is_some(),
@@ -321,7 +321,7 @@ fn a_row_held_on_a_tile_makes_a_folder_with_it(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_folder_hold_waits_for_the_motion_clock_not_the_executor(cx: &mut TestAppContext) {
     let _clock = SteppedClock::start();
-    let hold = Duration::from_millis(crate::sidebar::drag::FOLDER_HOLD_MS);
+    let hold = Duration::from_millis(crate::sidebar::drag::FOLDER_HOLD_DEBOUNCE_MS);
     let held = hold_a_row_on_a_tile(cx, hold - Duration::from_millis(1), hold * 3);
     assert_eq!(
         held.folder_of(&held.tab),
