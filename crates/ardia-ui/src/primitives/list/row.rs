@@ -1,4 +1,6 @@
 use super::*;
+use crate::primitives::reveal_highlight::{RevealFit, reveal_layer};
+use crate::primitives::tokens::concentric;
 
 pub mod row_metrics {
     pub const MIN_HEIGHT: f32 = 40.;
@@ -13,7 +15,7 @@ pub struct Row {
     id: ElementId,
     title: Option<AnyElement>,
     label: Option<SharedString>,
-    highlight: Option<Hsla>,
+    reveal: f32,
     description: Option<AnyElement>,
     icon: Option<AnyElement>,
     native: bool,
@@ -29,7 +31,7 @@ impl Row {
             id: id.into(),
             title: None,
             label: None,
-            highlight: None,
+            reveal: 0.0,
             description: None,
             icon: None,
             native: false,
@@ -54,8 +56,8 @@ impl Row {
         self
     }
 
-    pub fn highlight(mut self, color: Hsla) -> Self {
-        self.highlight = Some(color);
+    pub fn reveal(mut self, glow: f32) -> Self {
+        self.reveal = glow;
         self
     }
 
@@ -137,7 +139,7 @@ pub fn row_padding(native: bool) -> (f32, f32, f32) {
 
 fn row_fill(color: Hsla) -> gpui::Div {
     let inset = spacing(space::XS);
-    let corner = crate::primitives::tokens::concentric(radius::card(), THICK_HAIRLINE + inset);
+    let corner = concentric(radius::card(), THICK_HAIRLINE + inset);
     div()
         .absolute()
         .inset(px(inset))
@@ -180,7 +182,13 @@ impl RenderOnce for Row {
             .flex_row()
             .items_center()
             .gap(px(spacing(space::L)))
-            .when_some(self.highlight, |this, color| this.child(row_fill(color)))
+            .children(reveal_layer(
+                RevealFit::Within {
+                    corner: concentric(radius::card(), THICK_HAIRLINE),
+                },
+                self.reveal,
+                &p,
+            ))
             .when_some(fill, |this, (state, opacity)| {
                 this.on_hover(move |hovered, _, cx| {
                     state.update(cx, |motion, cx| {

@@ -49,6 +49,7 @@ use crate::keybindings::{self, Dismiss, RunCommand, RunReservedCommand};
 use crate::look::{Look, ui_font};
 use crate::msg::{Emit, Msg};
 use crate::primitives::icons::Icon;
+use crate::primitives::reveal_highlight;
 use crate::primitives::text_input::{InputEvent, InputStyle, TextInput};
 use crate::primitives::tokens::{radius, space, type_size};
 use crate::primitives::{controls::NavigationCapsule, list::ListRow};
@@ -61,21 +62,6 @@ pub const NAV_WIDTH: f32 = 208.;
 pub const PANE_ROW_HEIGHT: f32 = 32.;
 pub const PANE_TILE: f32 = 20.0;
 pub const PANE_SYMBOL: f32 = 11.0;
-pub const FLASH_IN_MS: f32 = 100.0;
-pub const FLASH_HOLD_MS: f32 = 900.0;
-pub const FLASH_OUT_MS: f32 = 400.0;
-pub const FLASH_MS: u64 = (FLASH_IN_MS + FLASH_HOLD_MS + FLASH_OUT_MS) as u64;
-
-pub fn flash_envelope(elapsed_ms: f32) -> f32 {
-    use crate::primitives::tokens::Curve;
-    if elapsed_ms < FLASH_IN_MS {
-        Curve::Enter.ease(elapsed_ms / FLASH_IN_MS)
-    } else if elapsed_ms < FLASH_IN_MS + FLASH_HOLD_MS {
-        1.0
-    } else {
-        1.0 - Curve::Move.ease((elapsed_ms - FLASH_IN_MS - FLASH_HOLD_MS) / FLASH_OUT_MS)
-    }
-}
 pub const PREVIEW_DELAY_MS: u64 = 140;
 const PROFILE_COMMAND: &str = "settings:profile:";
 pub const SETTINGS_PEOPLE_WINDOW: &str = "settings";
@@ -803,14 +789,10 @@ impl SettingsWindowView {
         !self.history.forward.is_empty()
     }
 
-    pub(crate) fn flashing(&self, id: &str) -> bool {
-        self.flash == Some(id)
-    }
-
     pub(crate) fn flash_glow(&self, id: &str) -> f32 {
         match self.flash_at {
             Some(at) if self.flash == Some(id) => {
-                flash_envelope(motion_clock::since(at).as_secs_f32() * 1000.0)
+                reveal_highlight::reveal_glow(motion_clock::since(at))
             }
             _ => 0.0,
         }
@@ -856,7 +838,12 @@ impl SettingsWindowView {
                 self.visit_detail(destination, cx);
             }
         }
-        let flash_at = motion_clock::now();
+        let now = motion_clock::now();
+        let flash_at = if self.flash_glow(row.id) > 0.0 {
+            reveal_highlight::reveal_relit_at(now)
+        } else {
+            now
+        };
         self.flash = Some(row.id);
         self.flash_at = Some(flash_at);
         if let Some(index) =
@@ -870,7 +857,7 @@ impl SettingsWindowView {
         self.flash_task = Some(cx.spawn(async move |this, cx| {
             motion_clock::sleep_until(
                 cx.background_executor().clone(),
-                flash_at + std::time::Duration::from_millis(FLASH_MS),
+                flash_at + std::time::Duration::from_millis(reveal_highlight::REVEAL_MS),
             )
             .await;
             let _ = this.update(cx, |view, cx| {
@@ -1137,6 +1124,7 @@ impl SettingsWindowView {
                         self.selected_result,
                         !row.shown_in(&self.state.settings, &self.system),
                     );
+                    self.preview_task = None;
                     self.reveal(row.id, cx);
                 }
             }
@@ -2055,6 +2043,7 @@ impl SettingsWindowView {
                         panes::result_rows(self)[rank].shown_in(&self.state.settings, &self.system);
                     note_search_reveal(false, rank + panes::key_hits(self).len(), !shown);
                 }
+                self.preview_task = None;
                 self.reveal(id, cx);
             }
             other if other.starts_with(FILTER_COMMAND) => {
@@ -2923,16 +2912,6 @@ fn note_search_reveal(keyboard: bool, rank: usize, unshown: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn the_search_flash_rises_holds_and_fades_like_the_old_form() {
-        assert_eq!(flash_envelope(0.0), 0.0);
-        assert!(flash_envelope(50.0) > 0.8);
-        assert_eq!(flash_envelope(500.0), 1.0);
-        assert!((flash_envelope(1_200.0) - 0.5).abs() < 1e-4);
-        assert_eq!(flash_envelope(1_400.0), 0.0);
-        assert_eq!(FLASH_MS, 1_400);
-    }
 
     #[test]
     fn recorded_keys_become_shortcuts() {

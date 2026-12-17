@@ -10,7 +10,7 @@ use ardia_state::settings::{DEFAULT_PAGE_ZOOM_STOPS, OnLaunch, Settings, Setting
 use ardia_state::shortcuts::Platform;
 use ardia_state::{Action, ProfileId};
 use ardia_theme::SidebarTextSize;
-use gpui::{AnyElement, Hsla, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
+use gpui::{AnyElement, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
 use serde_json::Value;
 
 use crate::look::Palette;
@@ -22,6 +22,7 @@ use crate::primitives::controls::{
 use crate::primitives::icons::{Icon, icon};
 use crate::primitives::list::{Row as FormRow, row_description, row_metrics};
 use crate::primitives::pop_up_menu::{self, PopUpChoice};
+use crate::primitives::reveal_highlight::{RevealFit, reveal_highlight};
 use crate::primitives::tokens::{radius, space};
 use crate::primitives::virtual_list::{VirtualItem, virtual_list};
 use crate::settings::SettingsWindowView;
@@ -154,10 +155,6 @@ pub fn snap(value: f64, min: f64, max: f64, step: f64) -> f64 {
         value
     };
     (stepped.clamp(min, max) * 1000.0).round() / 1000.0
-}
-
-pub(super) fn search_flash(p: &Palette) -> Hsla {
-    p.form_accent.opacity(if p.dark { 0.22 } else { 0.16 })
 }
 
 pub fn selected_profile(view: &SettingsWindowView) -> Option<ProfileId> {
@@ -737,9 +734,7 @@ fn row_shell(
     let detail = description.is_some() || below.is_some();
     let body = FormRow::new(id, &p)
         .title(title_of(view, row))
-        .when(view.flashing(row.id), |this| {
-            this.highlight(search_flash(&p).opacity(view.flash_glow(row.id)))
-        })
+        .reveal(view.flash_glow(row.id))
         .when_some(link, |this, msg| this.on_click(view.emit.click(msg)))
         .when(detail, |this| {
             this.description_element(
@@ -784,16 +779,27 @@ fn section_header(
 
 fn form_field(view: &SettingsWindowView, row: &'static Row, body: AnyElement) -> AnyElement {
     let p = view.look.p;
-    div()
-        .id(SharedString::from(format!("setting:{}", row.id)))
-        .debug_selector(move || format!("setting:{}", row.id))
-        .rounded(px(radius::card()))
-        .when(view.flashing(row.id), |this| {
-            this.bg(search_flash(&p).opacity(view.flash_glow(row.id)))
-        })
-        .child(crate::primitives::sheets::sheet_label(&p).child(rows::shown_keys(row.title)))
-        .child(body)
-        .into_any_element()
+    revealed_block(
+        view,
+        row,
+        div()
+            .child(crate::primitives::sheets::sheet_label(&p).child(rows::shown_keys(row.title)))
+            .child(body),
+    )
+}
+
+fn revealed_block(view: &SettingsWindowView, row: &'static Row, block: gpui::Div) -> AnyElement {
+    reveal_highlight(
+        block
+            .id(SharedString::from(format!("setting:{}", row.id)))
+            .debug_selector(move || format!("setting:{}", row.id)),
+        RevealFit::Around {
+            corner: radius::card(),
+        },
+        view.flash_glow(row.id),
+        &view.look.p,
+    )
+    .into_any_element()
 }
 
 pub struct PopupItem {
@@ -1410,15 +1416,7 @@ fn cards(
     if labelled {
         form_field(view, row, body)
     } else {
-        div()
-            .id(SharedString::from(format!("setting:{}", row.id)))
-            .debug_selector(move || format!("setting:{}", row.id))
-            .rounded(px(radius::card()))
-            .when(view.flashing(row.id), |this| {
-                this.bg(search_flash(&view.look.p).opacity(view.flash_glow(row.id)))
-            })
-            .child(body)
-            .into_any_element()
+        revealed_block(view, row, div().child(body))
     }
 }
 
@@ -1446,9 +1444,7 @@ fn profile_colour(view: &SettingsWindowView, row: &'static Row) -> AnyElement {
             FormRow::new(SharedString::from(format!("setting:{}", row.id)), &p)
                 .title(rows::shown_keys(row.title))
                 .description(detail)
-                .when(view.flashing(row.id), |this| {
-                    this.highlight(search_flash(&p).opacity(view.flash_glow(row.id)))
-                })
+                .reveal(view.flash_glow(row.id))
                 .child(te::swatches(&view.emit, &profile_id, chosen, edited)),
         )
         .into_any_element();

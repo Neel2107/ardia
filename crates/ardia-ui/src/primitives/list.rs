@@ -389,9 +389,21 @@ pub fn group_header(
     title: impl Into<SharedString>,
     detail: Option<SharedString>,
 ) -> gpui::Div {
-    div()
+    group_header_gap(group_header_title(p, title, detail))
+}
+
+pub fn group_header_gap(header: gpui::Div) -> gpui::Div {
+    header
         .mt(px(spacing(space::XXXL)))
         .mb(px(spacing(space::M)))
+}
+
+pub fn group_header_title(
+    p: &Palette,
+    title: impl Into<SharedString>,
+    detail: Option<SharedString>,
+) -> gpui::Div {
+    div()
         .px(px(row_inset() + THICK_HAIRLINE))
         .flex()
         .items_center()
