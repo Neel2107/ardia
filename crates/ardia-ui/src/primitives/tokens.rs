@@ -6,8 +6,8 @@ use gpui::{BoxShadow, Hsla, black, point};
 
 pub use ardia_theme::plugin_style::spacing;
 pub use ardia_theme::tokens::{
-    DISABLED_OPACITY, ShadowLevel, capsule, concentric, hairline, radius, shadow, sheet_width,
-    space, swatch, toast_layout,
+    DISABLED_OPACITY, ShadowLevel, capsule, concentric, hairline, opacity, radius, shadow,
+    sheet_width, space, swatch, toast_layout,
 };
 
 pub mod typography;
@@ -102,20 +102,13 @@ pub mod line_height {
 pub const HAIRLINE: f32 = hairline::PANEL;
 pub const THICK_HAIRLINE: f32 = HAIRLINE * 2.0;
 
-pub mod duration {
-    use std::time::Duration;
-
-    pub const FAST: Duration = Duration::from_millis(100);
-    pub const BASE: Duration = Duration::from_millis(150);
-    pub const SLOW: Duration = Duration::from_millis(250);
-    pub const LONG: Duration = Duration::from_millis(400);
-}
+pub use ardia_theme::motion::{duration, ease};
 
 pub mod hover_fade {
     use std::time::Duration;
 
-    pub const SHOW: Duration = Duration::from_millis(50);
-    pub const HIDE: Duration = Duration::from_millis(200);
+    pub const SHOW: Duration = super::duration::INSTANT;
+    pub const HIDE: Duration = super::duration::MEDIUM;
 }
 
 pub mod press_scale {
