@@ -1,8 +1,9 @@
+use crate::primitives::tokens::typography::TextRole;
 use crate::scale::px;
 use ardia_state::{ProfileId, extension_rules};
 use gpui::{
-    AnyElement, ClipboardItem, Context, Entity, FontWeight, IntoElement, ParentElement,
-    SharedString, Styled, Subscription, Window, div, prelude::*,
+    AnyElement, ClipboardItem, Context, Entity, IntoElement, ParentElement, SharedString, Styled,
+    Subscription, Window, div, prelude::*,
 };
 use serde_json::Value;
 
@@ -319,13 +320,8 @@ pub(crate) trait TitleLine {
 impl TitleLine for Row {
     fn title_line(self, title: impl Into<SharedString>) -> Self {
         let title: SharedString = title.into();
-        self.title_element(
-            div()
-                .text_size(px(crate::primitives::tokens::type_size::body()))
-                .line_height(px(crate::primitives::tokens::line_height::body()))
-                .child(title.clone()),
-        )
-        .label(title)
+        self.title_element(TextRole::Body.apply(div()).child(title.clone()))
+            .label(title)
     }
 }
 
@@ -1327,11 +1323,11 @@ fn extension_image(
     let frame = div().flex_none().size(px(side));
     match image {
         Some(image) => frame
-            .child(
-                gpui::img(image)
-                    .size(px(side))
-                    .opacity(if ext.enabled { 1. } else { 0.5 }),
-            )
+            .child(gpui::img(image).size(px(side)).opacity(if ext.enabled {
+                1.
+            } else {
+                ardia_theme::tokens::opacity::HALF
+            }))
             .into_any_element(),
         None => frame
             .flex()
@@ -1663,12 +1659,7 @@ fn extension_page(view: &SettingsWindowView, profile: &ProfileId, id: &str) -> A
     );
     let header_row = row("ext-head", &p)
         .icon(extension_icon(&ext, DETAILS_ICON))
-        .title_element(
-            div()
-                .text_size(px(crate::primitives::tokens::type_size::title()))
-                .font_weight(FontWeight::SEMIBOLD)
-                .child(ext.name.clone()),
-        )
+        .title_element(TextRole::Title.apply(div()).child(ext.name.clone()))
         .description(ext.version_line())
         .child(toggle_control(
             view,
@@ -1683,10 +1674,9 @@ fn extension_page(view: &SettingsWindowView, profile: &ProfileId, id: &str) -> A
         .child(group(&p, [header_row]))
         .when(!ext.description.is_empty(), |this| {
             this.child(
-                div()
+                TextRole::Body
+                    .apply(div())
                     .mt(px(space::XL))
-                    .text_size(px(crate::primitives::tokens::type_size::body()))
-                    .line_height(px(crate::primitives::tokens::line_height::body()))
                     .text_color(p.text_secondary)
                     .child(ext.description.clone()),
             )

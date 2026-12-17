@@ -1,3 +1,4 @@
+use crate::primitives::tokens::typography::TextRole;
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::OnceLock;
@@ -129,23 +130,19 @@ pub fn update_settings(patch: SettingsPatch) -> Action {
     }
 }
 
-fn text_style(size: f32, line: f32) -> gpui::Div {
-    div().text_size(px(size)).line_height(px(line))
-}
-
 pub fn body_text() -> gpui::Div {
-    use crate::primitives::tokens::{line_height, type_size};
-    text_style(type_size::body(), line_height::body())
+    TextRole::Body.apply(div())
 }
 
 pub fn caption_text() -> gpui::Div {
-    use crate::primitives::tokens::{line_height, type_size};
-    text_style(type_size::caption(), line_height::caption())
+    TextRole::Caption.apply(div())
 }
 
 pub fn small_text() -> gpui::Div {
     use crate::primitives::tokens::{line_height, type_size};
-    text_style(type_size::small(), line_height::body())
+    div()
+        .text_size(px(type_size::small()))
+        .line_height(px(line_height::body()))
 }
 
 pub fn snap(value: f64, min: f64, max: f64, step: f64) -> f64 {
@@ -488,11 +485,9 @@ fn custom_ctrl_tab_note(view: &SettingsWindowView) -> Option<AnyElement> {
             .items_center()
             .gap(px(space::S))
             .child(
-                div()
+                TextRole::Caption.apply(div())
                     .flex_1()
                     .min_w_0()
-                    .text_size(px(crate::primitives::tokens::type_size::caption()))
-                    .line_height(px(crate::primitives::tokens::line_height::caption()))
                     .text_color(p.text_secondary)
                     .child(format!(
                         "{switch_key} is set to something else in Shortcuts, so these apply to the Tab Switcher's own keys."
@@ -1283,9 +1278,8 @@ fn picture_card(view: &SettingsWindowView, card: Card) -> AnyElement {
                             this.child(icon(Icon::CheckCircleFill, 12., p.form_accent))
                         })
                         .child(
-                            div()
-                                .text_size(px(crate::primitives::tokens::type_size::small()))
-                                .line_height(px(crate::primitives::tokens::line_height::small()))
+                            TextRole::Supporting
+                                .apply(div())
                                 .text_color(if selected { p.text } else { p.text_secondary })
                                 .child(title),
                         ),
@@ -2351,12 +2345,20 @@ pub(super) fn shortcut_override_count(settings: &Settings) -> usize {
     settings.shortcuts.len() + settings.mouse_shortcuts.len()
 }
 
+fn shortcut_divider(divider: gpui::Hsla, high_contrast: bool) -> gpui::Hsla {
+    if high_contrast {
+        divider
+    } else {
+        divider.opacity(ardia_theme::tokens::opacity::MUTED)
+    }
+}
+
 fn shortcut_list(view: &SettingsWindowView, row: &'static Row) -> AnyElement {
     let p = view.look.p;
-    let mut group = p;
-    if !view.look.high_contrast {
-        group.divider = p.divider.opacity(0.6);
-    }
+    let group = Palette {
+        divider: shortcut_divider(p.divider, view.look.high_contrast),
+        ..p
+    };
     let (resolved, shown) = shortcut_state(view);
     let customized = shortcut_override_count(&view.state.settings);
     let filter_label = ShortcutFilter::ALL
@@ -4057,6 +4059,16 @@ pub fn sync_section(view: &SettingsWindowView) -> AnyElement {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn shortcut_dividers_keep_their_full_alpha_in_high_contrast() {
+        let divider = gpui::black().opacity(ardia_theme::tokens::opacity::HALF);
+        assert_eq!(super::shortcut_divider(divider, true), divider);
+        assert_eq!(
+            super::shortcut_divider(divider, false),
+            divider.opacity(ardia_theme::tokens::opacity::MUTED)
+        );
+    }
+
     #[test]
     fn a_switch_names_its_shortcut_the_way_its_platform_writes_it() {
         use ardia_state::shortcuts::Platform;

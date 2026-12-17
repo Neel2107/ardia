@@ -87,7 +87,6 @@ no-raw-duration crates/ardia-ui/src/popovers/side_panel.rs 1 S8a moves these ont
 no-raw-duration crates/ardia-ui/src/popovers/toast_motion.rs 11 S8a moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/settings/extras.rs 1 S5 moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/settings/mod.rs 1 S5 moves these onto the ardia_theme::motion::duration scale added by S0
-no-raw-duration crates/ardia-ui/src/settings/strip_mode_previews.rs 2 S5 moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/sidebar/active_indicator.rs 1 S3b moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/sidebar/completed_footer.rs 1 S3b moves these onto the ardia_theme::motion::duration scale added by S0
 no-raw-duration crates/ardia-ui/src/sidebar/drag_motion.rs 1 S3b moves these onto the ardia_theme::motion::duration scale added by S0
