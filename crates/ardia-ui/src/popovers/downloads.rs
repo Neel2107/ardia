@@ -1080,7 +1080,7 @@ fn view_all(c: &Chrome) -> AnyElement {
                 .child(
                     div()
                         .size(px(12.))
-                        .mr(px(-3.))
+                        .mr(px(-space::XXS))
                         .flex()
                         .items_center()
                         .justify_center()
