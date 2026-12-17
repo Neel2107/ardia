@@ -1,5 +1,9 @@
 use ardia_theme::tokens::SPECULAR;
 pub(super) mod click;
+pub mod reflow;
+mod rings;
+use rings::{folder_drop_ring, folder_rings};
+mod ghost_look;
 
 use std::sync::Arc;
 
@@ -955,6 +959,9 @@ fn tile(
                 drag::row_ghost_width(&c),
                 width,
             );
+            ghost.tile_art = folder_drag
+                .is_none()
+                .then(|| ghost_look::tile_art(&c, &dragged, width));
             let folder = folder_drag.as_ref().map(|(folder, members)| {
                 (
                     &folder.id,
@@ -1063,11 +1070,10 @@ fn joined_rows(
     c: &Chrome,
     glass_group: u64,
     slots: &[GridSlot],
-    columns: usize,
-    width: f32,
-    gap: f32,
-    mut element: impl FnMut(&GridSlot, Option<SplitSeat>) -> AnyElement,
+    fit: GridFit,
+    mut element: impl FnMut(usize, &GridSlot, Option<SplitSeat>) -> AnyElement,
 ) -> Vec<AnyElement> {
+    let (columns, width, gap) = (fit.columns, fit.width, fit.gap);
     let splits: Vec<Option<ardia_state::SplitId>> = slots
         .iter()
         .map(|slot| {
@@ -1088,7 +1094,7 @@ fn joined_rows(
             .find(|run| run.start == at)
             .zip(splits[at].clone());
         let Some((run, split)) = joined_run else {
-            cells.push(element(&slots[at], None));
+            cells.push(element(at, &slots[at], None));
             at += 1;
             continue;
         };
@@ -1109,6 +1115,7 @@ fn joined_rows(
                 joined.push(pinned_split::split_divider(c, gap, backed));
             }
             joined.push(element(
+                index,
                 &slots[index],
                 Some(SplitSeat {
                     first: index == run.start,
@@ -1317,70 +1324,6 @@ fn cell_element(
     }
 }
 
-pub const FOLDER_RING_OUTSET: f32 = 3.0;
-pub const FOLDER_RING_WIDTH: f32 = 2.0;
-pub const FOLDER_RING_FROM_SCALE: f32 = 0.92;
-
-thread_local! {
-    static RINGS: std::cell::RefCell<std::collections::HashMap<(String, TabId), drag_motion::Slide>> =
-        std::cell::RefCell::new(std::collections::HashMap::new());
-}
-
-pub fn folder_rings(
-    window: &str,
-    heads: &[TabId],
-    target: Option<&TabId>,
-    now: std::time::Instant,
-) -> (Vec<(TabId, f32)>, bool) {
-    RINGS.with(|cell| {
-        let mut rings = cell.borrow_mut();
-        if let Some(target) = target {
-            rings
-                .entry((window.to_owned(), target.clone()))
-                .or_insert_with(|| drag_motion::Slide::resting(0.0, drag_motion::ROOM_OMEGA));
-        }
-        let mut shown = Vec::new();
-        let mut moving = false;
-        rings.retain(|(win, head), slide| {
-            if win != window {
-                return true;
-            }
-            let on = target == Some(head) && heads.contains(head);
-            slide.aim(if on { 1.0 } else { 0.0 }, now);
-            let value = slide.value(now);
-            let still = slide.moving(now);
-            moving |= still;
-            if value > 0.0 || still {
-                shown.push((head.clone(), value));
-            }
-            on || still || value > 0.0
-        });
-        (shown, moving)
-    })
-}
-
-fn folder_drop_ring(c: &Chrome, head: &TabId, shown: f32) -> AnyElement {
-    let tokens = row_look::tokens_of(c);
-    div()
-        .id(row_id("folder-drop-ring", head.as_str()))
-        .debug_selector(|| "folder-drop-ring".into())
-        .absolute()
-        .left(px(-FOLDER_RING_OUTSET))
-        .top(px(-FOLDER_RING_OUTSET))
-        .right(px(-FOLDER_RING_OUTSET))
-        .bottom(px(-FOLDER_RING_OUTSET))
-        .rounded(px(
-            ardia_theme::tokens::radius::pinned() + FOLDER_RING_OUTSET
-        ))
-        .continuous_corners()
-        .border(px(FOLDER_RING_WIDTH))
-        .border_color(tokens.drop_mark)
-        .bg(tokens.folder_drop_fill)
-        .opacity(shown)
-        .scale(FOLDER_RING_FROM_SCALE + (1.0 - FOLDER_RING_FROM_SCALE) * shown)
-        .into_any_element()
-}
-
 pub fn cell_head(cell: &TileCell) -> Option<&TabId> {
     match cell {
         TileCell::Tab(tab) => Some(&tab.id),
@@ -1468,16 +1411,19 @@ pub fn pinned_grid(
             !matches!(cell, TileCell::Folder { folder, .. } if Some(&folder.id) == dragged_folder.as_ref())
         })
         .collect();
+    let scale = DeviceScale::of(c);
+    let rows_of = |n: usize| n.div_ceil(fitted_grid(n, inner_width, balanced, scale).columns);
     let resting_gap = home
-        .filter(|_| !aimed || !cells.is_empty())
+        .filter(|_| {
+            !aimed || (!cells.is_empty() && rows_of(cells.len() + 1) > rows_of(cells.len()))
+        })
         .map(|_| drag::resting_tile_gap(home, cells.len(), aimed));
     let gap_at = drag::tile_gap_index(c)
         .or(resting_gap)
         .map(|i| i.min(cells.len()));
     let total = cells.len() + usize::from(gap_at.is_some());
-    let scale = DeviceScale::of(c);
     let fit = fitted_grid(total, inner_width, balanced, scale);
-    let (columns, width, gap) = (fit.columns, fit.width, fit.gap);
+    let (columns, width) = (fit.columns, fit.width);
     let drops = DropContext::new(c);
     let heads: Vec<(TabId, bool)> = cells
         .iter()
@@ -1536,7 +1482,8 @@ pub fn pinned_grid(
         slots.insert(at, GridSlot::Gap);
     }
     let window = c.window.id.as_str();
-    let rows = joined_rows(c, glass_group, &slots, columns, width, gap, |slot, seat| {
+    let mut reflow = reflow::start(window, profile);
+    let rows = joined_rows(c, glass_group, &slots, fit, |at, slot, seat| {
         let GridSlot::Cell(cell) = slot else {
             return gap_tile(width);
         };
@@ -1587,31 +1534,39 @@ pub fn pinned_grid(
                 )
             }
         };
-        let tile_deps = tabs_hash
-            ^ u64::from(width.to_bits()).rotate_left(7)
-            ^ glass_group.rotate_left(13)
-            ^ scale.bits().rotate_left(23)
-            ^ seat_bits.rotate_left(31);
-        let (cell_owned, drops_owned) = ((*cell).clone(), drops.clone());
         let tile_key = match cell {
             TileCell::Tab(t) => row_key("tile", t.id.as_str()),
             TileCell::Folder { folder, .. } => row_key("tile:folder", &folder.id),
         };
+        let slot = reflow::Place::slot(at, columns, width);
+        let shown = seat.map_or_else(|| reflow.place(&tile_key, slot), |_| slot);
+        let (dx, dy, drawn) = (shown.x - slot.x, shown.y - slot.y, shown.w);
+        let tile_deps = tabs_hash
+            ^ u64::from(drawn.to_bits()).rotate_left(7)
+            ^ glass_group.rotate_left(13)
+            ^ scale.bits().rotate_left(23)
+            ^ seat_bits.rotate_left(31);
+        let (cell_owned, drops_owned) = ((*cell).clone(), drops.clone());
         let element = div()
             .flex_none()
             .w(px(width))
             .h(px(sidebar::pinned_tile_height()))
+            .when(ring.is_none() && (dx != 0.0 || dy != 0.0), |d| {
+                d.relative().left(px(dx)).top(px(dy))
+            })
             .child(crate::window::parts::sidebar_part(
                 c,
                 tile_key,
                 tile_deps,
                 tile_live,
-                move |c| cell_element(c, glass_group, &cell_owned, width, &drops_owned, seat),
+                move |c| cell_element(c, glass_group, &cell_owned, drawn, &drops_owned, seat),
             ))
             .into_any_element();
         match ring {
             Some((head, shown)) => div()
                 .relative()
+                .left(px(dx))
+                .top(px(dy))
                 .flex_none()
                 .child(folder_drop_ring(c, &head, shown))
                 .child(element)
@@ -1642,7 +1597,7 @@ pub fn pinned_grid(
         })
         .on_drop(drag::tile_link_drop(c))
         .children(rows)
-        .when(rings_moving, |this| {
+        .when(rings_moving || reflow.moving(), |this| {
             this.child(crate::sidebar::tab_row::frame_pump())
         })
         .into_any_element()

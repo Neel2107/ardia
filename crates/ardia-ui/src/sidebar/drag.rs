@@ -87,8 +87,11 @@ impl FoldedHead {
 }
 
 mod drop_hooks;
+mod ghost_face;
 mod row_spots;
+mod tile_landing;
 use drop_hooks::{drop_event, in_a_group};
+pub use ghost_face::{GhostArt, ghost_face, ghost_faces, ghost_fill};
 use row_spots::visible_group;
 
 pub type FoldedHeads = Rc<HashMap<TabId, FoldedHead>>;
@@ -484,6 +487,7 @@ pub struct Grip {
     pointer: Option<Point<Pixels>>,
     grab: Point<Pixels>,
     pub ghost: Option<Rc<Ghost>>,
+    face: Option<(f32, f32, f32)>,
 }
 
 #[derive(Clone, Debug)]
@@ -1015,6 +1019,7 @@ impl ActiveDrag {
                 pointer: None,
                 grab,
                 ghost,
+                face: None,
             },
             subject: DragSubject::Tab,
             serial: SERIALS.with(|serial| {
@@ -1343,9 +1348,12 @@ impl ActiveDrag {
         match &self.aim.tiles {
             TileGeometry::Unplaced => false,
             TileGeometry::PinSlot(bounds) => inside_zone(*bounds, pointer),
-            TileGeometry::Grid { floor, .. } => self.tiles_now().is_some_and(|b| {
-                pointer.x >= b.origin.x
-                    && pointer.x <= b.right()
+            TileGeometry::Grid { floor, target, .. } => self.tiles_now().is_some_and(|b| {
+                let (left, right) = target.sidebar.map_or((b.origin.x, b.right()), |(x, w)| {
+                    (crate::scale::px(x), crate::scale::px(x + w))
+                });
+                pointer.x >= left
+                    && pointer.x <= right
                     && over_pins(
                         f32::from(pointer.y),
                         f32::from(b.bottom()) + floor,
@@ -3511,6 +3519,9 @@ pub fn settle_after(
     } else {
         None
     };
+    if !cancel {
+        tile_landing::land_tile(window, tab, state);
+    }
     let shift = state.scrolled();
     let to = to.map(|at| point(at.x, at.y + shift));
     let landing = match (state.grip.pointer, state.grip.ghost.as_ref()) {
@@ -4167,80 +4178,6 @@ pub fn split_pane_tones(c: &Chrome, row_active: bool) -> PaneTones {
     }
 }
 
-pub fn ghost_fill(c: &Chrome) -> Hsla {
-    let theme = &c.look.theme;
-    let [top, bottom] = theme.window_tint;
-    let sidebar_color = if theme.custom.is_some() {
-        top
-    } else {
-        RgbaColor {
-            r: (top.r + bottom.r) / 2.0,
-            g: (top.g + bottom.g) / 2.0,
-            b: (top.b + bottom.b) / 2.0,
-            a: 1.0,
-        }
-    };
-    let selected = theme.roles.tab_selected.over(sidebar_color.opaque());
-    let accent = if theme.custom.is_some() {
-        sidebar_color
-    } else {
-        theme.backdrop.tint.color
-    };
-    let ink = theme.row_selected_text;
-    let light_ink = ink.contrast_ratio(RgbaColor::BLACK) > ink.contrast_ratio(RgbaColor::WHITE);
-    let step = if light_ink {
-        -GHOST_STEP_DEEPER
-    } else {
-        GHOST_STEP_LIGHTER
-    };
-    hsla(tone_step(selected, accent, step))
-}
-
-#[derive(Clone)]
-pub enum GhostArt {
-    Folder {
-        id: gpui::SharedString,
-        side: f32,
-        palette: crate::sidebar::group_list::FolderPalette,
-    },
-    Mosaic(Vec<Vec<Favicon>>),
-    Panes(crate::sidebar::split_rules::GhostPanes),
-}
-
-fn ghost_icon(ghost: &Ghost, tile: bool) -> AnyElement {
-    match &ghost.art {
-        Some(GhostArt::Folder { id, side, palette }) => {
-            crate::sidebar::group_list::folder_art(id.clone(), false, *side, *palette)
-                .into_any_element()
-        }
-        Some(GhostArt::Mosaic(rows)) if tile => {
-            let cell = crate::sidebar::folders::MOSAIC_CELL;
-            div()
-                .size_full()
-                .flex()
-                .flex_col()
-                .justify_around()
-                .children(rows.iter().map(|row| {
-                    div()
-                        .flex()
-                        .items_center()
-                        .justify_around()
-                        .children(row.iter().map(|favicon| {
-                            div()
-                                .flex_none()
-                                .size(px(cell))
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .child(render_favicon(favicon, cell, &ghost.p))
-                        }))
-                }))
-                .into_any_element()
-        }
-        _ => render_favicon(&ghost.favicon, 16., &ghost.p),
-    }
-}
-
 #[derive(Clone)]
 pub struct Ghost {
     pub window: String,
@@ -4260,6 +4197,7 @@ pub struct Ghost {
     pub chip: Option<(f32, f32)>,
     pub lead: (f32, f32),
     pub container: Option<row_look::ContainerMark>,
+    pub tile_art: Option<Rc<dyn Fn(f32) -> AnyElement>>,
 }
 
 pub struct GhostView {
@@ -4401,101 +4339,9 @@ impl Ghost {
             chip: None,
             lead: (0.0, 0.0),
             container: row_look::container_mark(c.state, tab),
+            tile_art: None,
         }
     }
-}
-
-pub fn ghost_face(
-    ghost: &Ghost,
-    w: f32,
-    h: f32,
-    radius: f32,
-    tile: bool,
-    lifted: f32,
-) -> gpui::Div {
-    let (dark_alpha, light_alpha, blur, y) = DRAG_GHOST_SHADOW;
-    let alpha = if ghost.p.dark {
-        dark_alpha
-    } else {
-        light_alpha
-    };
-    let panes = match &ghost.art {
-        Some(GhostArt::Panes(panes)) if !tile => Some(panes.clone()),
-        _ => None,
-    };
-    let labelled = !tile && panes.is_none();
-    div()
-        .debug_selector(move || {
-            if tile {
-                "drag-ghost-tile-face".into()
-            } else {
-                "drag-ghost-row-face".into()
-            }
-        })
-        .w(px(w))
-        .h(px(h))
-        .rounded(px(radius))
-        .shadow(vec![shadow(Hsla::black().opacity(alpha * lifted), y, blur)])
-        .child(
-            div()
-                .size_full()
-                .rounded(px(radius))
-                .when(tile, |d| d.continuous_corners())
-                .opacity(GHOST_OPACITY)
-                .bg(ghost.fill)
-                .border(px(DRAG_GHOST_BORDER))
-                .border_color(ghost.tokens.drag_border)
-                .flex()
-                .items_center()
-                .overflow_hidden()
-                .when(tile, |d| d.justify_center())
-                .when(labelled, |d| {
-                    d.pl(px(sidebar::ROW_CONTENT_LEFT))
-                        .pr(px(sidebar::ROW_TRAILING))
-                        .gap(px(row_look::SPACE_M))
-                })
-                .when_some(panes, |d, panes| {
-                    d.child(crate::sidebar::split_rules::ghost_pane_chips(
-                        &panes, ghost.ink, &ghost.p,
-                    ))
-                })
-                .when_some(ghost.container.filter(|_| labelled), |d, mark| {
-                    d.child(row_look::container_wash_inside_border(
-                        mark,
-                        radius,
-                        DRAG_GHOST_BORDER,
-                    ))
-                })
-                .when(tile || labelled, |d| d.child(ghost_icon(ghost, tile)))
-                .when(labelled, |d| {
-                    d.child(
-                        fade_label(ghost.title.clone(), ghost.ink, ghost.title_size)
-                            .weight(if ghost.kind == DragKind::Group {
-                                FontWeight::MEDIUM
-                            } else {
-                                FontWeight::NORMAL
-                            })
-                            .line_height(crate::primitives::tokens::line_height::PROSE_BODY),
-                    )
-                }),
-        )
-        .when(ghost.count > 1 && ghost.art.is_none(), |d| {
-            d.relative().child(ghost_count(ghost))
-        })
-}
-
-fn ghost_count(ghost: &Ghost) -> AnyElement {
-    let (top, right) = GHOST_BADGE_OFFSET;
-    div()
-        .absolute()
-        .top(px(top))
-        .right(px(right))
-        .debug_selector(|| "drag-ghost-count".into())
-        .child(
-            crate::primitives::controls::badge(ghost.count.to_string(), &ghost.p)
-                .tone(crate::primitives::controls::BadgeTone::Accent),
-        )
-        .into_any_element()
 }
 
 pub fn ghost_tile_face(
@@ -4761,14 +4607,20 @@ impl Render for GhostView {
                         1.0
                     },
             )
-            .child(ghost_face(
+            .child(ghost_faces(
                 ghost,
                 look.w.value(now),
                 look.h.value(now),
                 look.corner.value(now),
-                tile_shown,
+                look.tile.value(now),
                 1.0 - pane_shown,
             ));
+        let shown_face = (
+            look.shift_x.value(now),
+            look.shift_y.value(now),
+            look.w.value(now),
+        );
+        with_drag(&ghost.window, |s| s.grip.face = Some(shown_face));
         let origin_x = pointer.map(|p| points(p.x - grab.x));
         let clip = match (origin_x, sidebar_px, pane) {
             (Some(origin_x), Some((left, width)), None) => {
