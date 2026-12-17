@@ -52,6 +52,7 @@ pub const GROUP_HEADER: &str = "group-header";
 pub const GROUP_INNER_RADIUS: f32 = sidebar::GROUP_RADIUS - sidebar::GROUP_BORDER;
 pub const TITLE_GAP: f32 = sidebar::DIA_ROW_TITLE_GAP;
 pub const TITLE_TRAILING: f32 = ardia_theme::tokens::space::M;
+pub const TITLE_FADE_GAP: f32 = ardia_theme::tokens::space::XS;
 pub const TITLE_BOX_GAP: f32 = sidebar::ROW_TITLE_GAP;
 pub const CHEVRON_BOX: f32 = 10.0;
 pub const SHARED_MARK_GAP: f32 = ardia_theme::tokens::space::XS;
@@ -209,7 +210,7 @@ pub(crate) fn group_title(label: SharedString, color: Hsla, size: f32, height: f
         .weight(FontWeight::MEDIUM)
         .line_height(height)
         .cell_inset()
-        .hug_with_trailing(TITLE_TRAILING);
+        .hug_with_trailing(TITLE_TRAILING - TITLE_FADE_GAP);
     div()
         .flex_1()
         .min_w_0()
@@ -221,6 +222,7 @@ pub(crate) fn group_title(label: SharedString, color: Hsla, size: f32, height: f
             div()
                 .flex_shrink(1.)
                 .min_w_0()
+                .mr(px(TITLE_FADE_GAP))
                 .h(px(height))
                 .flex()
                 .items_center()
