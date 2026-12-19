@@ -1027,6 +1027,42 @@ test("a new WebKit page sends its first request, restored or not, only through t
   assert.ok(!direct, `open loads before the content rules attach: ${direct?.[0]}`);
 });
 
+test("a typed WebKit URL waits for the content-rules gate and the newest navigation wins", () => {
+  const commands = maskLiterals(withoutComments(read("crates/ardia-webkit/src/page/macos/commands.rs")));
+  const load = functionBody(commands, "load");
+  assert.ok(load, "page load is missing");
+  assert.match(load, /\bfirst_load\s*\.\s*arm\s*\(\)[^]*\bqueue_navigation\s*\(/,
+    "arm a fresh ticket and queue the load with queue_navigation");
+  const direct = load.match(/\b(?:start_loading|apply_history)\s*\(|loadRequest|loadFileURL/);
+  assert.ok(!direct, `page load sends its request before the content rules attach: ${direct?.[0]}`);
+  for (const name of ["go_back", "go_forward"]) {
+    assert.match(functionBody(commands, name), /\bfirst_load\s*\.\s*disarm\s*\(\)/,
+      `${name} must drop a typed URL still waiting for the content rules`);
+  }
+  const lifecycle = maskLiterals(withoutComments(read("crates/ardia-webkit/src/page/macos/lifecycle.rs")));
+  const queue = functionBody(lifecycle, "queue_navigation");
+  assert.ok(queue, "queue_navigation is missing");
+  assert.match(queue, /\bbegin_navigation\s*\([^;]*\bcontent_rules::when_ready\s*\(\s*1\.0\b/,
+    "queue typed URLs behind content_rules::when_ready with the first load's 1 s cap");
+});
+
+test("a WebKit notification worker page loads only behind the content-rules gate and answers WebKit once", () => {
+  const worker = maskLiterals(withoutComments(read("crates/ardia-webkit/src/page/macos/worker.rs")));
+  const hold = functionBody(worker, "hold_worker_window");
+  assert.ok(hold, "hold_worker_window is missing");
+  const direct = hold.match(/\b(?:start_loading|apply_history)\s*\(|loadRequest|loadFileURL/);
+  assert.ok(!direct, `hold_worker_window loads before the content rules attach: ${direct?.[0]}`);
+  const load = functionBody(worker, "load_worker_window");
+  assert.ok(load, "load_worker_window is missing");
+  assert.match(load, /\bfirst_load\s*\.\s*arm\s*\(\)[^]*\bbegin_worker_load\s*\([^;]*\bcontent_rules::when_ready\s*\(\s*1\.0\b/,
+    "arm a ticket and queue the worker load behind content_rules::when_ready with the first load's 1 s cap");
+  const workers = maskLiterals(withoutComments(read("crates/ardia-webkit/src/notification_workers/macos.rs")));
+  const open = functionBody(workers, "open_worker_window");
+  assert.ok(open, "open_worker_window is missing");
+  assert.match(open, /\bopen_worker_window\s*\([^]*\bdrop_held\s*\([^]*\bload_worker_window\s*\(/,
+    "load the held worker page only after the host takes it");
+});
+
 const engine = "crates/ardia-engine/src";
 const telemetry = "crates/ardia-telemetry/src";
 const SUBSECOND_POLL_MS = 1000;
@@ -3156,7 +3192,7 @@ test("Wayland external links forward the launch token to the routed surface", ()
   assert.match(routed, /LinkPlan::NewWindow[^]*?if origin\.activation == LinkActivation::Background \{\s*Action::OpenBackgroundWindow/);
   assert.match(fn(`${state}/actions/mod.rs`, "run"), /Action::OpenBackgroundWindow[^]*?\.open_window_with_focus\(kind, Some\(profile\), Some\(url\), None, false\)/);
   assert.match(fn(`${state}/actions/window_ops.rs`, "open_bare_window"), /if focus \{\s*Arc::make_mut\(&mut self\.s\.focus_order\)\.insert/);
-  assert.match(fn(`${app}/shell.rs`, "open_browser_window"), /let background = !self\.coordinator\.should_focus_browser_window\(&window\)/);
+  assert.match(fn(`${app}/shell/mod.rs`, "open_browser_window"), /let background = !self\.coordinator\.should_focus_browser_window\(&window\)/);
   const request = fn(`${app}/shell/effects.rs`, "request_focus");
   assert.match(request, /if background \{[^]*?else \{\s*Self::focus_window\(handle, token.as_deref\(\), cx\)/);
   assert.match(request, /pending_focus\.take\(\)\.filter\(\|\(id, _\)\| id == &window\)[^]*?token\.or_else\(\|\| pending\.and_then\(\|\(_, token\)\| token\)\)[^]*?pending_focus = Some\(\(window, token\)\)/);

@@ -87,19 +87,11 @@ pub fn any_web() -> Option<Retained<WKWebView>> {
     PAGES.with(|pages| pages.borrow().values().next().map(|page| page.web.clone()))
 }
 
-pub fn hold_worker_window(profile: &str, url: &str) -> Option<(String, Retained<WKWebView>)> {
-    let mtm = MainThreadMarker::new()?;
-    let configuration = configuration(mtm, profile, false);
-    let (held, web) = hold_popup(mtm, &configuration, profile)?;
-    start_loading(&web, url);
-    Some((held, web))
-}
-
 pub(super) fn handle_of(web: &WKWebView) -> NativeViewHandle {
     NativeViewHandle((web as *const WKWebView).cast_mut().cast::<c_void>())
 }
 
-fn still_idle(web: &WKWebView) -> bool {
+pub(super) fn still_idle(web: &WKWebView) -> bool {
     unsafe { web.URL().is_none() && !web.isLoading() }
 }
 
@@ -189,6 +181,17 @@ pub fn open(spec: PageSpec) -> Option<NativeViewHandle> {
     Some(handle)
 }
 
+pub(super) fn queue_navigation(tab: TabId, web: &Retained<WKWebView>, ticket: u64, url: String) {
+    let target = Weak::from_retained(web);
+    begin_navigation(
+        ticket,
+        url,
+        move || target.load().map(|web| OpeningPage { tab, web }),
+        |run| crate::content_rules::when_ready(1.0, run),
+        note_navigation,
+    );
+}
+
 struct OpeningPage {
     tab: TabId,
     web: Retained<WKWebView>,
@@ -240,6 +243,21 @@ fn note_first_load(outcome: FirstLoadOutcome) {
         }
         FirstLoadOutcome::Restored
         | FirstLoadOutcome::RestoreFellBack
+        | FirstLoadOutcome::Loaded => {}
+    }
+}
+
+fn note_navigation(outcome: FirstLoadOutcome) {
+    match outcome {
+        FirstLoadOutcome::Closed => {
+            ardia_telemetry::counts::count("webkit_navigations_dropped_after_close");
+        }
+        FirstLoadOutcome::Superseded => {
+            ardia_telemetry::counts::count("webkit_navigations_superseded_while_waiting");
+        }
+        FirstLoadOutcome::Restored
+        | FirstLoadOutcome::RestoreFellBack
+        | FirstLoadOutcome::HistoryCleared
         | FirstLoadOutcome::Loaded => {}
     }
 }
