@@ -34,10 +34,15 @@ pub const SHADOW_ROOM: f32 = 28.0;
 pub const FROM_TOP: f32 = 0.22;
 
 pub fn window_size(scale: f32) -> [f32; 2] {
-    let rows = suggestion::ROW_PITCH * SUGGESTION_LIMIT as f32;
+    let height = |device| {
+        let snap = |points: f32| crate::scale::snap_to_device(points * scale, device);
+        let border = snap(crate::primitives::tokens::HAIRLINE).max(1.0 / device);
+        let rows = snap(suggestion::ROW_PITCH) * SUGGESTION_LIMIT as f32;
+        snap(FIELD_HEIGHT) + rows + 1.0 + 2.0 * (snap(LIST_PADDING) + snap(SHADOW_ROOM) + border)
+    };
     [
         (BAR_WIDTH + SHADOW_ROOM * 2.0) * scale,
-        (FIELD_HEIGHT + LIST_PADDING * 2.0 + rows + SHADOW_ROOM * 2.0) * scale,
+        height(1.).max(height(2.)).max(height(3.)).ceil(),
     ]
 }
 
@@ -523,7 +528,7 @@ impl Render for LittleSearchView {
                 .py(px(LIST_PADDING))
                 .border_t_1()
                 .border_color(p.divider)
-                .children(rows)
+                .children(rows.into_iter().map(suggestion::row_slot))
         });
         div()
             .id("little-search")

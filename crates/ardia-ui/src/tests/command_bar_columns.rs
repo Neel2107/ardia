@@ -140,12 +140,16 @@ fn suggestion_margins_fit_the_search_window_and_split_rows_fit_without_margins()
     };
 
     let pitch = ROW_HEIGHT + 2.0 * ROW_GAP_Y;
-    let chrome = FIELD_HEIGHT + 2.0 * (LIST_PADDING + SHADOW_ROOM);
     crate::scale::for_each_test_scale(|scale| {
-        assert_eq!(
-            window_size(scale)[1],
-            (chrome + pitch * SUGGESTION_LIMIT as f32) * scale
-        );
+        for backing in [1., 2., 3.] {
+            let snap = |points: f32| crate::scale::snap_to_device(points * scale, backing);
+            let content = snap(FIELD_HEIGHT)
+                + 2. * snap(LIST_PADDING)
+                + 1.0
+                + snap(pitch) * SUGGESTION_LIMIT as f32;
+            let spare = window_size(scale)[1] - content - 2. * snap(SHADOW_ROOM);
+            assert!((-0.01..=6.).contains(&spare), "{scale} {backing} {spare}");
+        }
     });
     let header = 2.0 * (PANE_PADDING + PANEL_PADDING_Y) + header_height() + LIST_GAP;
     for rows in 1..=SUGGESTION_LIMIT {
@@ -181,6 +185,42 @@ fn little_search_draws_the_same_result_height_as_the_command_bar(cx: &mut TestAp
     let query = search.debug_bounds("little-search-input").unwrap();
     let title = search.debug_bounds("little-search-title-0").unwrap();
     assert_eq!(query.left(), title.left());
+}
+
+#[gpui::test]
+fn little_search_keeps_shadow_room_under_eight_rows(cx: &mut TestAppContext) {
+    use crate::little_search::{LIST_PADDING, SHADOW_ROOM};
+    use crate::primitives::suggestion::ROW_GAP_Y;
+    for scale in [0.8, 1.0, 1.25] {
+        let browser = open_results(cx, "centred", "glass", "toolbar", "sample", scale);
+        for index in 0..10 {
+            browser.new_tab(cx, &format!("https://sample-{index}.example/"));
+        }
+        let handle = cx
+            .update(|cx| crate::little_search::open(browser.host.clone(), true, cx))
+            .unwrap();
+        cx.run_until_parked();
+        let mut search = gpui::VisualTestContext::from_window(handle, cx);
+        search.simulate_input("sample");
+        search.run_until_parked();
+        for backing in [1., 2., 3.] {
+            search.simulate_scale_factor_change(backing);
+            search.run_until_parked();
+            let last = search
+                .debug_bounds("little-search-row-7")
+                .expect("eight visible suggestions");
+            let height = search.update(|window, _| window.viewport_size().height);
+            let gap = f32::from(height - last.bottom());
+            let expected: f32 = [SHADOW_ROOM, LIST_PADDING, ROW_GAP_Y]
+                .iter()
+                .map(|size| crate::scale::snap_to_device(size * scale as f32, backing))
+                .sum();
+            assert!(
+                gap >= expected - 0.01,
+                "scale {scale}, backing {backing}, actual {gap}, expected {expected}"
+            );
+        }
+    }
 }
 
 #[gpui::test]

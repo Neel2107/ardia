@@ -27,7 +27,7 @@ use crate::primitives::controls::{
     HoverCardLayout, PushButton, animated_hover_card, card_surface, inline_action,
 };
 use crate::primitives::icons::{Icon, icon};
-use crate::primitives::sheets::Dialog;
+use crate::primitives::sheets::{Dialog, SheetFocus};
 use crate::primitives::theme_bridge::hsla;
 use crate::primitives::tokens::space;
 use crate::window::chrome::Chrome;
@@ -780,7 +780,8 @@ fn notes_page(
                         )
                 })),
         );
-    div()
+    let dismiss = close.clone();
+    let surface = div()
         .absolute()
         .inset_0()
         .child(
@@ -830,7 +831,9 @@ fn notes_page(
                                 ),
                         ),
                 ),
-        )
+        );
+    SheetFocus::new("ntp-release-notes", surface)
+        .on_dismiss(dismiss)
         .into_any_element()
 }
 
@@ -1133,11 +1136,8 @@ mod tests {
         });
     }
 
-    #[gpui::test]
-    fn the_postcard_opens_the_paper_page_on_click(cx: &mut gpui::TestAppContext) {
-        use crate::tests::support::{Browser, SteppedClock};
-        let _clock = SteppedClock::start();
-        let browser = Browser::open_with(cx, |host| {
+    fn postcard_browser(cx: &mut gpui::TestAppContext) -> crate::tests::support::Browser {
+        let browser = crate::tests::support::Browser::open_with(cx, |host| {
             host.stage(|staged| {
                 staged.ntp_extras = Some(NtpExtras {
                     existing_user: true,
@@ -1147,15 +1147,54 @@ mod tests {
             });
         });
         browser.keys(cx, "cmd-t");
-        let settle = |cx: &mut gpui::TestAppContext| {
-            let elapsed = Duration::from_secs(2);
-            motion_clock::advance(elapsed);
-            cx.executor().advance_clock(elapsed);
-            browser.redraw(cx);
+        settle_postcard(&browser, cx);
+        browser
+    }
+
+    fn settle_postcard(browser: &crate::tests::support::Browser, cx: &mut gpui::TestAppContext) {
+        let elapsed = Duration::from_secs(2);
+        motion_clock::advance(elapsed);
+        cx.executor().advance_clock(elapsed);
+        browser.redraw(cx);
+    }
+
+    #[gpui::test]
+    fn notes_own_keyboard_input_until_escape_returns_focus_to_search(
+        cx: &mut gpui::TestAppContext,
+    ) {
+        let _clock = crate::tests::support::SteppedClock::start();
+        let browser = postcard_browser(cx);
+        let focused = |cx: &mut gpui::TestAppContext| {
+            browser.update(cx, |view, window, cx| {
+                view.panel.input.read(cx).is_focused(window)
+            })
         };
-        settle(cx);
+        assert!(focused(cx));
         browser.click(cx, "ntp-postcard-card");
-        settle(cx);
+        settle_postcard(&browser, cx);
+        browser.keys(cx, "x");
+        assert!(
+            browser.view(cx, |view| view.panel.typed().is_empty()),
+            "search received a hidden keystroke"
+        );
+        assert!(!focused(cx), "release notes left search focused");
+        browser.keys(cx, "escape");
+        settle_postcard(&browser, cx);
+        assert!(browser.bounds(cx, "ntp-notes-page").is_none());
+        assert!(focused(cx));
+        browser.typed(cx, "visible");
+        assert_eq!(
+            browser.view(cx, |view| view.panel.typed().to_owned()),
+            "visible"
+        );
+    }
+
+    #[gpui::test]
+    fn the_postcard_opens_the_paper_page_on_click(cx: &mut gpui::TestAppContext) {
+        let _clock = crate::tests::support::SteppedClock::start();
+        let browser = postcard_browser(cx);
+        browser.click(cx, "ntp-postcard-card");
+        settle_postcard(&browser, cx);
         assert!(browser.bounds(cx, "ntp-postcard-card").is_none());
         let page = browser.drawn(cx, "ntp-notes-page");
         let add = browser.drawn(cx, "command-add").center();
@@ -1164,7 +1203,7 @@ mod tests {
         assert!(browser.view(cx, |view| view.panel.add_menu.is_none()));
         let outside = gpui::point(page.left() - px(space::XL), page.center().y);
         browser.click_at(cx, outside);
-        settle(cx);
+        settle_postcard(&browser, cx);
         assert!(browser.bounds(cx, "ntp-notes-page").is_none());
         browser.click_at(cx, add);
         assert!(browser.view(cx, |view| view.panel.add_menu.is_some()));

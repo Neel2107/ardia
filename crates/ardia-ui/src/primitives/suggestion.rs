@@ -31,6 +31,10 @@ fn style(look: &Look) -> CommandOptionLook {
     }
 }
 
+pub fn row_slot(row: AnyElement) -> Div {
+    div().flex_none().h(px(ROW_PITCH)).child(row)
+}
+
 pub fn option(
     id: impl Into<ElementId>,
     label: SharedString,
