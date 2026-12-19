@@ -5903,16 +5903,10 @@ impl BrowserWindowView {
         );
         let native_host =
             self.host.native_popovers() && (!wants_native || self.host.prepare_native_popovers());
-        let native_popover = native_host
-            .then(|| popover.clone())
-            .flatten()
-            .filter(|popover| match popover {
-                Popover::SiteControls => true,
-                Popover::Downloads => {
-                    crate::popovers::downloads::native_pointer_fits(&chrome, window, cx)
-                }
-                _ => false,
-            });
+        let native_popover = popover
+            .as_ref()
+            .filter(|kind| native_host && crate::native_popover::fits(kind, &chrome, window, cx))
+            .cloned();
         let site_panels = crate::popovers::closing::site_panels(
             self.window_id.as_str(),
             popover

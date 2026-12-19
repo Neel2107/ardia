@@ -48,6 +48,14 @@ impl PopoverEvent {
     }
 }
 
+pub(crate) fn fits(kind: &Popover, chrome: &Chrome, window: &Window, cx: &App) -> bool {
+    match kind {
+        Popover::SiteControls => true,
+        Popover::Downloads => crate::popovers::downloads::native_pointer_fits(chrome, window, cx),
+        _ => false,
+    }
+}
+
 type Answers = HashMap<String, Vec<Msg>>;
 
 pub struct Wanted {
