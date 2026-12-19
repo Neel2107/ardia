@@ -24,12 +24,10 @@ mod dock;
 mod downloads;
 mod effects;
 mod images;
-#[cfg_attr(target_os = "macos", path = "shell/macos.rs")]
-mod platform;
 mod pump;
 mod utility;
 
-use backend::ShellBackend;
+pub(crate) use backend::ShellBackend;
 pub use dock::{FLOATING_WINDOW_LEVEL, ShownWindow, floats_over_the_app};
 use downloads::DownloadsChoice;
 pub use downloads::DownloadsQuestion;
@@ -169,7 +167,7 @@ fn watch_closed_windows(coordinator: Arc<AppCoordinator>, cx: &mut App) {
 }
 
 pub struct Shell {
-    coordinator: Arc<AppCoordinator>,
+    pub(crate) coordinator: Arc<AppCoordinator>,
     quits_with_last_window: bool,
     windows_ran_out: bool,
     mode: ShellMode,
@@ -238,6 +236,14 @@ impl Shell {
         self.coordinator.follow_key_utility(kind);
     }
 
+    fn browser_or_little_search(&self, window: &WindowId) -> Option<AnyWindowHandle> {
+        if window.as_str() == ardia_ui::little_search::WINDOW_ID {
+            self.little_search
+        } else {
+            self.coordinator.gpui_window(window)
+        }
+    }
+
     pub fn run_pump(&mut self, cx: &mut App) -> bool {
         follow_platform_focus(&self.coordinator, cx);
         self.follow_key_utility(cx);
@@ -251,7 +257,7 @@ impl Shell {
         let hidden =
             crate::hidden_frames::nudges_hidden_windows(self.coordinator.config().background);
         for window in report.refresh {
-            if let Some(handle) = self.coordinator.gpui_window(&window) {
+            if let Some(handle) = self.browser_or_little_search(&window) {
                 let repaint = report.repaint.contains(&window);
                 if let Some(browser) = handle.downcast::<ardia_ui::BrowserWindowView>() {
                     let _ = browser.update(cx, |view, window, cx| {

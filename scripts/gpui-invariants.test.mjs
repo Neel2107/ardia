@@ -597,7 +597,7 @@ test("shared control functions require a rendered gallery example", () => {
     ["pill_surface", "pill_face("],
     ["multiline_field_box", "multiline_text_field("], ["keyboard_only", "Segmented::new("],
     ["keycap", "KeyCap::new("], ["badge", "Badge::new("],
-    ["surface", "popover_panel("], ["hover_card", "hover_card_surface("],
+    ["surface", "popover_panel("],
     ["popover", "pointed_popover("],
   ]);
   for (const [name, parent] of via) {
@@ -1025,6 +1025,119 @@ test("a new WebKit page sends its first request, restored or not, only through t
     "queue the first load behind content_rules::when_ready");
   const direct = open.match(/\b(?:start_loading|apply_history|restore_history)\s*\(|setInteractionState|loadRequest|loadFileURL/);
   assert.ok(!direct, `open loads before the content rules attach: ${direct?.[0]}`);
+});
+
+test("a typed WebKit URL waits for the content-rules gate and the newest navigation wins", () => {
+  const commands = maskLiterals(withoutComments(read("crates/ardia-webkit/src/page/macos/commands.rs")));
+  const load = functionBody(commands, "load");
+  assert.ok(load, "page load is missing");
+  assert.match(load, /\bfirst_load\s*\.\s*arm\s*\(\)[^]*\bqueue_navigation\s*\(/,
+    "arm a fresh ticket and queue the load with queue_navigation");
+  const direct = load.match(/\b(?:start_loading|apply_history)\s*\(|loadRequest|loadFileURL/);
+  assert.ok(!direct, `page load sends its request before the content rules attach: ${direct?.[0]}`);
+  for (const name of ["go_back", "go_forward"]) {
+    assert.match(functionBody(commands, name), /\bqueue_page_step\s*\(/,
+      `${name} must replace a typed URL still waiting for the content rules with its own ticket`);
+  }
+  const lifecycle = maskLiterals(withoutComments(read("crates/ardia-webkit/src/page/macos/lifecycle.rs")));
+  const queue = functionBody(lifecycle, "queue_navigation");
+  assert.ok(queue, "queue_navigation is missing");
+  assert.match(queue, /\bbegin_navigation\s*\([^;]*\bcontent_rules::when_ready\s*\(\s*1\.0\b/,
+    "queue typed URLs behind content_rules::when_ready with the first load's 1 s cap");
+});
+
+function braceSpans(code, opener) {
+  const spans = [];
+  for (const match of code.matchAll(opener)) {
+    const open = code.indexOf("{", match.index + match[0].length - 1);
+    const stop = code.indexOf(";", match.index);
+    if (open < 0 || (stop >= 0 && stop < open)) continue;
+    for (let at = open, depth = 0; at < code.length; at++) {
+      if (code[at] === "{") depth++;
+      else if (code[at] === "}" && --depth === 0) {
+        spans.push({ name: match[1], header: code.slice(match.index, open), start: open, end: at });
+        break;
+      }
+    }
+  }
+  return spans;
+}
+
+function innermost(spans, index) {
+  return spans.filter((span) => span.start < index && index < span.end).sort((a, b) => b.start - a.start)[0];
+}
+
+const webkitRequestCall = /(?<!\bfn\s+)\bstart_loading\s*\(|\.\s*(?:loadRequest|loadFileURL_allowingReadAccessToURL|goBack|goForward|reload|reloadFromOrigin|goToBackForwardListItem)\s*\(|msg_send!\s*\[[^\]]*?[\s,](?:(?:goBack|goForward|reload|reloadFromOrigin)\s*\]|(?:goToBackForwardListItem|loadRequest|loadFileURL)\s*:)|\bsel!\(\s*(?:goBack|goForward|reload|reloadFromOrigin|goToBackForwardListItem:|loadRequest:|loadFileURL:allowingReadAccessToURL:)\s*\)/g;
+
+test("every WebKit request, even one inside define_class!, is sent only from the content-rules gate's load or step", () => {
+  const offenders = [];
+  for (const path of rust(webkit)) {
+    const code = maskLiterals(production(read(path)));
+    const fns = braceSpans(code, /\bfn\s+(\w+)\b/g);
+    const impls = braceSpans(code, /\bimpl\b(?:<[^>{]*>)?\s+([\w:]+)[^{;]*/g);
+    for (const call of code.matchAll(webkitRequestCall)) {
+      const fn = innermost(fns, call.index);
+      const impl = innermost(impls, call.index);
+      const trait = impl?.header.match(/\bimpl\b(?:<[^>{]*>)?\s+([\w:]+)\s+for\b/)?.[1] ?? "";
+      const raw = /^start_loading$/.test(fn?.name ?? "") && /loadRequest|loadFileURL/.test(call[0]);
+      const gatedLoad = fn?.name === "load" && /FirstLoadTarget$/.test(trait) && /start_loading/.test(call[0]);
+      const gatedStep = fn?.name === "step" && /StepTarget$/.test(trait);
+      if (!raw && !gatedLoad && !gatedStep) {
+        const line = code.slice(0, call.index).split("\n").length;
+        offenders.push(`${path}:${line} ${call[0].replace(/\s+/g, " ")} in fn ${fn?.name ?? "?"}`);
+      }
+    }
+  }
+  assert.deepEqual(offenders, [], "send WebKit requests only from FirstLoadTarget::load or StepTarget::step behind content_rules::when_ready");
+  const delegate = maskLiterals(production(read("crates/ardia-webkit/src/page/macos/delegate.rs")));
+  const loadUrl = delegate.match(/#\[unsafe\(method\(ardiaLoadUrl:\)\)\]\s*fn\s+(\w+)/);
+  assert.ok(loadUrl, "the strict-blocker proceed selector ardiaLoadUrl: is missing");
+  assert.match(functionBody(delegate, loadUrl[1]), /\bqueue_delegate_load\s*\(/,
+    "ardiaLoadUrl: must queue its URL behind the content rules with queue_delegate_load");
+  const gate = maskLiterals(production(read("crates/ardia-webkit/src/page/macos/gate.rs")));
+  assert.match(functionBody(gate, "queue_step"), /\bbegin_step\s*\([^;]*\bcontent_rules::when_ready\s*\(\s*1\.0\b/,
+    "queue reloads and history moves behind content_rules::when_ready with the first load's 1 s cap");
+  assert.match(functionBody(gate, "delegate_ticket"), /\bfirst_load\s*\.\s*arm\s*\(\)/,
+    "a request from the page delegate must arm a fresh ticket so the newest navigation wins");
+  const commands = maskLiterals(production(read("crates/ardia-webkit/src/page/macos/commands.rs")));
+  for (const name of ["go_back", "go_forward", "reload"]) {
+    assert.match(functionBody(commands, name), /\bqueue_page_step\s*\(/, `${name} must queue its step behind the content rules`);
+  }
+  assert.match(functionBody(commands, "queue_page_step"), /\bfirst_load\s*\.\s*arm\s*\(\)[^]*\bqueue_step\s*\(/,
+    "arm a fresh ticket and queue the step with queue_step");
+  const safety = maskLiterals(production(read("crates/ardia-webkit/src/page_safety.rs")));
+  const action = functionBody(safety, "page_action");
+  assert.ok(action, "page_action is missing");
+  assert.equal((action.match(/\bqueue_delegate_step\s*\(/g) ?? []).length, 3,
+    "error-page reload, back and proceed must each queue a step behind the content rules");
+  for (const sample of [
+    "fn go_back(tab: &TabId) { with_page(tab, |page| unsafe { page.web.goBack(); }); }",
+    "define_class!( impl D { #[unsafe(method(ardiaLoadUrl:))] fn load_url_later(&self, url: &NSString) { start_loading(&web, &url.to_string()); } } );",
+    "fn again(web: &WKWebView) { let _: () = unsafe { msg_send![web, reload] }; }",
+    "fn request(web: &WKWebView) { let _: Option<Retained<WKNavigation>> = unsafe { msg_send![web, loadRequest: &request] }; }",
+    "fn item(web: &WKWebView) { let _: Option<Retained<WKNavigation>> = unsafe { msg_send![web, goToBackForwardListItem: &item] }; }",
+    "fn file(web: &WKWebView) { let _: Option<Retained<WKNavigation>> = unsafe { msg_send![web, loadFileURL: &target, allowingReadAccessToURL: &folder] }; }",
+    "fn later(page: &PageDelegate) { unsafe { msg_send![page, performSelector: sel!(goBack), withObject: None::<&AnyObject>, afterDelay: 0.0f64] } }",
+  ]) {
+    assert.ok([...sample.matchAll(webkitRequestCall)].length > 0, `the request scan must see ${sample}`);
+  }
+});
+
+test("a WebKit notification worker page loads only behind the content-rules gate and answers WebKit once", () => {
+  const worker = maskLiterals(withoutComments(read("crates/ardia-webkit/src/page/macos/worker.rs")));
+  const hold = functionBody(worker, "hold_worker_window");
+  assert.ok(hold, "hold_worker_window is missing");
+  const direct = hold.match(/\b(?:start_loading|apply_history)\s*\(|loadRequest|loadFileURL/);
+  assert.ok(!direct, `hold_worker_window loads before the content rules attach: ${direct?.[0]}`);
+  const load = functionBody(worker, "load_worker_window");
+  assert.ok(load, "load_worker_window is missing");
+  assert.match(load, /\bfirst_load\s*\.\s*arm\s*\(\)[^]*\bbegin_worker_load\s*\([^;]*\bcontent_rules::when_ready\s*\(\s*1\.0\b/,
+    "arm a ticket and queue the worker load behind content_rules::when_ready with the first load's 1 s cap");
+  const workers = maskLiterals(withoutComments(read("crates/ardia-webkit/src/notification_workers/macos.rs")));
+  const open = functionBody(workers, "open_worker_window");
+  assert.ok(open, "open_worker_window is missing");
+  assert.match(open, /\bopen_worker_window\s*\([^]*\bdrop_held\s*\([^]*\bload_worker_window\s*\(/,
+    "load the held worker page only after the host takes it");
 });
 
 const engine = "crates/ardia-engine/src";
@@ -3156,7 +3269,7 @@ test("Wayland external links forward the launch token to the routed surface", ()
   assert.match(routed, /LinkPlan::NewWindow[^]*?if origin\.activation == LinkActivation::Background \{\s*Action::OpenBackgroundWindow/);
   assert.match(fn(`${state}/actions/mod.rs`, "run"), /Action::OpenBackgroundWindow[^]*?\.open_window_with_focus\(kind, Some\(profile\), Some\(url\), None, false\)/);
   assert.match(fn(`${state}/actions/window_ops.rs`, "open_bare_window"), /if focus \{\s*Arc::make_mut\(&mut self\.s\.focus_order\)\.insert/);
-  assert.match(fn(`${app}/shell.rs`, "open_browser_window"), /let background = !self\.coordinator\.should_focus_browser_window\(&window\)/);
+  assert.match(fn(`${app}/shell/mod.rs`, "open_browser_window"), /let background = !self\.coordinator\.should_focus_browser_window\(&window\)/);
   const request = fn(`${app}/shell/effects.rs`, "request_focus");
   assert.match(request, /if background \{[^]*?else \{\s*Self::focus_window\(handle, token.as_deref\(\), cx\)/);
   assert.match(request, /pending_focus\.take\(\)\.filter\(\|\(id, _\)\| id == &window\)[^]*?token\.or_else\(\|\| pending\.and_then\(\|\(_, token\)\| token\)\)[^]*?pending_focus = Some\(\(window, token\)\)/);
@@ -3673,6 +3786,24 @@ function designRegressions(current, changes) {
   return problems;
 }
 
+test("native popovers receive the shared style fields and use role-based corners", () => {
+  const swift = "crates/ardia-app/swift/popovers";
+  const payload = read(ui + "/native_popover/style.rs").split("struct PopoverStyle {")[1].split("}")[0];
+  const style = read(swift + "/PopoverStyle.swift").split("struct PopoverStyle:")[1].split("static func fallback")[0];
+  const rustFields = matches(payload, /^\s+(\w+):/gm).map((key) => key.replace(/_(\w)/g, (_, letter) => letter.toUpperCase()));
+  const swiftFields = matches(style, /^\s+let ([\w, ]+):/gm).flatMap((names) => names.split(/,\s*/));
+  assert.ok(rustFields.length > 0);
+  assert.deepEqual(swiftFields.sort(), rustFields.sort(), "the Swift decoder and Rust popover style must agree");
+  const fixedCorner = /(?:\b(?:radius|cornerRadius)\s*[:=]\s*)(?:[1-9]\d*|0\.\d*[1-9])\b/;
+  assert.match("FlatButton(radius: 9)", fixedCorner);
+  assert.match("layer?.cornerRadius = 12", fixedCorner);
+  assert.doesNotMatch("FilledView(fill: rule, radius: 0)", fixedCorner);
+  for (const path of files(swift, (path) => path.endsWith(".swift"))) {
+    const code = withoutComments(read(path));
+    assert.doesNotMatch(code, fixedCorner, path + " must resolve positive corners through PopoverStyle");
+  }
+});
+
 test("badge corners count conditional activation on the same element only", () => {
   const found = designFindings([
     "div().rounded(px(radius::badge())).when(enabled, |this| this.on_click(handler));",
@@ -3874,6 +4005,31 @@ test("macOS publishes a live plugin pointer with one rename over it, never RENAM
   assert.match(publish, /\blibc::renameat\s*\(/);
   assert.match(publish, /Published::Replaced/);
   assert.doesNotMatch(publish, /RENAME_SWAP|Published::Exchanged/);
+});
+
+test("Linux exchanges a live link only in its adapter and frees the displaced link after in-flight path walks", () => {
+  const linux = maskLiterals(production(read(`${app}/plugins/os_fs/linux.rs`)));
+  assert.match(
+    functionBody(linux, "discard_staged"),
+    /open_at\([^;]*libc::O_PATH\s*\|\s*libc::O_NOFOLLOW[^;]*;\s*let _ = ardia_fs::atomic::unlink_at\([^;]*;[\s\S]*PATH_WALK_GRACES_STARTED\.load\([\s\S]*schedule_under\([\s\S]*release_after_path_walks\(needed,\s*displaced\)/,
+  );
+  const release = functionBody(linux, "release_after_path_walks");
+  assert.match(release, /PATH_WALK_GRACES_PASSED\.load\([^)]*\)\s*<\s*needed/);
+  assert.match(release, /PATH_WALK_GRACES_STARTED\.fetch_add\([\s\S]*wait_out_path_walks\(\)[\s\S]*PATH_WALK_GRACES_PASSED\.fetch_max\(started/);
+  assert.match(release, /\}\s*drop\(link\);\s*\}$/);
+  assert.match(functionBody(linux, "wait_out_path_walks"), /libc::SYS_membarrier,\s*MEMBARRIER_CMD_GLOBAL\b/);
+  assert.match(linux, /const MEMBARRIER_CMD_GLOBAL: libc::c_int = 1;/);
+  const swap = functionBody(maskLiterals(production(read(`${app}/plugins/os_fs/unix.rs`))), "replace_at");
+  assert.match(swap, /\bdiscard_staged\(dir\.as_fd\(\),\s*&staged\)/);
+  assert.doesNotMatch(swap, /\b(?:unlink_at|unlinkat|remove_file)\s*\(/);
+  const exchangers = execFileSync(
+    "git",
+    ["grep", "-l", "RENAME_EXCHANGE", "--", "*.rs", "*.c", "*.cc", "*.h", "*.m", "*.mm", "*.swift", "*.kt"],
+    { cwd: root, encoding: "utf8" },
+  )
+    .split("\n")
+    .filter(Boolean);
+  assert.deepEqual(exchangers, [`${app}/plugins/os_fs/linux.rs`]);
 });
 
 test("a confirmed download replacement renames over the live name and never leaves it missing", () => {
@@ -4156,6 +4312,75 @@ test("the activation LaunchServices rule follows observers into helpers and igno
   assert.deepEqual(launchServicesOnActivation("pip_activation/macos.rs", parentMethod.get("pip_activation/macos.rs"), parentMethod), ["pip_activation/macos.rs: became_active reaches hand_back"]);
 });
 
+const eventMonitors = /\badd(?:Local|Global)MonitorForEventsMatchingMask/g;
+const ioKitRegistryWalks = /\bIO(?:RegistryEntry\w*|ServiceGetMatchingServices?|ServiceMatching|ServiceNameMatching|IteratorNext|ObjectGetClass|ObjectCopyClass|HIDManager\w*|HIDDevice\w*|ServiceAddMatchingNotification)\s*\(/;
+const backgroundHandOffs = /\b(?:exec_async|exec_async_f|dispatch_async_f|thread::spawn|background_spawn|spawn_blocking|unblock)\s*\(|\bthread::Builder::new\(\)[^;]*?\.spawn\s*\(/g;
+
+function withoutBackgroundHandOffs(body) {
+  let out = body;
+  for (const match of body.matchAll(backgroundHandOffs)) {
+    const open = match.index + match[0].length - 1;
+    let close = open;
+    for (let depth = 0; close < body.length; close++) {
+      if (body[close] === "(") depth++;
+      else if (body[close] === ")" && --depth === 0) break;
+    }
+    out = out.slice(0, open + 1) + out.slice(open + 1, close).replace(/[^\n]/g, " ") + out.slice(close);
+  }
+  return out;
+}
+
+function ioKitWalksFromEventMonitors(path, source, files = null) {
+  const uncommented = withoutComments(source);
+  const code = maskLiterals(uncommented);
+  const entryFns = fnBodiesWithImpl(code);
+  const byName = Map.groupBy(collectModuleBodies(path, uncommented, code, files), (fn) => fn.name);
+  const found = [];
+  for (const match of code.matchAll(eventMonitors)) {
+    const start = innermostFn(entryFns, match.index);
+    if (!start) continue;
+    const seen = new Set([start]);
+    const queue = [start];
+    while (queue.length) {
+      const fn = queue.shift();
+      const body = withoutBackgroundHandOffs(fn.body);
+      if (ioKitRegistryWalks.test(body)) found.push(`${path}: ${start.name} reaches ${fn.name}`);
+      for (const token of body.matchAll(/\b\w+\b/g)) {
+        for (const callee of byName.get(token[0]) ?? []) {
+          if (!seen.has(callee)) {
+            seen.add(callee);
+            queue.push(callee);
+          }
+        }
+      }
+    }
+  }
+  return [...new Set(found)];
+}
+
+test("event monitors never walk the IOKit registry on the main thread", () => {
+  const dirs = [app, webkit, ui, "third_party/gpui/gpui_macos/src"];
+  const files = new Map(dirs.flatMap((dir) => rust(dir)).map((path) => [path.replaceAll("\\", "/"), production(read(path))]));
+  const found = [...files.entries()].flatMap(([path, source]) => ioKitWalksFromEventMonitors(path, source, files));
+  assert.deepEqual(found, [], "an NSEvent monitor runs on the main thread for every matching event: classify HID devices from a cache filled on a background queue (scroll_zoom::device_kinds) and hand misses to exec_async, never walk IORegistry inline (#11945)");
+});
+
+test("the IOKit event-monitor rule follows handlers into helpers and exempts background hand-offs", () => {
+  const monitor = (handler) => `fn install() {\n    let handler = RcBlock::new(move |event| { ${handler}; event });\n    let _m: Option<Retained<AnyObject>> = unsafe { msg_send![class!(NSEvent), addLocalMonitorForEventsMatchingMask: mask, handler: &*handler] };\n}\n`;
+  const walk = "fn walk(sender: u64) -> bool {\n    let matching = unsafe { IORegistryEntryIDMatching(sender) };\n    unsafe { IOServiceGetMatchingService(0, matching) } != 0\n}\n";
+  assert.deepEqual(ioKitWalksFromEventMonitors("a.rs", monitor("classify(event)") + "fn classify(event: &NSEvent) -> bool {\n    walk(sender_of(event))\n}\n" + walk), ["a.rs: install reaches walk"]);
+  assert.deepEqual(ioKitWalksFromEventMonitors("b.rs", monitor("unsafe { IORegistryEntryGetParentEntry(entry, plane, &mut parent) }")), ["b.rs: install reaches install"]);
+  assert.deepEqual(ioKitWalksFromEventMonitors("c.rs", monitor("classify(event)") + "fn classify(event: &NSEvent) -> bool {\n    cached(sender_of(event), || queue().exec_async(move || { remember(walk(sender)); }))\n}\n" + walk), []);
+  assert.deepEqual(ioKitWalksFromEventMonitors("d.rs", monitor("classify(event)") + "fn classify(event: &NSEvent) -> bool {\n    std::thread::Builder::new().name(n).spawn(move || walk(sender)).ok();\n    false\n}\n" + walk), []);
+  assert.deepEqual(ioKitWalksFromEventMonitors("e.rs", monitor("classify(event)") + "fn classify(event: &NSEvent) -> bool {\n    queue().exec_sync(|| { walk(sender); });\n    false\n}\n" + walk), ["e.rs: install reaches walk"]);
+  assert.deepEqual(ioKitWalksFromEventMonitors("f.rs", monitor("scrolled(event)") + walk), []);
+  const multi = new Map([
+    ["mac/mod.rs", "mod hid;\n" + monitor("hid::classify(event)")],
+    ["mac/hid.rs", "pub(super) fn classify(event: &NSEvent) -> bool {\n    unsafe { IOIteratorNext(services) } != 0\n}\n"],
+  ]);
+  assert.deepEqual(ioKitWalksFromEventMonitors("mac/mod.rs", multi.get("mac/mod.rs"), multi), ["mac/mod.rs: install reaches classify"]);
+});
+
 function rawViewportDockCalls(source) {
   const page = functionBody(maskLiterals(production(source)), "page");
   if (!page) return ["missing fn page"];
@@ -4345,10 +4570,10 @@ function checkRestartFlags(source) {
   }
   assert.match(functionBody(core, "current"), /Self::new\([\s\S]*&config\.relaunch_flags,?\s*\)/);
   assert.match(functionBody(core, "new"), /flags:\s*flags\.clone\(\)/);
-  assert.match(functionBody(file("updater/desktop/mod"), "attach_desktop"), /relaunch_flags:\s*config\.relaunch_flags\.clone\(\)/);
+  assert.match(functionBody(file("updater/desktop/mod"), "attach_desktop"), /relaunch_flags:\s*crate::platform::update_flags\(config\)/);
+  assert.match(functionBody(file("platform/linux"), "update_flags"), /config\.relaunch_flags\.clone\(\)/);
   assert.match(functionBody(file("linux_update_kind"), "finish_install"), /RelaunchTarget::new\([^;]*&attached\.relaunch_flags,?\s*\)/);
-  const unix = file("relaunch/unix");
-  assert.match(functionBody(unix, "open_args"), /args\.extend_from_slice\(&self\.flags\.0\)/);
+  assert.match(functionBody(file("relaunch/bundle"), "open_args"), /args\.extend_from_slice\(&self\.flags\.0\)/);
   assert.match(file("relaunch/linux"), /waiter\(lifeline,\s*&self\.program,\s*&self\.flags\.0\)/);
   const windows = file("relaunch/windows");
   assert.match(functionBody(windows, "reopen_waiter"), /\.env\(\s*REOPEN_ARGS_ENV,\s*target\s*\.flags\s*\.0/);
@@ -4362,9 +4587,10 @@ test("desktop restart preserves launch flags through each target and waiter", ()
     ["cli/mod", "named_engine_dir: named_engine,"],
     ["boot", "RelaunchFlags::from_launch(config)"],
     ["boot", "RelaunchFlags::from_launch(&config)"],
-    ["updater/desktop/mod", "config.relaunch_flags.clone()"],
+    ["updater/desktop/mod", "crate::platform::update_flags(config)"],
+    ["platform/linux", "config.relaunch_flags.clone()"],
     ["linux_update_kind", "&attached.relaunch_flags"],
-    ["relaunch/unix", "args.extend_from_slice(&self.flags.0)"],
+    ["relaunch/bundle", "args.extend_from_slice(&self.flags.0)"],
     ["relaunch/linux", "waiter(lifeline, &self.program, &self.flags.0)"],
     ["relaunch/windows", "REOPEN_ARGS_ENV,"],
     ["relaunch/windows", "$start.Arguments = $arguments;"],
