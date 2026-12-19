@@ -1782,6 +1782,7 @@ fn amount_slider(
 fn caption_preview(settings: &Settings, p: &Palette) -> AnyElement {
     use crate::primitives::tokens::spacing;
     use ardia_state::settings::{CaptionWeight, Placement};
+    use ardia_theme::tokens::opacity;
     use gpui::FontWeight;
 
     let (size, line_height, _) = TextRole::Title.metrics();
@@ -1804,8 +1805,8 @@ fn caption_preview(settings: &Settings, p: &Palette) -> AnyElement {
         .rounded(px(radius::control()))
         .bg(gpui::linear_gradient(
             150.,
-            gpui::linear_color_stop(p.accent.blend(p.scrim.alpha(0.6)), 0.),
-            gpui::linear_color_stop(p.accent.blend(p.on_accent.opacity(0.35)), 1.),
+            gpui::linear_color_stop(p.accent.blend(p.scrim.alpha(opacity::MUTED)), 0.),
+            gpui::linear_color_stop(p.accent.blend(p.on_accent.opacity(opacity::DIMMED)), 1.),
         ))
         .flex()
         .flex_col()
