@@ -1779,6 +1779,16 @@ fn amount_slider(
         .into_any_element()
 }
 
+fn caption_colors(opacity: u8) -> (gpui::Hsla, gpui::Hsla) {
+    use crate::primitives::theme_bridge::hsla;
+    use ardia_theme::tokens::media;
+
+    (
+        hsla(media::FOREGROUND),
+        hsla(media::BACKDROP.with_alpha(f32::from(opacity) / 100.)),
+    )
+}
+
 fn caption_preview(settings: &Settings, p: &Palette) -> AnyElement {
     use crate::primitives::tokens::spacing;
     use ardia_state::settings::{CaptionWeight, Placement};
@@ -1786,6 +1796,7 @@ fn caption_preview(settings: &Settings, p: &Palette) -> AnyElement {
     use gpui::FontWeight;
 
     let (size, line_height, _) = TextRole::Title.metrics();
+    let (text, backdrop) = caption_colors(settings.pip_caption_opacity);
     let scale = f32::from(settings.pip_caption_size) / 100.;
     let weight = match settings.pip_caption_weight {
         CaptionWeight::Regular => FontWeight::NORMAL,
@@ -1820,10 +1831,8 @@ fn caption_preview(settings: &Settings, p: &Palette) -> AnyElement {
                 .rounded(px(radius::badge()))
                 .px(px(spacing(space::M)))
                 .py(px(spacing(space::XS)))
-                .bg(p
-                    .scrim
-                    .alpha(f32::from(settings.pip_caption_opacity) / 100.))
-                .text_color(p.on_accent)
+                .bg(backdrop)
+                .text_color(text)
                 .text_size(px(size * scale))
                 .line_height(px(line_height * scale))
                 .font_weight(weight)
@@ -4187,6 +4196,15 @@ pub fn sync_section(view: &SettingsWindowView) -> AnyElement {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn caption_preview_matches_native_video_colors_at_every_opacity() {
+        for opacity in 0..=100 {
+            let (text, backdrop) = super::caption_colors(opacity);
+            assert_eq!(text, gpui::white());
+            assert_eq!(backdrop, gpui::black().opacity(f32::from(opacity) / 100.));
+        }
+    }
+
     #[test]
     fn shortcut_dividers_keep_their_full_alpha_in_high_contrast() {
         let divider = gpui::black().opacity(ardia_theme::tokens::opacity::HALF);
