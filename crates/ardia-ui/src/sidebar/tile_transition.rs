@@ -15,7 +15,7 @@ use crate::sidebar::folders::TileCell;
 use crate::sidebar::motion_clock;
 use crate::sidebar::pinned_grid::{GridFit, TileLook, TileStyle, icon_theme};
 use crate::sidebar::strip_layout::{
-    ITEM_HEIGHT, PINNED_CELL, PINNED_FACE_INSET, PINNED_SPACING, pinned_face_radius,
+    DOCK_PITCH, ITEM_HEIGHT, PINNED_CELL, PINNED_FACE_INSET, pinned_face_radius,
 };
 use crate::window::chrome::Chrome;
 use ardia_state::TabId;
@@ -454,10 +454,8 @@ pub fn grid_step(
     let columns = fit.columns.max(1);
     let pitch = [fit.width + fit.gap, fit.height + fit.gap];
     let center = |index: usize| {
-        [
-            (index % columns) as f32 * pitch[0] + fit.width * 0.5,
-            (index / columns) as f32 * pitch[1] + fit.height * 0.5,
-        ]
+        let [x, y] = fit.origin(index);
+        [x + fit.width * 0.5, y + fit.height * 0.5]
     };
     let splits: Vec<Option<ardia_state::SplitId>> = cells
         .iter()
@@ -535,7 +533,7 @@ fn strip_swatch(c: &Chrome, tab: &ardia_state::tabs::Tab, ring: f32) -> TileSwat
 
 pub fn strip_step(c: &Chrome, ids: &[TabId], cells: &[Vec<TabId>], ring: f32) -> bool {
     let window = c.window.id.as_str();
-    let pitch = PINNED_CELL + PINNED_SPACING;
+    let pitch = DOCK_PITCH;
     let center = |index: usize| [index as f32 * pitch + PINNED_CELL * 0.5, 0.0];
     let next = c.active.and_then(|active| {
         let index = cells

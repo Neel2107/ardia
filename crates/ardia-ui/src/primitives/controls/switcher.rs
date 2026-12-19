@@ -31,16 +31,22 @@ impl PushButton {
         action: impl Fn(&mut Window, &mut App) + 'static,
         colors: &DeckColors,
         dark: bool,
-        glass: bool,
-        receded_weight: Option<f32>,
+        card_radius: f32,
+        receded: Option<(f32, Hsla)>,
     ) -> Stateful<Div> {
         let card = Self::on_press(id, label, action)
-            .rounded(px(radius::card()))
+            .rounded(px(card_radius))
             .shadow_outside_only();
-        if let Some(weight) = receded_weight {
+        if let Some((weight, edge)) = receded {
             card.bg(hsla(colors.card_receded))
-                .border(px(1.0))
-                .border_color(hsla(colors.card_edge(glass)))
+                .child(
+                    gpui::div()
+                        .absolute()
+                        .inset_0()
+                        .rounded(px(card_radius))
+                        .border(px(1.0))
+                        .border_color(edge),
+                )
                 .shadow(receded_shadows(dark, weight))
         } else {
             card.bg(hsla(colors.card_active))

@@ -174,7 +174,7 @@ impl SidebarState {
     }
 }
 
-fn pinned_tiles(look: &Look, chosen: Option<usize>, cx: &Context<Gallery>) -> Div {
+fn pinned_tiles(look: &Look, window: &Window, chosen: Option<usize>, cx: &Context<Gallery>) -> Div {
     use SelectedTopApp::{Fill, Outline, Ring};
     let theme = IconTheme::Default;
     row().justify_around().children(
@@ -233,8 +233,8 @@ fn pinned_tiles(look: &Look, chosen: Option<usize>, cx: &Context<Gallery>) -> Di
             .child(if i == 7 {
                 folders::mosaic(
                     &[Icon::Globe, Icon::Pin, Icon::Folder, Icon::Globe],
-                    width,
-                    |glyph| icon(*glyph, folders::MOSAIC_CELL, look.p.icon),
+                    pinned_grid::DeviceScale::in_window(window),
+                    |glyph, cell| icon(*glyph, cell, look.p.icon),
                 )
             } else if quiet {
                 pinned_grid::letter_face(look, style.tokens, "A".into(), width, false, false)
@@ -504,7 +504,7 @@ impl Gallery {
                 self.preview_stage(
                     "gallery-pins-backdrop",
                     p,
-                    pinned_tiles(chrome, self.sidebar.tile, cx),
+                    pinned_tiles(chrome, window, self.sidebar.tile, cx),
                 ),
             ))
             .child(group(

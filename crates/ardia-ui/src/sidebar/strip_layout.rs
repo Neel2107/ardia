@@ -13,6 +13,7 @@ pub const RIM_HEIGHT: f32 = 27.5;
 pub const RIM_WIDTH: f32 = 0.5;
 pub const PINNED_CELL: f32 = 34.0;
 pub const PINNED_SPACING: f32 = ardia_theme::tokens::space::XXS;
+pub const DOCK_PITCH: f32 = PINNED_CELL + PINNED_SPACING;
 pub const PINNED_FACE_INSET: f32 = ardia_theme::tokens::space::XXS;
 pub const DOCK_GAP: f32 = 4.5;
 pub const COMPACT_CHIP: f32 = 32.0;
@@ -436,11 +437,9 @@ pub fn group_layout(
 }
 
 pub fn dock_width(cells: usize) -> f32 {
-    if cells == 0 {
-        0.0
-    } else {
-        cells as f32 * (PINNED_CELL + PINNED_SPACING) - PINNED_SPACING
-    }
+    cells
+        .checked_sub(1)
+        .map_or(0.0, |last| last as f32 * DOCK_PITCH + PINNED_CELL)
 }
 
 pub fn dock_span(cells: usize) -> f32 {

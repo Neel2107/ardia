@@ -303,11 +303,12 @@ fn hover_slot(c: &Chrome, group: &TabGroup, renaming: bool) -> AnyElement {
                     )),
                 ),
             };
-            crate::sidebar::row_look::close_button(
+            crate::sidebar::row_look::close_button_with_radius(
                 row_id("group-close", group.id.as_str()),
                 glyph,
                 tip,
                 c.p,
+                crate::sidebar::row_look::group_action_radius(),
             )
             .selector("group-close")
             .on_click({

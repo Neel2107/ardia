@@ -46,19 +46,12 @@ use crate::primitives::tokens::ease;
 use crate::window::chrome::Chrome;
 use crate::window::layout::{ARC_FIELD_GAP, ARC_FIELD_ROW, Rect};
 
-pub const ICON_SLOT: f32 = 18.0;
 pub const LEADING_ICON: f32 = 18.0;
 pub const PANEL_ROW: f32 = 55.0;
 pub const HERO_ROW: f32 = 60.0;
-pub const ROW_ICON_CENTER: f32 = LIST_X + ROW_PAD_X + ROW_ICON_BOX / 2.0;
-pub const ROW_TEXT_LEFT: f32 = LIST_X + ROW_PAD_X + ROW_ICON_BOX + ROW_GAP;
-pub const PANEL_ICON_LEFT: f32 = ROW_ICON_CENTER - ICON_SLOT / 2.0;
 pub const FIELD_RIGHT: f32 = 18.0;
-pub const PANEL_GAP: f32 = ROW_TEXT_LEFT - PANEL_ICON_LEFT - ICON_SLOT;
 pub const DROPDOWN_ROW: f32 = 44.0;
-pub const DROPDOWN_LEFT: f32 = 13.0;
 pub const DROPDOWN_RIGHT: f32 = 9.0;
-pub const DROPDOWN_GAP: f32 = 9.0;
 pub const SITE_CONTROLS_GLYPH: f32 = icon_button::TOOLBAR.glyph;
 pub const SITE_CONTROLS_BOX: f32 = icon_button::L.box_size;
 pub const FOOTER_EDGE: f32 = ardia_theme::layout::command_bar::FOOTER_EDGE;
@@ -294,7 +287,7 @@ fn leading_icon(c: &Chrome, variant: Variant, panel: Option<&CommandPanel>) -> A
     let slot = div()
         .debug_selector(|| "command-leading-icon".into())
         .flex_none()
-        .w(px(ICON_SLOT))
+        .w(px(ROW_ICON_BOX))
         .flex()
         .items_center()
         .justify_center();
@@ -321,7 +314,7 @@ fn leading_icon(c: &Chrome, variant: Variant, panel: Option<&CommandPanel>) -> A
             } else {
                 c.p.text
             };
-            slot.h(px(ICON_SLOT))
+            slot.h(px(ROW_ICON_BOX))
                 .child(icon(glyph, LEADING_ICON, tint))
                 .into_any_element()
         }
@@ -633,18 +626,19 @@ fn body(
         None => static_field(c, variant),
     };
     let scope = panel.and_then(|p| p.scope.as_ref());
-    let (left, right, gap) = match variant {
-        Variant::Dropdown => (DROPDOWN_LEFT, DROPDOWN_RIGHT, DROPDOWN_GAP),
-        _ => (PANEL_ICON_LEFT, FIELD_RIGHT, PANEL_GAP),
+    let (list_inset, right) = match variant {
+        Variant::Dropdown => (DROPDOWN_LIST_X, DROPDOWN_RIGHT),
+        _ => (LIST_X, FIELD_RIGHT),
     };
     let field_row = div()
         .flex_none()
         .flex()
         .items_center()
         .h(px(layout::fitted_field_row(c, variant)))
-        .pl(px(left))
+        .ml(px(list_inset))
+        .pl(px(ROW_PAD_X))
         .pr(px(right))
-        .gap(px(gap))
+        .gap(px(ROW_GAP))
         .child(leading_icon(c, variant, panel))
         .when_some(scope, |this, scope| this.child(scope_chip(c, scope, hero)))
         .child(field)
@@ -970,8 +964,8 @@ mod tests {
         assert_eq!(field_font(Variant::Panel), 13.0);
         assert_eq!(field_font(Variant::Floating), 15.0);
         assert_eq!(field_font(Variant::Hero), 17.0);
-        assert!((PANEL_ICON_LEFT + ICON_SLOT + PANEL_GAP - ROW_TEXT_LEFT).abs() < 1e-4);
-        assert_eq!((ROW_ICON_CENTER, ROW_TEXT_LEFT), (29.0, 48.0));
+        assert_eq!(LIST_X + ROW_PAD_X + ROW_ICON_BOX / 2.0, 29.0);
+        assert_eq!(LIST_X + ROW_PAD_X + ROW_ICON_BOX + ROW_GAP, 48.0);
         assert!((HERO_INSET * 2.0 + HERO_ROW + footer_height(true) - 112.0).abs() < 1e-4);
     }
 }

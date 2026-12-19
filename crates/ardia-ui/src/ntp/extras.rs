@@ -582,47 +582,60 @@ fn postcard(
                         .on_click(move |_, window, cx| open(window, cx)),
                     ),
             )
-            .child(
-                div()
-                    .mt(px(TOOLTIP_GAP))
-                    .flex()
-                    .justify_center()
-                    .opacity(0.)
-                    .focus_visible(|style| style.opacity(1.))
-                    .group_hover(group, |style| style.opacity(1.))
+            .child(PostcardTip(
+                postcard_tip_face(&layer.p)
                     .child(
-                        postcard_tip_face(&layer.p)
-                            .child(
-                                inline_action(
-                                    "ntp-postcard-tooltip",
-                                    "Latest Release Notes",
-                                    layer.p.tooltip_text,
-                                    move |_, window, cx| open_tip(window, cx),
-                                )
-                                .h_full()
-                                .px(px(space::M))
-                                .child(
-                                    TextRole::SupportingEmphasis
-                                        .apply(div())
-                                        .child(crate::i18n::t("Latest Release Notes")),
-                                ),
-                            )
-                            .child(
-                                CloseButton::new("ntp-postcard-dismiss", &layer.p)
-                                    .color(layer.p.tooltip_text)
-                                    .tooltip("Dismiss release notes")
-                                    .on_click(move |_, window, cx| {
-                                        retire_ui.update(cx, |ui, cx| {
-                                            ui.postcard_leaving.get_or_insert(motion_clock::now());
-                                            cx.notify();
-                                        });
-                                        window.refresh();
-                                    }),
-                            ),
+                        inline_action(
+                            "ntp-postcard-tooltip",
+                            "Latest Release Notes",
+                            layer.p.tooltip_text,
+                            move |_, window, cx| open_tip(window, cx),
+                        )
+                        .h_full()
+                        .px(px(space::M))
+                        .child(
+                            TextRole::SupportingEmphasis
+                                .apply(div())
+                                .child(crate::i18n::t("Latest Release Notes")),
+                        ),
+                    )
+                    .child(
+                        CloseButton::new("ntp-postcard-dismiss", &layer.p)
+                            .color(layer.p.tooltip_text)
+                            .tooltip("Dismiss release notes")
+                            .on_click(move |_, window, cx| {
+                                retire_ui.update(cx, |ui, cx| {
+                                    ui.postcard_leaving.get_or_insert(motion_clock::now());
+                                    cx.notify();
+                                });
+                                window.refresh();
+                            }),
                     ),
-            )
+            ))
             .into_any_element(),
     )
+}
+
+#[derive(IntoElement)]
+struct PostcardTip(gpui::Div);
+
+impl RenderOnce for PostcardTip {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let scope = window.use_keyed_state("postcard-tip-focus", cx, |_, cx| cx.focus_handle());
+        let focus = scope.read(cx);
+        div()
+            .track_focus(focus)
+            .mt(px(TOOLTIP_GAP))
+            .flex()
+            .justify_center()
+            .opacity(if focus.contains_focused(window, cx) {
+                1.
+            } else {
+                0.
+            })
+            .group_hover("ntp-postcard", |style| style.opacity(1.))
+            .child(self.0)
+    }
 }
 
 fn postcard_tip_face(p: &Palette) -> gpui::Div {
@@ -1070,6 +1083,54 @@ mod tests {
         assert!(ask_has_room((1400., 900.), bar, 118.));
         let tight = Rect::new(100., 700., 652., 112.);
         assert!(!ask_has_room((800., 900.), tight, 118.));
+    }
+
+    #[gpui::test]
+    fn postcard_dismiss_paints_its_glyph_and_ring_when_focused_without_hover(
+        cx: &mut gpui::TestAppContext,
+    ) {
+        struct Probe(Palette);
+        impl Render for Probe {
+            fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+                div().p(px(space::XL)).child(
+                    div().group("ntp-postcard").child(PostcardTip(
+                        postcard_tip_face(&self.0).child(
+                            CloseButton::new("ntp-postcard-dismiss", &self.0)
+                                .color(self.0.tooltip_text)
+                                .on_click(|_, _, _| {}),
+                        ),
+                    )),
+                )
+            }
+        }
+        let p = crate::look::Look::new(
+            &ardia_state::BrowserState::default(),
+            "missing",
+            gpui::WindowAppearance::Light,
+        )
+        .p;
+        let handle = cx.add_window(move |_, _| Probe(p));
+        let mut visual = gpui::VisualTestContext::from_window(handle.into(), cx);
+        visual.run_until_parked();
+        visual.update(|window, cx| window.focus_next(cx));
+        visual.run_until_parked();
+        assert!(visual.debug_bounds("focus-ring").is_some());
+        visual.update(|window, _| {
+            let scene = window.rendered_scene().flatten_groups();
+            assert!(
+                scene
+                    .monochrome_sprites
+                    .iter()
+                    .any(|sprite| (sprite.color.a - p.tooltip_text.a).abs() < 0.01)
+            );
+            let alpha = p.form_accent.a * crate::primitives::controls::FOCUS_RING_ALPHA;
+            assert!(
+                scene
+                    .quads
+                    .iter()
+                    .any(|quad| (quad.border_color.a - alpha).abs() < 0.01)
+            );
+        });
     }
 
     #[gpui::test]

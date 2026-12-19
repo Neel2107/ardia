@@ -288,7 +288,7 @@ pub fn check_tile(
     content: AnyElement,
     ink: &Ink,
     on_click: Click,
-) -> AnyElement {
+) -> gpui::Stateful<gpui::Div> {
     role_tile(
         Role::CheckBox,
         id,
@@ -324,6 +324,7 @@ pub fn ringed_tile(
         ink,
         on_click,
     )
+    .into_any_element()
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -337,7 +338,7 @@ fn role_tile(
     content: AnyElement,
     ink: &Ink,
     on_click: Click,
-) -> AnyElement {
+) -> gpui::Stateful<gpui::Div> {
     let ring = ring.filter(|_| selected);
     let ink = *ink;
     let tile = ChoiceCard::large(
@@ -395,7 +396,6 @@ fn role_tile(
                 .child(check_ring(true, true, &ink)),
         )
     })
-    .into_any_element()
 }
 
 pub type Pick = std::rc::Rc<dyn Fn(&mut gpui::Window, &mut gpui::App)>;

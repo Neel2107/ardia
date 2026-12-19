@@ -750,10 +750,11 @@ impl RenderOnce for Checkbox {
             cx,
         );
         let row = keyboard_only(row, &focus);
+        let corner = badge_corner(CHECK_BOX);
         let face = div()
             .flex_none()
             .size(px(CHECK_BOX))
-            .rounded(px(radius::badge()))
+            .rounded(px(corner))
             .flex()
             .items_center()
             .justify_center()
@@ -769,7 +770,7 @@ impl RenderOnce for Checkbox {
         let label = self.label;
         let face = press_scaled(
             div().flex_none().relative().child(face).when(ring, |this| {
-                this.child(focus_ring(p.form_accent, radius::badge(), false))
+                this.child(focus_ring(p.form_accent, corner, false))
             }),
             pressed.scale,
         );

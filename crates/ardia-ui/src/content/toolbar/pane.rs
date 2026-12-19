@@ -197,8 +197,8 @@ impl ToolbarPlan {
         self.fold_navigation(row, minimum, self.field_left + self.field_width);
     }
 
-    pub(super) fn slide_toggle(&mut self, drift: f32) {
-        let shift = drift.min(toggle_pitch());
+    pub(super) fn slide_toggle(&mut self, row: &toolbar::ToolbarRow, drift: f32) {
+        let shift = drift.min(row.button_pitch());
         self.field_left -= shift;
         self.field_width += shift;
         self.toggle_end = (self.toggle_end - drift).max(0.0);
@@ -221,10 +221,6 @@ pub struct PaneOverflow {
     pub folded: Option<MediaCapture>,
     pub buttons: Option<FieldButtons>,
     pub tools: bool,
-}
-
-pub(super) fn toggle_pitch() -> f32 {
-    toolbar::ICON_CENTERS[1] - toolbar::ICON_CENTERS[0]
 }
 
 pub(super) fn pane_buttons(

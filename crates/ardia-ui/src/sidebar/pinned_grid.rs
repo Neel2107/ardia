@@ -131,6 +131,13 @@ pub struct DeviceScale {
 }
 
 impl DeviceScale {
+    pub(crate) fn in_window(window: &gpui::Window) -> Self {
+        Self {
+            interface: crate::scale::current(),
+            backing: window.scale_factor(),
+        }
+    }
+
     pub fn of(c: &Chrome) -> Self {
         DeviceScale {
             interface: crate::scale::current(),
@@ -142,7 +149,7 @@ impl DeviceScale {
         (u64::from(self.interface.to_bits()) << 32) | u64::from(self.backing.to_bits())
     }
 
-    fn usable(self) -> bool {
+    pub(super) fn usable(self) -> bool {
         [self.interface, self.backing]
             .iter()
             .all(|v| v.is_finite() && *v > 0.0)
@@ -153,13 +160,14 @@ impl DeviceScale {
         (pixels.abs() - 0.5).ceil().copysign(pixels)
     }
 
-    fn points_of(self, pixels: f32) -> f32 {
+    pub(super) fn points_of(self, pixels: f32) -> f32 {
         pixels / self.backing / self.interface
     }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct GridFit {
+    pub leading: f32,
     pub columns: usize,
     pub width: f32,
     pub gap: f32,
@@ -167,6 +175,14 @@ pub struct GridFit {
 }
 
 impl GridFit {
+    pub fn origin(self, index: usize) -> [f32; 2] {
+        let columns = self.columns.max(1);
+        [
+            self.leading + (index % columns) as f32 * (self.width + self.gap),
+            (index / columns) as f32 * (self.height + self.gap),
+        ]
+    }
+
     pub fn span(&self, count: usize) -> f32 {
         let rows = count.div_ceil(self.columns.max(1)) as f32;
         (rows * self.height + (rows - 1.0) * self.gap).max(0.0)
@@ -179,6 +195,7 @@ pub fn fitted_grid(count: usize, inner_width: f32, balanced: bool, scale: Device
     let height = sidebar::pinned_tile_height();
     if !scale.usable() {
         return GridFit {
+            leading: 0.0,
             columns,
             width,
             gap,
@@ -188,9 +205,11 @@ pub fn fitted_grid(count: usize, inner_width: f32, balanced: bool, scale: Device
     let gap_pixels = scale.drawn_pixels(gap);
     let room = scale.drawn_pixels(inner_width) - gap_pixels * (columns - 1) as f32;
     let fitting = (room / columns as f32).floor().max(0.0);
+    let leading = ((room - fitting * columns as f32) / 2.0).floor().max(0.0);
     GridFit {
+        leading: scale.points_of(leading),
         columns,
-        width: scale.points_of(scale.drawn_pixels(width).min(fitting)),
+        width: scale.points_of(fitting),
         gap: scale.points_of(gap_pixels),
         height: scale.points_of(scale.drawn_pixels(height)),
     }
@@ -950,11 +969,12 @@ fn retired_backdrop_sweep(c: &Chrome) -> impl IntoElement {
     .size_0()
 }
 
-fn grid_row(cells: Vec<AnyElement>) -> AnyElement {
+fn grid_row(fit: GridFit, cells: Vec<AnyElement>) -> AnyElement {
     div()
         .flex()
         .flex_none()
-        .gap(px(sidebar::PINNED_TILE_GAP))
+        .pl(px(fit.leading))
+        .gap(px(fit.gap))
         .children(cells)
         .into_any_element()
 }
@@ -995,7 +1015,7 @@ fn joined_rows(
     let mut at = 0;
     while at < slots.len() {
         if at > 0 && at % columns == 0 {
-            rows.push(grid_row(std::mem::take(&mut cells)));
+            rows.push(grid_row(fit, std::mem::take(&mut cells)));
         }
         let joined_run = runs
             .iter()
@@ -1044,7 +1064,7 @@ fn joined_rows(
         at = run.end;
     }
     if !cells.is_empty() {
-        rows.push(grid_row(cells));
+        rows.push(grid_row(fit, cells));
     }
     rows
 }
@@ -1159,7 +1179,7 @@ fn folder_tile(
                 })
             },
         )
-        .child(folders::folder_mosaic(c, members, width))
+        .child(folders::folder_mosaic(c, members))
         .into_any_element()
 }
 
@@ -1293,7 +1313,7 @@ pub fn pinned_grid(
         .map(|i| i.min(cells.len()));
     let total = cells.len() + usize::from(gap_at.is_some());
     let fit = fitted_grid(total, inner_width, balanced, scale);
-    let (columns, width) = (fit.columns, fit.width);
+    let width = fit.width;
     let drops = DropContext::new(c);
     let heads: Vec<(TabId, bool)> = cells
         .iter()
@@ -1362,7 +1382,7 @@ pub fn pinned_grid(
     let calm = drag::active(c) || drag_motion::busy(window);
     let transition_moving = tile_transition::grid_step(c, profile.as_str(), &laid, fit, !calm);
     let mut reflow = reflow::start(window, profile);
-    let glide = glide::lay(window, profile.as_str(), &laid, columns, width, !calm);
+    let glide = glide::lay(window, profile.as_str(), &laid, fit, !calm);
     let rows = joined_rows(c, glass_group, &slots, fit, |at, slot, seat| {
         let GridSlot::Cell(cell) = slot else {
             return gap_tile(width);
@@ -1422,7 +1442,7 @@ pub fn pinned_grid(
             TileCell::Tab(t) => row_key("tile", t.id.as_str()),
             TileCell::Folder { folder, .. } => row_key("tile:folder", &folder.id),
         };
-        let slot = reflow::Place::slot(at, columns, width);
+        let slot = reflow::Place::slot(at, fit);
         let shown = seat.map_or_else(|| reflow.place(&tile_key, slot), |_| slot);
         let glided = glide.tile(&cell_key(cell));
         let (dx, dy, drawn) = glided.map_or((shown.x - slot.x, shown.y - slot.y, shown.w), |g| {
@@ -1472,7 +1492,7 @@ pub fn pinned_grid(
         .relative()
         .flex()
         .flex_col()
-        .gap(px(sidebar::PINNED_TILE_GAP))
+        .gap(px(fit.gap))
         .w(px(inner_width))
         .on_drag_move::<TabDrag>(move |event, window, cx| target.moved(event, window, cx))
         .child(resting)
@@ -1644,7 +1664,13 @@ mod tests {
                                 + (fit.columns - 1) as f32
                                     * gpui_pixels(sidebar::PINNED_TILE_GAP, scale);
                             let shrunk = gpui_pixels(width, scale) - gpui_pixels(fit.width, scale);
-                            if row > gpui_pixels(inner, scale) || shrunk > 2.0 {
+                            let slack = gpui_pixels(inner, scale) - row;
+                            let left = gpui_pixels(fit.origin(0)[0], scale);
+                            if slack < 0.0
+                                || slack >= fit.columns as f32
+                                || (slack - 2.0 * left).abs() > 1.0
+                                || shrunk > 2.0
+                            {
                                 overflows.push((backing, percent, inner, count, balanced));
                             }
                         }
@@ -1654,7 +1680,7 @@ mod tests {
         }
         assert!(
             overflows.is_empty(),
-            "{} grids overflow or shrink past two device pixels, first {:?}",
+            "{} grids overflow, leave uneven margins or shrink past two device pixels, first {:?}",
             overflows.len(),
             overflows.first()
         );

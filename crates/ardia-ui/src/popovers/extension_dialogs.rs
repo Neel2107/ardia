@@ -106,6 +106,36 @@ pub fn install_dialog(c: &Chrome, install: &ExtensionInstallView) -> AnyElement 
         .into_any_element()
 }
 
+#[derive(IntoElement)]
+struct PinList(Vec<ListRow>);
+
+impl RenderOnce for PinList {
+    fn render(self, window: &mut gpui::Window, cx: &mut gpui::App) -> impl IntoElement {
+        let scroll = window.use_keyed_state("pin-scroll", cx, |_, _| gpui::ScrollHandle::new());
+        div()
+            .id("pin-list")
+            .debug_selector(|| "pin-list".into())
+            .min_h_0()
+            .mt(px(space::L))
+            .max_h(px(PIN_LIST_MAX_HEIGHT))
+            .overflow_y_scroll()
+            .flex()
+            .flex_col()
+            .track_scroll(scroll.read(cx))
+            .children(self.0.into_iter().enumerate().map(|(index, row)| {
+                let scope = window.use_keyed_state(("pin-focus", index), cx, |_, cx| {
+                    (cx.focus_handle(), std::cell::Cell::new(false))
+                });
+                let (focus, was_focused) = scope.read(cx);
+                let focused = focus.contains_focused(window, cx);
+                if !was_focused.replace(focused) && focused {
+                    scroll.read(cx).scroll_to_item(index);
+                }
+                row.track_focus(focus)
+            }))
+    }
+}
+
 pub fn pin_dialog(c: &Chrome, list: &ExtensionList) -> AnyElement {
     let p = c.p;
     let enabled = list.menu();
@@ -122,64 +152,57 @@ pub fn pin_dialog(c: &Chrome, list: &ExtensionList) -> AnyElement {
         );
     } else {
         let count = enabled.len();
-        body.push(
-            div()
-                .id("pin-list")
-                .debug_selector(|| "pin-list".into())
-                .min_h_0()
-                .mt(px(space::L))
-                .max_h(px(PIN_LIST_MAX_HEIGHT))
-                .overflow_y_scroll()
-                .flex()
-                .flex_col()
-                .children(enabled.into_iter().enumerate().map(|(index, item)| {
-                    let toggle = Msg::PinExtension {
-                        extension: item.id.clone(),
-                        pinned: !item.pinned,
-                    };
-                    let key = item.id.clone();
-                    ListRow::new(SharedString::from(format!("pin-row:{}", item.id)), p)
-                        .in_sheet(index == 0, index + 1 == count)
-                        .a11y_raw(Role::CheckBox, SharedString::from(item.name.clone()))
-                        .a11y_toggled(item.pinned)
-                        .debug_selector(move || format!("pin-row:{key}"))
-                        .padding(space::L, space::M)
-                        .flex_none()
-                        .gap(px(space::ML))
-                        .cursor_pointer()
-                        .on_click(c.emit.click(toggle.clone()))
-                        .child(
-                            Checkbox::new(
-                                SharedString::from(format!("pin-box:{}", item.id)),
-                                item.pinned,
-                                "",
-                                p,
-                            )
-                            .on_toggle({
-                                let emit = c.emit.clone();
-                                move |_, window, cx| {
-                                    cx.stop_propagation();
-                                    emit.send(toggle.clone(), window, cx)
-                                }
-                            }),
+        let rows = enabled
+            .into_iter()
+            .enumerate()
+            .map(|(index, item)| {
+                let toggle = Msg::PinExtension {
+                    extension: item.id.clone(),
+                    pinned: !item.pinned,
+                };
+                let key = item.id.clone();
+                ListRow::new(SharedString::from(format!("pin-row:{}", item.id)), p)
+                    .in_sheet(index == 0, index + 1 == count)
+                    .a11y_raw(Role::CheckBox, SharedString::from(item.name.clone()))
+                    .a11y_toggled(item.pinned)
+                    .debug_selector(move || format!("pin-row:{key}"))
+                    .padding(space::L, space::M)
+                    .flex_none()
+                    .gap(px(space::ML))
+                    .cursor_pointer()
+                    .on_click(c.emit.click(toggle.clone()))
+                    .child(
+                        Checkbox::new(
+                            SharedString::from(format!("pin-box:{}", item.id)),
+                            item.pinned,
+                            "",
+                            p,
                         )
-                        .children(item.icon.clone().map(|icon| {
-                            img(icon)
-                                .size(px(16.))
-                                .flex_none()
-                                .object_fit(ObjectFit::Contain)
-                        }))
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .truncate()
-                                .text_size(px(TypeSize::Body.points()))
-                                .child(SharedString::from(item.name.clone())),
-                        )
-                }))
-                .into_any_element(),
-        );
+                        .on_toggle({
+                            let emit = c.emit.clone();
+                            move |_, window, cx| {
+                                cx.stop_propagation();
+                                emit.send(toggle.clone(), window, cx)
+                            }
+                        }),
+                    )
+                    .children(item.icon.clone().map(|icon| {
+                        img(icon)
+                            .size(px(16.))
+                            .flex_none()
+                            .object_fit(ObjectFit::Contain)
+                    }))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .text_size(px(TypeSize::Body.points()))
+                            .child(SharedString::from(item.name.clone())),
+                    )
+            })
+            .collect();
+        body.push(PinList(rows).into_any_element());
     }
     Dialog::sheet("pin-extensions", SheetSize::S, p)
         .selector("pin-extensions")
@@ -201,6 +224,119 @@ pub fn pin_dialog(c: &Chrome, list: &ExtensionList) -> AnyElement {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[gpui::test]
+    fn extension_dialogs_own_keys_until_dismissed_in_either_opening_order(
+        cx: &mut gpui::TestAppContext,
+    ) {
+        use crate::host::{ExtensionCommand, UiHost};
+        use crate::mock::HostCall;
+        use crate::window::page_overlays::PageOverlay;
+        for pin in [false, true] {
+            for page_first in [false, true] {
+                let browser = crate::tests::support::Browser::open(cx);
+                let tab = browser.active();
+                for page in [page_first, !page_first] {
+                    if page {
+                        browser.host.set_page_overlay(
+                            tab.clone(),
+                            PageOverlay {
+                                unresponsive: true,
+                                ..Default::default()
+                            },
+                        );
+                    } else if pin {
+                        browser
+                            .host
+                            .extension_command(ExtensionCommand::SetPinDialog {
+                                window: browser.window.clone(),
+                                open: true,
+                            });
+                    } else {
+                        browser.host.set_extension_install(
+                            browser.window.clone(),
+                            ExtensionInstallView {
+                                request_id: "request".into(),
+                                name: "Reader".into(),
+                                kind: String::new(),
+                                icon: None,
+                                permissions: Vec::new(),
+                            },
+                        );
+                    }
+                    browser.redraw(cx);
+                }
+                let sheet = if pin {
+                    "pin-extensions"
+                } else {
+                    "extension-install"
+                };
+                assert!(browser.bounds(cx, sheet).is_some());
+                assert!(browser.bounds(cx, "page-unresponsive").is_none());
+                browser.keys(cx, "enter");
+                browser.keys(cx, "escape");
+                assert!(browser.bounds(cx, sheet).is_none());
+                assert!(browser.bounds(cx, "page-unresponsive").is_some());
+                assert!(
+                    !browser
+                        .host
+                        .take_calls()
+                        .iter()
+                        .any(|call| matches!(call, HostCall::ResolveUnresponsive(..)))
+                );
+                browser.keys(cx, "enter");
+                assert!(browser.host.take_calls().iter().any(
+                    |call| matches!(call, HostCall::ResolveUnresponsive(id, false) if *id == tab)
+                ));
+            }
+        }
+    }
+
+    #[gpui::test]
+    fn pin_tab_stops_reveal_the_whole_row_in_both_directions(cx: &mut gpui::TestAppContext) {
+        use crate::host::{ExtensionCommand, UiHost};
+        let browser = crate::tests::support::Browser::open(cx);
+        browser.host.set_extensions(
+            (0..12)
+                .map(|index| crate::host_data::ExtensionItem {
+                    id: index.to_string(),
+                    name: format!("Reader {index}"),
+                    enabled: true,
+                    has_action: true,
+                    ..Default::default()
+                })
+                .collect(),
+        );
+        browser
+            .host
+            .extension_command(ExtensionCommand::SetPinDialog {
+                window: browser.window.clone(),
+                open: true,
+            });
+        browser.redraw(cx);
+        for back in [false, true] {
+            for step in 0..12 {
+                let index = if back { 11 - step } else { step };
+                browser.keys(cx, if back { "shift-tab" } else { "tab" });
+                let list = browser.drawn(cx, "pin-list");
+                let ring = browser.drawn(cx, "focus-ring");
+                let row = browser
+                    .visual(cx)
+                    .update(|window, _| window.debug_bounds(&format!("pin-row:{index}")).unwrap());
+                assert!(row.contains(&ring.center()), "row {index}");
+                assert!(
+                    row.top() >= list.top() && row.bottom() <= list.bottom(),
+                    "row {index}: {row:?} in {list:?}"
+                );
+            }
+            browser.keys(cx, if back { "shift-tab" } else { "tab" });
+            assert!(
+                browser
+                    .drawn(cx, "pin-done")
+                    .contains(&browser.drawn(cx, "focus-ring").center())
+            );
+        }
+    }
 
     #[gpui::test]
     fn install_requires_explicit_approval(cx: &mut gpui::TestAppContext) {

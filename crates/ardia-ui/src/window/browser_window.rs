@@ -5536,7 +5536,7 @@ impl BrowserWindowView {
         self.overlays.close_history_of(active_id.as_ref());
         self.overlays
             .place_history(crate::window::page_overlays::HistoryPlacement::of(&layout));
-        let pane_overlay = active_id
+        let mut pane_overlay = active_id
             .as_ref()
             .map(|tab| self.host.page_overlay(tab))
             .unwrap_or_default();
@@ -5751,11 +5751,12 @@ impl BrowserWindowView {
             });
         }
         self.overlay_state.sidebar_editor_open = sidebar_editor_open;
-        let modal_occludes = self.confirm_close
-            || self.host.extension_install(&self.window_id).is_some()
-            || self.host.pin_dialog_open(&self.window_id)
-            || crate::sidebar::tab_switcher::is_open(key)
-            || sidebar_editor_open;
+        let install = self.host.extension_install(&self.window_id);
+        let pin_open = self.host.pin_dialog_open(&self.window_id);
+        let window_dialog = self.confirm_close || install.is_some() || pin_open;
+        pane_overlay.unresponsive &= !window_dialog;
+        let modal_occludes =
+            window_dialog || crate::sidebar::tab_switcher::is_open(key) || sidebar_editor_open;
         let overlay_occludes = catcher_occludes
             || command_bar_open
             || modal_occludes
@@ -6003,7 +6004,8 @@ impl BrowserWindowView {
                 crate::site::render::closes_on_outside_press(popover, self.site.zoom_bubble)
             });
         let history_buttons = {
-            let centers = crate::content::toolbar::icon_centers(sidebar_toggle);
+            let centers = ardia_theme::layout::toolbar::row(state.settings.compact_toolbar)
+                .icon_centers(sidebar_toggle);
             [centers[1], centers[2]]
         };
         let menu = self.ui.menu.clone();
@@ -6437,7 +6439,7 @@ impl BrowserWindowView {
                 },
             )
             .when_some(
-                self.host.extension_install(&self.window_id),
+                install.filter(|_| !self.confirm_close && !pin_open),
                 |this, install| {
                     this.child(
                         deferred(gpui::hot_call!(
@@ -6449,7 +6451,7 @@ impl BrowserWindowView {
                     )
                 },
             )
-            .when(self.host.pin_dialog_open(&self.window_id), |this| {
+            .when(pin_open && !self.confirm_close, |this| {
                 let list = self.host.extensions(&self.window_id);
                 this.child(
                     deferred(gpui::hot_call!(

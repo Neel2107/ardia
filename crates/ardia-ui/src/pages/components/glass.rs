@@ -1,13 +1,12 @@
 use super::*;
 use crate::primitives::a11y::Accessible;
-use crate::primitives::controls::ActionTile;
+use crate::primitives::controls::{ActionTile, ActionTileSize};
 use crate::primitives::tokens::typography::TextRole;
 use ardia_theme::tokens::opacity;
 
 use crate::primitives::glass::{self, GlassState};
 use crate::primitives::glass_states::{GlassBacking, GlassStates, stateful_glass};
 use crate::sidebar::hover_card;
-use ardia_theme::layout::sidebar::PINNED_TILE_RADIUS;
 use gpui::{
     AnimationExt, BackdropAppearance, BackdropGradient, BackdropGradients, SpringAnimation,
     SpringConfig, SpringPlayback, VisualEffectLayers, VisualEffectMaterial,
@@ -294,7 +293,7 @@ impl Gallery {
 
     pub(super) fn glass_comparison(&self, look: &Look, cx: &Context<Self>) -> Div {
         let p = &look.p;
-        let radius = PINNED_TILE_RADIUS;
+        let radius = ActionTileSize::Stacked.corner();
         let tint = glass::control_glass_tint(&look.theme, GlassState::Rest, look.glass_tint);
         let backdrop = self.comparison_background(p);
         let (label, glyph) = if self.sidebar.pinned(0) {

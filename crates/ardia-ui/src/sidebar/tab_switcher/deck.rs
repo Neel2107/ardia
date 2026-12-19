@@ -229,6 +229,19 @@ pub fn layout_for(count: usize, focus_pos: f32, window_width: f32) -> DeckLayout
     }
 }
 
+fn card_corner(requested: f32, count: usize, height: f32) -> f32 {
+    let width = (CARD_WIDTH - 2.0 * CARD_INSET - (count - 1) as f32 * PANE_GAP) / count as f32;
+    requested.min(CARD_INSET + width.min(height) / 2.0)
+}
+
+fn pane_corners(index: usize, count: usize, preview: f32, badge: f32) -> [f32; 2] {
+    let inner = badge.min(preview);
+    [
+        if index == 0 { preview } else { inner },
+        if index + 1 == count { preview } else { inner },
+    ]
+}
+
 fn render_deck_card(
     args: &DeckRenderArgs<'_>,
     pose: CardPose,
@@ -260,15 +273,15 @@ fn render_deck_card(
         args.colors.rest_ring
     };
 
-    let card_radius = ardia_theme::tokens::radius::card();
+    let card_radius = card_corner(ardia_theme::tokens::radius::card(), panes.len(), preview_h);
     let preview_radius = ardia_theme::tokens::concentric(card_radius, CARD_INSET);
-    let pane_radius = ardia_theme::tokens::radius::badge().min(preview_radius);
-    let shots = panes.iter().map(|pane| {
+    let badge = ardia_theme::tokens::radius::badge();
+    let shots = panes.iter().enumerate().map(|(index, pane)| {
         let picture = args
             .pictures
             .iter()
             .find_map(|(id, image)| (id == &pane.id).then(|| Arc::clone(image)));
-        let radius = if split { pane_radius } else { preview_radius };
+        let radius = pane_corners(index, panes.len(), preview_radius, badge);
         let pane_id = pane.id.clone();
         tab_switcher::pane_shot(c, pane, args.colors, picture, radius)
             .when(split, |this| {
@@ -327,12 +340,13 @@ fn render_deck_card(
         tab_switcher::pick_on_press(Arc::clone(&key), entry.clone(), args.overflows, emit),
         &args.colors.deck,
         dark,
-        c.p.glass,
-        if is_center {
-            None
-        } else {
-            Some(pose.focus_weight)
-        },
+        card_radius,
+        (!is_center).then(|| {
+            (
+                pose.focus_weight,
+                hsla(args.colors.deck.card_edge(c.p.glass)),
+            )
+        }),
     )
     .debug_selector(move || debug_id.to_string())
     .absolute()
@@ -633,6 +647,49 @@ pub fn render_body(args: &DeckRenderArgs<'_>, layout: &DeckLayout) -> AnyElement
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn exposed_pane_corners_match_the_preview_without_parent_clipping() {
+        for count in 1..=ardia_state::splits::MAX_SPLIT_PANES {
+            for requested in 0..=256 {
+                let height = CARD_HEIGHT
+                    - 2.0 * CARD_INSET
+                    - if count > 1 { CARD_LABEL_HEIGHT } else { 0.0 };
+                let card = card_corner(requested as f32, count, height);
+                let preview = ardia_theme::tokens::concentric(card, CARD_INSET);
+                assert!(2.0 * preview <= height);
+                assert!(
+                    2.0 * preview * count as f32 + (count - 1) as f32 * PANE_GAP
+                        <= CARD_WIDTH - 2.0 * CARD_INSET
+                );
+                let corners = |index| pane_corners(index, count, preview, 4.0);
+                assert_eq!(corners(0)[0], preview);
+                assert_eq!(corners(count - 1)[1], preview);
+                for index in 1..count {
+                    assert_eq!(corners(index - 1)[1], preview.min(4.0));
+                    assert_eq!(corners(index)[0], preview.min(4.0));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn receding_does_not_add_a_layout_border_to_the_preview() {
+        let colors = tab_switcher::switcher_colors(false).deck;
+        for receded in [None, Some((0.0, hsla(colors.card_edge(false))))] {
+            let mut card = crate::primitives::controls::PushButton::preview_on_press(
+                "card",
+                "Preview",
+                |_, _| {},
+                &colors,
+                false,
+                ardia_theme::tokens::radius::card(),
+                receded,
+            );
+            assert_eq!(card.style().border_widths.left, None);
+            assert_eq!(card.style().border_widths.right, None);
+        }
+    }
 
     #[test]
     fn deck_handles_1_2_5_8_and_16_tabs_compactly_with_active_on_top() {

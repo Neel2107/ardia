@@ -759,6 +759,10 @@ fn more_row(x: &Ctx, section: rows::Section, count: usize) -> AnyElement {
     .into_any_element()
 }
 
+fn stack_action_radius() -> f32 {
+    row_look::action_radius(row_look::chrome_radius(), STACK_HEIGHT)
+}
+
 fn stack_block(x: &Ctx, id: &str, repo: &str, items: &[Item]) -> (AnyElement, f32) {
     let c = x.c;
     let p = *c.p;
@@ -767,11 +771,12 @@ fn stack_block(x: &Ctx, id: &str, repo: &str, items: &[Item]) -> (AnyElement, f3
     let short = repo.split('/').nth(1).unwrap_or(repo).to_owned();
     let key = GroupId::new(format!("stack:{}:{id}", x.folder.id));
     let hide = (!tab_open).then(|| {
-        row_look::close_button(
+        row_look::close_button_with_radius(
             row_id("live-stack-hide", key.as_str()),
             Icon::XMark,
             "Hide Stack Until Refresh",
             c.p,
+            stack_action_radius(),
         )
         .on_click({
             let sink = Rc::clone(x.sink);
@@ -986,7 +991,8 @@ fn header(x: &Ctx) -> AnyElement {
                 .into_any_element()
         });
         let over = IconButton::new(row_id("live-refresh", &folder.id), Icon::Reload, c.p)
-            .size(icon_button::S)
+            .glyph(icon_button::S.glyph)
+            .square(SLOT, row_look::group_action_radius())
             .tooltip(tip, c.p)
             .on_click(header_action(x.sink, refresh))
             .into_any_element();
@@ -1375,6 +1381,27 @@ mod ui_tests {
         (0..rows)
             .map(|i| clock.first_seen((format!("folder-{batch}"), format!("item-{i}"))))
             .collect()
+    }
+
+    #[test]
+    fn stack_actions_use_the_fixed_stack_height_at_every_tab_size() {
+        for minimal in [false, true] {
+            row_look::sync_chrome_radius(None, minimal);
+            for size in ardia_theme::SidebarTextSize::all() {
+                sidebar::set_row_metrics(sidebar::RowMetrics::of(minimal, size));
+                assert_eq!(
+                    stack_action_radius(),
+                    icon_button::nested_radius(
+                        row_look::chrome_radius(),
+                        (STACK_HEIGHT - SLOT) / 2.0,
+                        SLOT,
+                    ),
+                    "{minimal} {size:?}",
+                );
+            }
+        }
+        sidebar::set_row_metrics(sidebar::RowMetrics::BASE);
+        row_look::sync_chrome_radius(None, false);
     }
 
     #[test]

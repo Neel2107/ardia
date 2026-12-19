@@ -509,9 +509,14 @@ impl IconButton {
         }
     }
 
+    fn glyph_size(&self) -> f32 {
+        self.glyph.min(self.square)
+    }
+
     fn stock(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let enabled = self.activity.enabled();
         let ink = self.ink();
+        let glyph_size = self.glyph_size();
         let toggled = self.toggled.filter(|_| !self.activity.disabled);
         let handler = self.on_click.filter(|_| enabled);
         let keyboard = self
@@ -590,7 +595,7 @@ impl IconButton {
                 this.child(focus_ring(ring, self.radius, false))
             })
             .child(if self.activity.loading {
-                spinner(self.glyph.min(self.square), ink).into_any_element()
+                spinner(glyph_size, ink).into_any_element()
             } else {
                 match self.symbol {
                     Some((host, name)) => div()
@@ -601,7 +606,7 @@ impl IconButton {
                         .child(crate::icon_picker::symbols::symbol(
                             host.as_ref(),
                             &name,
-                            self.glyph,
+                            glyph_size,
                             self.square,
                             self.weight,
                             ink,
@@ -610,9 +615,9 @@ impl IconButton {
                     None => {
                         let glyph = match self.symbol_name {
                             Some(name) => crate::primitives::icons::symbol_icon(
-                                name, self.icon, self.glyph, ink,
+                                name, self.icon, glyph_size, ink,
                             ),
-                            None => icon(self.icon, self.glyph, ink),
+                            None => icon(self.icon, glyph_size, ink),
                         }
                         .weight(self.weight);
                         if self.centres_ink {
@@ -1527,6 +1532,10 @@ impl PushButton {
     }
 }
 
+pub(super) fn badge_corner(side: f32) -> f32 {
+    radius::badge().min(capsule(side))
+}
+
 pub const KEY_CAP_HEIGHT: f32 = 22.0;
 pub const KEY_CAP_MIN_WIDTH: f32 = KEY_CAP_HEIGHT;
 pub const KEY_CAP_EDITING_RING: f32 = 1.5;
@@ -1548,7 +1557,7 @@ impl KeyCap {
         div()
             .relative()
             .size(px(space::XL))
-            .rounded(px(radius::badge()))
+            .rounded(px(badge_corner(space::XL)))
             .bg(p.control)
             .flex()
             .items_center()
@@ -1668,7 +1677,7 @@ impl RenderOnce for KeyCap {
                     } else {
                         space::S
                     } * scale))
-                    .rounded(px(radius::badge() * scale))
+                    .rounded(px(badge_corner(KEY_CAP_HEIGHT) * scale))
                     .bg(fill)
                     .border(px(ring_width * scale))
                     .border_color(ring)
@@ -1693,7 +1702,7 @@ mod tests {
     use super::*;
     use crate::look::Palette;
 
-    fn palettes() -> [Palette; 2] {
+    pub(super) fn palettes() -> [Palette; 2] {
         let state = ardia_state::BrowserState::from_session(
             ardia_state::persistence::session::SessionData::fresh(
                 ardia_state::persistence::session::LoadOptions::default(),
@@ -1849,6 +1858,33 @@ mod tests {
                 .radius,
             12.0
         );
+    }
+
+    #[test]
+    fn icon_glyph_fits_the_final_square_in_either_builder_order() {
+        let p = palettes()[0];
+        let button = || IconButton::new("b", Icon::XMark, &p);
+        for side in 1..=32 {
+            let side = side as f32;
+            for glyph in 1..=32 {
+                let glyph = glyph as f32;
+                for icon in [
+                    button().glyph(glyph).square(side, 0.),
+                    button().square(side, 0.).glyph(glyph),
+                    button().square(1., 0.).glyph(glyph).square(side, 0.),
+                ] {
+                    assert_eq!(icon.glyph_size(), glyph.min(side));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn badge_corners_fit_even_below_the_default_diameter() {
+        for side in 1..=24 {
+            let side = side as f32;
+            assert_eq!(BadgeShape::Tag.corner(side), radius::badge().min(side / 2.));
+        }
     }
 
     #[test]

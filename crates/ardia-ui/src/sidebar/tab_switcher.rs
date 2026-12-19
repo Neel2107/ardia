@@ -1480,7 +1480,7 @@ pub(crate) fn pane_shot(
     tab: &Tab,
     colors: &SwitcherColors,
     picture: Option<std::sync::Arc<gpui::RenderImage>>,
-    radius: f32,
+    [left, right]: [f32; 2],
 ) -> gpui::Div {
     let (fill, glyph_color) = backdrop(c, tab, colors);
     div()
@@ -1488,7 +1488,8 @@ pub(crate) fn pane_shot(
         .flex_1()
         .min_w_0()
         .h_full()
-        .rounded(px(radius))
+        .rounded_l(px(left))
+        .rounded_r(px(right))
         .overflow_hidden()
         .bg(fill)
         .flex()
@@ -1500,7 +1501,8 @@ pub(crate) fn pane_shot(
                     .absolute()
                     .inset_0()
                     .size_full()
-                    .rounded(px(radius))
+                    .rounded_l(px(left))
+                    .rounded_r(px(right))
                     .object_fit(gpui::ObjectFit::Cover),
             ),
             None => this.child(tab_glyph(c, tab, ICON_PREVIEW, glyph_color)),
@@ -1782,14 +1784,18 @@ impl Element for SwitcherThemeBackdrop {
     }
 }
 
+fn list_panel_radius(radius: f32) -> f32 {
+    radius.min(PAD * (2.0 + std::f32::consts::SQRT_2))
+}
+
 fn switcher_panel(
     c: &Chrome,
     panel_width: f32,
     panel_height: f32,
+    panel_radius: f32,
     window_active: bool,
     painted_backdrop: Option<crate::window::backdrop_fallback::PanelFallback>,
 ) -> crate::primitives::controls::PagePanel {
-    let panel_radius = ardia_theme::tokens::radius::panel();
     if c.p.glass {
         let shell = crate::primitives::glass::liquid_glass_shell(
             panel_radius,
@@ -2050,8 +2056,17 @@ pub fn overlay_with_backdrop(
             .children(items);
         let scale = motion::entrance_scale(frame.open_t, reduced_motion);
         let lift = motion::entrance_offset_y(frame.open_t, reduced_motion);
+        let radius = list_panel_radius(ardia_theme::tokens::radius::panel());
+        let panel = switcher_panel(
+            c,
+            size.width,
+            size.height,
+            radius,
+            window_active,
+            painted_backdrop,
+        );
         return Some(
-            switcher_panel(c, size.width, size.height, window_active, painted_backdrop)
+            panel
                 .debug_selector(|| "tab-switcher".into())
                 .absolute()
                 .left(px((width - size.width) / 2.0))
@@ -2168,6 +2183,7 @@ pub fn overlay_with_backdrop(
             c,
             layout.panel_width,
             layout.panel_height,
+            ardia_theme::tokens::radius::panel(),
             window_active,
             painted_backdrop,
         )
@@ -2212,6 +2228,15 @@ pub fn overlay_with_backdrop(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_list_viewport_fits_the_panel_even_mid_scroll() {
+        for requested in 0..=256 {
+            let radius = list_panel_radius(requested as f32);
+            let distance = (radius - PAD).max(0.0);
+            assert!(distance.hypot(distance) <= radius + 0.0001);
+        }
+    }
+
     #[test]
     fn a_sync_stamp_goes_stale_when_any_input_of_the_tab_filter_changes() {
         let state = BrowserState::default();

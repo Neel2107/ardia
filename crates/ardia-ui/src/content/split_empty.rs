@@ -22,7 +22,7 @@ use crate::primitives::field_keys::HeldEscape;
 use crate::primitives::icons::Icon;
 use crate::primitives::suggestion;
 use crate::primitives::text_input::InputStyle;
-use crate::primitives::tokens::space;
+use crate::primitives::tokens::{space, typography::TextRole};
 use crate::window::browser_window::BrowserWindowView;
 use crate::window::chrome::Chrome;
 use crate::window::layout::Rect;
@@ -31,7 +31,6 @@ pub const EMPTY_STATE_WIDTH: f32 = 420.0;
 pub const SPLIT_ROW_HEIGHT: f32 = suggestion::ROW_HEIGHT;
 pub const PANE_PADDING: f32 = ardia_theme::tokens::space::XL;
 pub const PANEL_PADDING_Y: f32 = 10.0;
-pub const HEADER_HEIGHT: f32 = 4.0 + 16.0 + 10.0 + SPLIT_ROW_HEIGHT;
 pub const LIST_GAP: f32 = ardia_theme::tokens::space::S;
 pub const SUGGESTED_TABS: usize = 5;
 pub const TITLE: &str = "Add a tab to this Split View";
@@ -124,6 +123,12 @@ pub fn split_suggestions(state: &BrowserState, tab: &TabId) -> Vec<TabId> {
         .collect()
 }
 
+pub(crate) fn visible_tabs(state: &BrowserState, tab: &TabId, fits: usize) -> Vec<TabId> {
+    let mut tabs = split_suggestions(state, tab);
+    tabs.truncate(fits);
+    tabs
+}
+
 fn pane_url_key(url: &str) -> (&str, &str) {
     let (path, suffix) = url.split_at(url.find(['?', '#']).unwrap_or(url.len()));
     (path.strip_suffix('/').unwrap_or(path), suffix)
@@ -159,8 +164,12 @@ pub fn ranked(items: &[Suggestion], pane_ids: &[TabId], typed: &str) -> Vec<Sugg
         .collect()
 }
 
+pub fn header_height() -> f32 {
+    space::XS + TextRole::Label.metrics().1 + space::ML + SPLIT_ROW_HEIGHT
+}
+
 pub fn rows_that_fit(pane_height: f32) -> usize {
-    let room = pane_height - 2.0 * (PANE_PADDING + PANEL_PADDING_Y) - HEADER_HEIGHT - LIST_GAP;
+    let room = pane_height - 2.0 * (PANE_PADDING + PANEL_PADDING_Y) - header_height() - LIST_GAP;
     (room / SPLIT_ROW_HEIGHT).floor().max(0.0) as usize
 }
 
@@ -330,7 +339,7 @@ impl BrowserWindowView {
             }
             return;
         }
-        let suggestions = split_suggestions(&state, tab);
+        let suggestions = visible_tabs(&state, tab, fits);
         if let Some(selected) = pane.selected.clone().filter(|s| suggestions.contains(s)) {
             ardia_telemetry::counts::count("split_suggestion_key_picks");
             self.host.dispatch(Action::ReplaceSplitPane {
@@ -422,7 +431,7 @@ impl BrowserWindowView {
             pane.picked = Some(items[next].key());
             return;
         }
-        let suggestions = split_suggestions(&state, tab);
+        let suggestions = visible_tabs(&state, tab, fits);
         let stops = suggestions.len() as i32 + 1;
         let at = pane
             .selected
@@ -602,7 +611,7 @@ pub fn split_empty_state(
         .into_iter()
         .take(fits)
         .collect();
-    let suggestions = split_suggestions(c.state, &tab.id);
+    let suggestions = visible_tabs(c.state, &tab.id, fits);
     let picked = pane
         .picked
         .as_ref()
@@ -731,13 +740,18 @@ pub fn split_empty_state(
                     Default::default(),
                 ))
             })
-            .py(px(PANEL_PADDING_Y))
+            .py(px(if p.glass {
+                PANEL_PADDING_Y
+            } else {
+                PANEL_PADDING_Y - crate::primitives::controls::POPOVER_BORDER
+            }))
             .text_color(p.text)
             .flex()
             .flex_col()
             .child(
-                crate::primitives::tokens::typography::TextRole::Label
+                TextRole::Label
                     .apply(div())
+                    .truncate()
                     .px(px(space::XL))
                     .pt(px(space::XS))
                     .pb(px(space::ML))
@@ -758,7 +772,10 @@ mod tests {
     fn rows_fit_the_pane_height() {
         assert_eq!(rows_that_fit(100.0), 0);
         let tall = rows_that_fit(600.0);
-        assert_eq!(tall, ((600.0 - 52.0 - HEADER_HEIGHT - 6.0) / 36.0) as usize);
+        assert_eq!(
+            tall,
+            ((600.0 - 52.0 - header_height() - 6.0) / 36.0) as usize
+        );
     }
 
     fn page(url: &str, tab: Option<&str>) -> Suggestion {

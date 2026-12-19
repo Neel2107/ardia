@@ -3,7 +3,7 @@ use super::favicon::{favicon_of, render_favicon, resolve_page_favicon};
 use super::icons::{Icon, icon};
 use super::list::ListRow;
 use super::theme_bridge::hsla;
-use super::tokens::{radius, space, type_size};
+use super::tokens::{line_height, radius, space, type_size};
 use crate::host::UiHost;
 use crate::look::{Look, Palette};
 use crate::scale::px;
@@ -80,6 +80,7 @@ pub fn title(
         .items_center()
         .whitespace_nowrap()
         .text_size(px(type_size::title()))
+        .line_height(px(line_height::title()))
         .child(
             div()
                 .flex_shrink(0.)

@@ -137,7 +137,16 @@ pub fn close_inset() -> f32 {
 }
 
 pub fn close_radius() -> f32 {
-    ardia_theme::tokens::icon_button::nested_radius(chrome_radius(), close_inset(), CLOSE_BOX)
+    action_radius(chrome_radius(), sidebar::row_height())
+}
+
+pub(super) fn group_action_radius() -> f32 {
+    action_radius(sidebar::group_inner_radius(), sidebar::row_height())
+}
+
+pub(super) fn action_radius(outer: f32, height: f32) -> f32 {
+    let inset = ardia_theme::tokens::centered_inset(height, CLOSE_BOX);
+    ardia_theme::tokens::icon_button::nested_radius(outer, inset, CLOSE_BOX)
 }
 
 pub fn close_button(
@@ -146,9 +155,19 @@ pub fn close_button(
     tip: impl Into<gpui::SharedString>,
     p: &crate::look::Palette,
 ) -> crate::primitives::controls::IconButton {
+    close_button_with_radius(id, glyph, tip, p, close_radius())
+}
+
+pub(super) fn close_button_with_radius(
+    id: impl Into<gpui::ElementId>,
+    glyph: crate::primitives::icons::Icon,
+    tip: impl Into<gpui::SharedString>,
+    p: &crate::look::Palette,
+    radius: f32,
+) -> crate::primitives::controls::IconButton {
     crate::primitives::controls::IconButton::new(id, glyph, p)
         .glyph(CLOSE_GLYPH)
-        .square(CLOSE_BOX, close_radius())
+        .square(CLOSE_BOX, radius)
         .centres_ink()
         .color(p.icon)
         .fills(p.toolbar_hover, p.toolbar_pressed)
@@ -797,6 +816,27 @@ mod tests {
     fn the_close_button_is_concentric_with_the_row() {
         assert_eq!(chrome_radius(), 10.0);
         assert_eq!(close_radius(), 4.0);
+    }
+
+    #[test]
+    fn group_actions_follow_the_header_even_with_square_tab_corners() {
+        for minimal in [false, true] {
+            sync_chrome_radius(Some(0.0), minimal);
+            for size in ardia_theme::SidebarTextSize::all() {
+                sidebar::set_row_metrics(sidebar::RowMetrics::of(minimal, size));
+                assert_eq!(
+                    group_action_radius(),
+                    ardia_theme::tokens::icon_button::nested_radius(
+                        sidebar::group_inner_radius(),
+                        close_inset(),
+                        CLOSE_BOX,
+                    ),
+                    "{minimal} {size:?}",
+                );
+            }
+        }
+        sidebar::set_row_metrics(sidebar::RowMetrics::BASE);
+        sync_chrome_radius(None, false);
     }
 
     #[test]

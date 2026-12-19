@@ -30,7 +30,6 @@ pub const BAR_WIDTH: f32 = 640.0;
 pub const FIELD_HEIGHT: f32 = 52.0;
 pub use suggestion::ROW_HEIGHT;
 pub const LIST_PADDING: f32 = ardia_theme::tokens::space::S;
-pub const FIELD_INSET: f32 = LIST_PADDING + suggestion::ROW_PAD_X;
 pub const SHADOW_ROOM: f32 = 28.0;
 pub const FROM_TOP: f32 = 0.22;
 
@@ -563,7 +562,8 @@ impl Render for LittleSearchView {
                     .child(
                         div()
                             .h(px(FIELD_HEIGHT))
-                            .px(px(FIELD_INSET))
+                            .mx(px(LIST_PADDING))
+                            .px(px(suggestion::ROW_PAD_X))
                             .flex()
                             .items_center()
                             .gap(px(suggestion::ROW_GAP))

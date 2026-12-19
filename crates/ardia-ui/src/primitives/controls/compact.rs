@@ -95,7 +95,7 @@ pub(crate) fn compact_action(
         .min_w(px(icon_button::L.box_size))
         .h(px(icon_button::M.box_size))
         .px(px(padding))
-        .rounded(px(radius::badge()))
+        .rounded(px(super::buttons::badge_corner(icon_button::M.box_size)))
         .flex()
         .items_center()
         .justify_center()
