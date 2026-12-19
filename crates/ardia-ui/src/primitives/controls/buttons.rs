@@ -4,8 +4,8 @@ use std::time::Duration;
 
 use crate::scale::px;
 use ardia_theme::tokens::{
-    DISABLED_OPACITY, IconButtonSize, TypeSize, bar_button, capsule, hairline, pill_height,
-    push_button, radius, space,
+    DISABLED_OPACITY, IconButtonSize, TypeSize, bar_button, capsule, hairline, icon_button,
+    pill_height, push_button, radius, space,
 };
 use gpui::{
     AnyElement, App, ClickEvent, Div, ElementId, FontWeight, Hsla, IntoElement, MouseButton,
@@ -208,6 +208,7 @@ impl IconButton {
         window: &mut Window,
         cx: &mut App,
     ) -> Stateful<Div> {
+        let corner = corner.min(capsule(side));
         let enabled = fills.is_some();
         let Pressable {
             element,
@@ -272,6 +273,7 @@ impl IconButton {
         open: bool,
         (hover, pressed): (Hsla, Hsla),
     ) -> Stateful<Div> {
+        let corner = corner.min(capsule(side));
         base.id(id)
             .a11y_button(label)
             .flex_none()
@@ -319,8 +321,8 @@ impl IconButton {
             observed_control: crate::press_telemetry::dead_click::ICON_BUTTON,
             icon,
             glyph: ROW_GLYPH,
-            square: 30.,
-            radius: radius::toolbar(),
+            square: icon_button::TOOLBAR.box_size,
+            radius: radius::toolbar().min(capsule(icon_button::TOOLBAR.box_size)),
             color: p.icon,
             custom_color: false,
             hover: p.toolbar_hover,
@@ -388,14 +390,13 @@ impl IconButton {
     }
 
     pub fn size(mut self, size: IconButtonSize) -> Self {
-        self.square = size.box_size;
         self.glyph = size.glyph;
-        self.radius = if size == ardia_theme::tokens::icon_button::TOOLBAR {
+        let corner = if size == icon_button::TOOLBAR {
             radius::toolbar()
         } else {
             radius::control()
         };
-        self
+        self.square(size.box_size, corner)
     }
 
     pub fn capsule(mut self) -> Self {
@@ -425,7 +426,7 @@ impl IconButton {
 
     pub fn square(mut self, square: f32, radius: f32) -> Self {
         self.square = square;
-        self.radius = radius;
+        self.radius = radius.min(capsule(square));
         self
     }
 
@@ -790,7 +791,10 @@ impl PillButton {
         match self.tone {
             PillTone::Bar => (pill_height::BAR, capsule(pill_height::BAR)),
             PillTone::Chip => (pill_height::CHIP, capsule(pill_height::CHIP)),
-            PillTone::Prompt => (pill_height::PROMPT, radius::control()),
+            PillTone::Prompt => (
+                pill_height::PROMPT,
+                radius::control().min(capsule(pill_height::PROMPT)),
+            ),
         }
     }
 }
@@ -1833,8 +1837,7 @@ mod tests {
             (small.square, small.glyph, small.radius),
             (22.0, 10.0, radius::control())
         );
-        let toolbar =
-            IconButton::new("b", Icon::XMark, &p).size(ardia_theme::tokens::icon_button::TOOLBAR);
+        let toolbar = IconButton::new("b", Icon::XMark, &p).size(icon_button::TOOLBAR);
         assert_eq!(
             (toolbar.square, toolbar.glyph, toolbar.radius),
             (30.0, 15.0, radius::toolbar())
@@ -1846,6 +1849,19 @@ mod tests {
                 .radius,
             12.0
         );
+    }
+
+    #[test]
+    fn icon_corners_fit_every_button_size_even_with_oversized_theme_tokens() {
+        use ardia_theme::tokens::icon_button::{L, M, S, TOOLBAR, XS};
+        let p = palettes()[0];
+        for size in [XS, S, M, L, TOOLBAR] {
+            let side = size.box_size;
+            for requested in [0., 4., capsule(side), side, 256.] {
+                let button = IconButton::new("b", Icon::XMark, &p).square(side, requested);
+                assert_eq!(button.radius, requested.min(capsule(side)));
+            }
+        }
     }
 
     #[test]

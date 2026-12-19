@@ -1,7 +1,7 @@
 id: shared-control-radius
 language: rust
 severity: error
-message: "A shared control uses a fixed corner for hover, press or keyboard focus"
+message: "A shared control uses a fixed corner for its surface, hover, press or keyboard focus"
 note: "Pass the same resolved design-system radius to each state, using capsule(height) for round controls."
 files:
   - crates/ardia-ui/src/primitives/**
@@ -12,6 +12,7 @@ rule:
         - pattern: hover_fill($SHOWN, $INK, $CORNER)
         - pattern: hover_swap($SHOWN, $REST, $INK, $CORNER)
         - pattern: $BUTTON.square($SIZE, $CORNER)
+        - pattern: $SURFACE.rounded(px($CORNER))
     - not:
         matches: in-test-code
 constraints:

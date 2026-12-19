@@ -29,8 +29,8 @@ use crate::primitives::unread::{UNREAD_DOT, unread_dot};
 use crate::scale::px;
 use crate::sidebar::group_list::motion::group_ui;
 use crate::sidebar::group_list::{
-    FoldMember, GROUP_INNER_RADIUS, GroupBlock, TITLE_GAP, TITLE_TRAILING, folder_or_icon,
-    group_surface, group_title_color,
+    FoldMember, GroupBlock, TITLE_GAP, TITLE_TRAILING, folder_or_icon, group_surface,
+    group_title_color,
 };
 use crate::sidebar::motion_clock;
 use crate::sidebar::row_look;
@@ -1017,7 +1017,7 @@ fn header(x: &Ctx) -> AnyElement {
             row_id("live-header", &folder.id),
             folder.name.clone(),
             sidebar::row_height(),
-            GROUP_INNER_RADIUS,
+            sidebar::group_inner_radius(),
         ),
         sidebar::ROW_CONTENT_LEFT,
         row_look::close_inset(),

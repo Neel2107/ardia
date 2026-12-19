@@ -90,6 +90,7 @@ impl ActionTileSize {
             ActionTileSize::Stacked => radius::pinned(),
             ActionTileSize::Action | ActionTileSize::Compact => radius::control(),
         }
+        .min(radius::capsule(self.height()))
     }
 }
 

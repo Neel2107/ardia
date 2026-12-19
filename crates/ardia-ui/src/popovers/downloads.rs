@@ -698,6 +698,10 @@ pub struct Motion {
 }
 
 impl Motion {
+    pub(crate) fn settle_panel(&mut self) {
+        self.since = None;
+    }
+
     pub fn appear(&self, now: Instant) -> f32 {
         let target = if self.shown { 1.0 } else { 0.0 };
         let Some(since) = self.since else {

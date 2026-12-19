@@ -293,7 +293,6 @@ pub mod sidebar {
     pub const ROW_SELECTED_HAIRLINE: f32 = 0.5;
     pub const GROUP_INDENT: f32 = 16.0;
     pub const GROUP_BORDER: f32 = 0.5;
-    pub const GROUP_RADIUS: f32 = crate::tokens::radius::CARD;
     pub const GROUP_INSET: f32 = 3.0;
     pub const SCROLL_EDGE_LINE: f32 = 1.0;
     pub const FOOTER_HEIGHT: f32 = 41.0;
@@ -390,6 +389,14 @@ pub mod sidebar {
 
     pub fn pinned_tile_height() -> f32 {
         row_metrics().pinned_height
+    }
+
+    pub fn group_radius() -> f32 {
+        crate::tokens::radius::card().min(crate::tokens::capsule(row_height()))
+    }
+
+    pub fn group_inner_radius() -> f32 {
+        crate::tokens::concentric(group_radius(), GROUP_BORDER)
     }
 
     pub fn row_radius(height: f32) -> f32 {

@@ -149,6 +149,48 @@ fn downloads_open_as_a_native_popover(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn each_open_popover_has_one_renderer_across_every_host_transition(cx: &mut TestAppContext) {
+    let _clock = SteppedClock::start();
+    for (kind, selector) in [
+        (Popover::Downloads, "downloads-popover"),
+        (Popover::SiteControls, "site-controls"),
+    ] {
+        let browser = Browser::open(cx);
+        browser.new_tab(cx, "https://example.com/");
+        browser.set_popover(cx, Some(kind.clone()));
+        browser.redraw(cx);
+        for (before, after) in [(false, false), (false, true), (true, true), (true, false)] {
+            crate::sidebar::motion_clock::advance(super::support::CLICK_REACH);
+            browser.redraw(cx);
+            let opened = shown(&browser).len();
+            let closed = closes(&browser);
+            browser.host.set_native_popovers(after);
+            browser.redraw(cx);
+            assert_eq!(popover(&browser).as_ref(), Some(&kind));
+            assert_eq!(
+                shown(&browser).len() - opened,
+                usize::from(!before && after)
+            );
+            assert_eq!(closes(&browser) - closed, usize::from(before && !after));
+            assert_eq!(browser.bounds(cx, selector).is_some(), !after, "{kind:?}");
+            if kind == Popover::Downloads {
+                let opacity = browser.update(cx, |view, _, _| {
+                    view.downloads_motion
+                        .appear(crate::sidebar::motion_clock::now())
+                });
+                assert_eq!(opacity, if after { 0.0 } else { 1.0 });
+            }
+        }
+        browser.set_popover(cx, None);
+        browser.redraw(cx);
+        assert!(browser.bounds(cx, selector).is_some());
+        crate::sidebar::motion_clock::advance(super::support::CLICK_REACH);
+        browser.redraw(cx);
+        assert!(browser.bounds(cx, selector).is_none());
+    }
+}
+
+#[gpui::test]
 fn downloads_wait_for_their_owner_while_little_ardia_is_key(cx: &mut TestAppContext) {
     let browser = Browser::open(cx);
     browser.host.set_native_popovers(true);

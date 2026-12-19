@@ -15,7 +15,6 @@ use crate::window::layout::Rect;
 
 pub const CARD_WIDTH: f32 = 209.0;
 pub const CARD_HEIGHT: f32 = 110.0;
-pub const CARD_RADIUS: f32 = ardia_theme::tokens::radius::BADGE;
 pub const CARD_RIM: f32 = 0.5;
 pub use ardia_theme::motion::{DRAG_CARD_MORPH as CARD_MORPH, DRAG_PILL_SETTLE as PILL_SETTLE};
 const CARD_SHADOW: (f32, f32, f32) = (0.35, 16.0, 6.0);
@@ -232,13 +231,14 @@ pub fn drag_card(card: &DragCard, frame: CardFrame) -> gpui::Div {
         0.0
     };
     let (alpha, blur, y) = CARD_SHADOW;
+    let corner = ardia_theme::tokens::radius::badge();
     div()
         .absolute()
         .left(px(frame.x))
         .top(px(frame.y))
         .w(px(frame.w))
         .h(px(frame.h))
-        .rounded(px(CARD_RADIUS))
+        .rounded(px(corner))
         .shadow(vec![shadow(
             crate::primitives::theme_bridge::hsla(ardia_theme::tokens::SHADE).opacity(alpha),
             y,
@@ -247,7 +247,7 @@ pub fn drag_card(card: &DragCard, frame: CardFrame) -> gpui::Div {
         .child(
             div()
                 .size_full()
-                .rounded(px(CARD_RADIUS))
+                .rounded(px(corner))
                 .overflow_hidden()
                 .bg(card.backdrop)
                 .border(px(CARD_RIM))

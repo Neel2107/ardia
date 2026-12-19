@@ -101,6 +101,16 @@ pub fn title(
         })
 }
 
+pub(crate) fn glyph_box(name: Icon, size: f32, tint: Hsla) -> Div {
+    div()
+        .flex_none()
+        .size(px(ROW_ICON_BOX))
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(icon(name, size, tint))
+}
+
 pub fn leading(
     host: &dyn UiHost,
     window: &WindowId,
@@ -109,16 +119,6 @@ pub fn leading(
     s: &Suggestion,
     tint: Hsla,
 ) -> AnyElement {
-    let glyph = |name: Icon, size: f32| {
-        div()
-            .flex_none()
-            .size(px(ROW_ICON_BOX))
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(icon(name, size, tint))
-            .into_any_element()
-    };
     match s {
         Suggestion::Page {
             url,
@@ -139,8 +139,10 @@ pub fn leading(
                 p,
             )
         }
-        Suggestion::Search { .. } => glyph(Icon::Search, ROW_ICON),
-        Suggestion::Calc { .. } => glyph(Icon::EqualCircle, ROW_CALC_ICON),
+        Suggestion::Search { .. } => glyph_box(Icon::Search, ROW_ICON, tint).into_any_element(),
+        Suggestion::Calc { .. } => {
+            glyph_box(Icon::EqualCircle, ROW_CALC_ICON, tint).into_any_element()
+        }
         Suggestion::Action { icon: name, .. } => div()
             .flex_none()
             .size(px(ROW_ICON_BOX))
@@ -164,7 +166,7 @@ pub fn leading(
                     .flex_none()
                     .size(px(ROW_ICON_BOX))
                     .into_any_element(),
-                None => glyph(Icon::PuzzleExtension, ROW_ICON),
+                None => glyph_box(Icon::PuzzleExtension, ROW_ICON, tint).into_any_element(),
             }
         }
     }

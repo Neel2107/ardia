@@ -42,7 +42,6 @@ pub const CHECK_IN_ICON: f32 = 36.0;
 pub const ASK_WIDTH: f32 = 300.0;
 pub const ASK_ESTIMATED_HEIGHT: f32 = 118.0;
 pub const ASK_CLEAR_OF_BAR: f32 = 24.0;
-pub const CARD_RADIUS: f32 = radius::CARD;
 const CLOSE_INSET: f32 = ardia_theme::tokens::space::S;
 const NOTES_CLOSE_BOX: f32 = ardia_theme::tokens::icon_button::M.box_size;
 pub const CHECK_IN_DELAY: Duration = duration::SLOWER;
@@ -521,6 +520,7 @@ fn postcard(
     }
     let card = postcard_frame(layer.size.0);
     let group = "ntp-postcard";
+    let corner = radius::card();
     let open_tip = open.clone();
     let dropped = state.postcard_drop.unwrap_or(now);
     let drop_seconds = now.saturating_duration_since(dropped).as_secs_f32();
@@ -569,13 +569,13 @@ fn postcard(
                         ArtworkButton::plate(
                             "ntp-postcard-card",
                             "What's new in Ardia",
-                            CARD_RADIUS,
+                            corner,
                             &layer.p,
                         )
                         .selector("ntp-postcard-card")
                         .backing(artwork(
                             layer.accent,
-                            CARD_RADIUS,
+                            corner,
                             40.,
                             (POSTCARD_OVERHANG_TOP, POSTCARD_OVERHANG_RIGHT),
                         ))

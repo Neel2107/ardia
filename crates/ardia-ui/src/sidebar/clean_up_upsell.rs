@@ -18,7 +18,6 @@ use crate::primitives::tokens::{HAIRLINE, space};
 use crate::window::chrome::Chrome;
 
 pub const CARD_TOP: f32 = space::ML;
-pub const CARD_RADIUS: f32 = ardia_theme::tokens::radius::CARD;
 pub const CARD_PAD: f32 = space::ML;
 pub const CARD_GAP: f32 = space::S;
 
@@ -206,7 +205,7 @@ pub fn upsell(c: &Chrome) -> Option<AnyElement> {
             .debug_selector(|| "clean-up-upsell".into())
             .mt(px(CARD_TOP))
             .p(px(CARD_PAD))
-            .rounded(px(CARD_RADIUS))
+            .rounded(px(ardia_theme::tokens::radius::card()))
             .bg(fill)
             .border(px(HAIRLINE))
             .border_color(stroke)

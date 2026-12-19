@@ -19,7 +19,7 @@ use crate::omnibox::{
     Variant,
 };
 
-use crate::primitives::icons::{Icon, icon};
+use crate::primitives::icons::Icon;
 use crate::primitives::suggestion;
 use crate::primitives::text_input::{AcceptCompletion, Backspace, InputEvent, TextInput};
 use crate::scale::px;
@@ -30,8 +30,7 @@ pub const BAR_WIDTH: f32 = 640.0;
 pub const FIELD_HEIGHT: f32 = 52.0;
 pub use suggestion::ROW_HEIGHT;
 pub const LIST_PADDING: f32 = ardia_theme::tokens::space::S;
-pub const FIELD_INSET: f32 = LIST_PADDING + ardia_theme::tokens::space::L;
-pub const RADIUS: f32 = ardia_theme::tokens::radius::PANEL;
+pub const FIELD_INSET: f32 = LIST_PADDING + suggestion::ROW_PAD_X;
 pub const SHADOW_ROOM: f32 = 28.0;
 pub const FROM_TOP: f32 = 0.22;
 
@@ -494,12 +493,10 @@ impl LittleSearchView {
             s,
             p.text_secondary,
         ))
-        .child(suggestion::title(
-            &p,
-            title,
-            subtitle,
-            Some(BAR_WIDTH * 0.6),
-        ))
+        .child(
+            suggestion::title(&p, title, subtitle, Some(BAR_WIDTH * 0.6))
+                .debug_selector(move || format!("little-search-title-{index}")),
+        )
         .child(div().flex_1())
         .children(crate::omnibox::labels::row_hint(s).map(|hint| suggestion::hint(&p, hint, false)))
         .into_any_element()
@@ -558,7 +555,7 @@ impl Render for LittleSearchView {
                 cx.listener(|this, _, window, cx| this.dismiss(window, cx)),
             )
             .child(
-                p.command_panel("little-search-card", RADIUS)
+                p.command_panel("little-search-card", ardia_theme::tokens::radius::panel())
                     .w(px(BAR_WIDTH))
                     .flex()
                     .flex_col()
@@ -569,18 +566,11 @@ impl Render for LittleSearchView {
                             .px(px(FIELD_INSET))
                             .flex()
                             .items_center()
-                            .gap(px(ardia_theme::tokens::space::L))
+                            .gap(px(suggestion::ROW_GAP))
+                            .child(suggestion::glyph_box(Icon::Search, 16.0, p.text_secondary))
                             .child(
                                 div()
-                                    .flex_none()
-                                    .size(px(20.0))
-                                    .flex()
-                                    .items_center()
-                                    .justify_center()
-                                    .child(icon(Icon::Search, 16.0, p.text_secondary)),
-                            )
-                            .child(
-                                div()
+                                    .debug_selector(|| "little-search-input".into())
                                     .flex_1()
                                     .min_w_0()
                                     .font_weight(FontWeight::NORMAL)

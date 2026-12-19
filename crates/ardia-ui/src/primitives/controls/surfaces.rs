@@ -455,7 +455,7 @@ pub fn card_surface<E: Styled>(element: E, tone: CardTone, p: &Palette) -> E {
     let fill = match tone {
         CardTone::Artwork => {
             return element
-                .rounded(px(radius::CARD))
+                .rounded(px(radius::card()))
                 .shadow(shadows(&shadow::POPOVER, p.dark));
         }
         CardTone::Paper => {

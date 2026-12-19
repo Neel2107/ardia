@@ -10,7 +10,7 @@ use ardia_state::windows::CommandBarPlacementState;
 use ardia_state::{Action, BrowserState, TabId};
 use ardia_theme::FieldSurface;
 use gpui::{
-    AnyElement, Context, Hsla, IntoElement, MouseButton, ParentElement, SharedString, Styled,
+    AnyElement, Context, IntoElement, MouseButton, ParentElement, SharedString, Styled,
     Subscription, Window, div, prelude::*,
 };
 
@@ -19,7 +19,7 @@ use crate::msg::Msg;
 use crate::omnibox::{CommandPanel, PanelRequest};
 use crate::primitives::favicon::render_favicon;
 use crate::primitives::field_keys::HeldEscape;
-use crate::primitives::icons::{Icon, icon};
+use crate::primitives::icons::Icon;
 use crate::primitives::suggestion;
 use crate::primitives::text_input::InputStyle;
 use crate::primitives::tokens::space;
@@ -558,9 +558,10 @@ fn row(c: &Chrome, spec: RowSpec) -> AnyElement {
         press,
     } = spec;
     let hover_emit = c.emit.clone();
+    let title_id = id.clone();
     suggestion::button(
         id.clone(),
-        label.clone(),
+        suggestion::spoken(&label, detail.as_deref()),
         highlighted,
         c.look,
         c.emit.click(press),
@@ -574,19 +575,11 @@ fn row(c: &Chrome, spec: RowSpec) -> AnyElement {
     })
     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
     .child(leading)
-    .child(suggestion::title(c.p, label, detail, None))
+    .child(
+        suggestion::title(c.p, label, detail, None)
+            .debug_selector(move || format!("{title_id}-title")),
+    )
     .into_any_element()
-}
-
-fn glyph_box(glyph: Icon, size: f32, tint: Hsla) -> AnyElement {
-    div()
-        .flex_none()
-        .size(px(16.))
-        .flex()
-        .items_center()
-        .justify_center()
-        .child(icon(glyph, size, tint))
-        .into_any_element()
 }
 
 pub fn split_empty_state(
@@ -625,22 +618,14 @@ pub fn split_empty_state(
         div()
             .id("split-empty-field")
             .debug_selector(|| "split-empty-field".into())
-            .h(px(SPLIT_ROW_HEIGHT))
-            .mx(px(space::S))
-            .px(px(space::ML))
             .rounded(px(ardia_theme::tokens::radius::control()))
             .bg(p.row_hover)
             .flex()
             .items_center()
-            .gap(px(space::M))
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_key_down(|event, _, cx| {
                 note_key_down(&event.keystroke.key, cx.background_executor().now())
             })
             .on_key_up(|event, _, _| note_key_up(&event.keystroke.key))
-            .child(glyph_box(Icon::Search, 13., p.text_secondary))
-            .child(div().flex_1().min_w_0().child(pane.panel.input.clone()))
-            .into_any_element()
     } else {
         crate::primitives::list::ListRow::highlight_surface(
             "split-empty-search",
@@ -651,21 +636,31 @@ pub fn split_empty_state(
             c.emit.click(msg(SplitEmptyMsg::StartTyping)),
         )
         .debug_selector(|| "split-empty-search".into())
-        .h(px(SPLIT_ROW_HEIGHT))
-        .mx(px(space::S))
-        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-        .child(glyph_box(Icon::Search, 13., p.text_secondary))
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .truncate()
-                .text_size(px(crate::primitives::tokens::type_size::body()))
-                .text_color(p.text_secondary)
-                .child(SEARCH_PLACEHOLDER),
-        )
-        .into_any_element()
-    };
+    }
+    .h(px(SPLIT_ROW_HEIGHT))
+    .mx(px(space::S))
+    .px(px(suggestion::ROW_PAD_X))
+    .gap(px(suggestion::ROW_GAP))
+    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+    .child(suggestion::glyph_box(
+        Icon::Search,
+        suggestion::ROW_ICON,
+        p.text_secondary,
+    ))
+    .child(
+        div()
+            .debug_selector(|| "split-empty-input".into())
+            .flex_1()
+            .min_w_0()
+            .when(pane.typing, |input| input.child(pane.panel.input.clone()))
+            .when(!pane.typing, |prompt| {
+                prompt
+                    .truncate()
+                    .text_size(px(crate::primitives::tokens::type_size::body()))
+                    .text_color(p.text_secondary)
+                    .child(SEARCH_PLACEHOLDER)
+            }),
+    );
     let list: Vec<AnyElement> = if typed {
         items
             .iter()

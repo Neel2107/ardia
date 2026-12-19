@@ -114,6 +114,9 @@ pub fn chosen_chrome_radius(tab_corners: Option<f64>, minimalism: bool) -> Optio
         .filter(|v| v.is_finite())
         .map(|v| v.clamp(0.0, ardia_state::settings::TAB_CORNERS_MAX) as f32);
     chosen
+        .or_else(|| {
+            ardia_theme::dev_tokens::value(ardia_theme::dev_tokens::TokenSlot::RadiusChrome)
+        })
         .or_else(|| ardia_theme::theme_look::themed_radius("row"))
         .or(minimalism.then_some(MINIMALISM_CHROME_RADIUS))
 }

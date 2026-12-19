@@ -5897,27 +5897,28 @@ impl BrowserWindowView {
             .filter(|_| !page_full)
             .and_then(|peek| state.tab(peek.tab_id.as_str()).cloned());
         let peek_shown = peek_tab.as_ref().and_then(|_| self.peek_shown(cx));
-        let wants_native = matches!(
+        let presentation = crate::native_popover::present(
+            &mut self.native_popovers,
+            &chrome,
             popover.as_ref(),
-            Some(Popover::SiteControls | Popover::Downloads)
+            crate::native_popover::Surface {
+                site: &self.site,
+                tab: active.as_ref().map(|tab| -> &Tab { tab }),
+                page,
+                sidebar_toggle,
+            },
+            window,
+            cx,
         );
-        let native_host =
-            self.host.native_popovers() && (!wants_native || self.host.prepare_native_popovers());
-        let native_popover = popover
-            .as_ref()
-            .filter(|kind| native_host && crate::native_popover::fits(kind, &chrome, window, cx))
-            .cloned();
         let site_panels = crate::popovers::closing::site_panels(
             self.window_id.as_str(),
-            popover
-                .as_ref()
-                .filter(|popover| native_popover.as_ref() != Some(*popover)),
+            presentation.gpui,
+            matches!(presentation.immediate, Some(Popover::SiteControls)),
             crate::sidebar::motion_clock::now_in(cx),
             window,
         );
         let downloads_now = crate::sidebar::motion_clock::now();
-        let downloads_open =
-            matches!(popover, Some(Popover::Downloads)) && native_popover.is_none();
+        let downloads_open = matches!(presentation.gpui, Some(Popover::Downloads));
         self.downloads_motion.update(
             downloads_open,
             &state,
@@ -5925,24 +5926,12 @@ impl BrowserWindowView {
             window.is_window_active(),
             downloads_now,
         );
+        if matches!(presentation.immediate, Some(Popover::Downloads)) {
+            self.downloads_motion.settle_panel();
+        }
         let downloads_appear = self.downloads_motion.appear(downloads_now);
         if self.downloads_motion.running(downloads_now) {
             window.request_animation_frame();
-        }
-        if native_host {
-            crate::native_popover::present(
-                &mut self.native_popovers,
-                &chrome,
-                native_popover,
-                crate::native_popover::Surface {
-                    site: &self.site,
-                    tab: active.as_ref().map(|tab| -> &Tab { tab }),
-                    page,
-                    sidebar_toggle,
-                },
-                window,
-                cx,
-            );
         }
         let find_target = self.find_target().map(|tab| tab.id.clone());
         let find_plate = crate::window::caption_buttons::page_corner_plate(&layout);

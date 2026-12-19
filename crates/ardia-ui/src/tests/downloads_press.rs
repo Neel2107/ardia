@@ -613,6 +613,21 @@ fn downloads_at_the_window_corner_keep_their_rounded_edge(cx: &mut TestAppContex
                 .iter()
                 .any(|call| matches!(call, HostCall::ShowPopover(_)))
         );
+        if native {
+            for (address_bar, fallback) in [("toolbar", false), ("sidebar", true)] {
+                browser.patch(
+                    cx,
+                    ardia_state::settings::SettingsPatch::new().set("addressBar", address_bar),
+                );
+                browser.redraw(cx);
+                assert_eq!(popover(&browser), Some(Popover::Downloads));
+                assert_eq!(browser.bounds(cx, "downloads-popover").is_some(), fallback);
+                assert_eq!(
+                    browser.view(cx, |view| view.native_popovers.is_open()),
+                    !fallback
+                );
+            }
+        }
     }
 }
 
