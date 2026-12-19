@@ -11,7 +11,7 @@ fn specimen(p: &Palette, name: &'static str, usage: String, corner: f32) -> Div 
     };
     stack()
         .flex_1()
-        .min_w(px(216.))
+        .min_w(px(176.))
         .max_w_full()
         .gap(px(space::L))
         .child(
@@ -42,41 +42,82 @@ fn specimen(p: &Palette, name: &'static str, usage: String, corner: f32) -> Div 
 impl Gallery {
     pub(super) fn radii(&self, p: &Palette) -> Div {
         let samples = [
+            ("Badge", radius::badge(), "Marks and compact tags"),
+            ("Control", radius::control(), "Buttons and fields"),
+            ("Toolbar", radius::toolbar(), "Navigation buttons"),
+            ("Chrome", radius::chrome(), "Tab rows"),
+            ("Card", radius::card(), "Cards and menus"),
+            ("Panel", radius::panel(), "Floating panels"),
+            ("Sheet", radius::sheet(), "Dialogs and sheets"),
             (
-                "Small",
-                radius::badge(),
-                "Checkboxes, badges and compact tags",
-            ),
-            (
-                "Medium",
-                radius::control(),
-                "Buttons, inputs, rows, tabs and tiles",
-            ),
-            (
-                "Large",
-                radius::card(),
-                "Cards, popovers, dialogs and sheets",
-            ),
-            (
-                "Full",
+                "Capsule",
                 capsule(SAMPLE_HEIGHT),
-                "Pills, switches, circular buttons and toasts",
+                "Pills and circular buttons",
             ),
         ];
-        let cards =
-            samples.map(|(name, corner, usage)| specimen(p, name, usage.to_owned(), corner));
+        use ardia_theme::SidebarTextSize;
+        let examples = [
+            ("Default", SidebarTextSize::DEFAULT),
+            ("Larger", SidebarTextSize::LARGER),
+        ]
+        .map(|(label, size)| {
+            let height = ardia_theme::layout::sidebar::RowMetrics::of(false, size).row_height;
+            let side = icon_button::S.box_size;
+            let inset = ardia_theme::tokens::centered_inset(height, side);
+            let outer = radius::chrome();
+            let corner = icon_button::nested_radius(outer, inset, side);
+            stack()
+                .flex_1()
+                .min_w(px(216.))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .h(px(height))
+                        .pl(px(space::M))
+                        .pr(px(inset))
+                        .rounded(px(outer))
+                        .bg(p.row_hover)
+                        .child(caption(p, label))
+                        .child(
+                            div()
+                                .size(px(side))
+                                .rounded(px(corner))
+                                .bg(p.toolbar_hover)
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .child(crate::primitives::icons::icon(
+                                    crate::primitives::icons::Icon::XMark,
+                                    icon_button::S.glyph,
+                                    p.icon,
+                                )),
+                        ),
+                )
+                .child(caption(p, format!("{inset} pt inset · {corner} pt corner")))
+        });
         stack()
             .debug_selector(|| "gallery-radius".into())
             .gap(px(space::XXL))
             .child(titled(
                 p,
                 "Corner radius",
-                "Four tiers  ·  Derive nested corners with outer − inset",
-                row().items_start().gap(px(space::XXL)).children(cards),
+                "Current theme",
+                row().items_start().gap(px(space::XXL)).children(
+                    samples
+                        .map(|(name, corner, usage)| specimen(p, name, usage.to_owned(), corner)),
+                ),
+            ))
+            .child(titled(
+                p,
+                "Nested icon buttons",
+                "Equal top, bottom and right insets",
+                row().items_start().children(examples),
             ))
             .child(caption(
                 p,
-                "Leave square edges unrounded. For nested corners, subtract the inset from the outer radius.",
+                "Larger rows keep a rounded button. Square rows keep square buttons.",
             ))
     }
 }

@@ -33,10 +33,16 @@ pub const FILE_ICON: f32 = 24.0;
 pub const HEADER: f32 = 24.0;
 pub const VISIBLE_ROWS: usize = 8;
 pub(super) const PROGRESS_MIN: f32 = 0.03;
-const ROW_BUTTON: f32 = ardia_theme::tokens::icon_button::M.box_size;
+const ACTION_SIZE: ardia_theme::tokens::IconButtonSize = ardia_theme::tokens::icon_button::M;
+pub(crate) const ROW_BUTTON: f32 = ACTION_SIZE.box_size;
+const ACTION_INSET: f32 = ardia_theme::tokens::centered_inset(ROW, ROW_BUTTON);
+
+pub(crate) fn action_radius() -> f32 {
+    ardia_theme::tokens::icon_button::nested_radius(panel::row_radius(), ACTION_INSET, ROW_BUTTON)
+}
 const INK_INSET: f32 = panel::INSET + 1.0;
 const PAD_TOP: f32 = INK_INSET - 7.5;
-const PAD_BOTTOM: f32 = INK_INSET - 12.0;
+const PAD_BOTTOM: f32 = panel::ROW_INSET;
 
 thread_local! {
     static PRESSED_AWAY: std::cell::RefCell<Option<(WindowId, Point<Pixels>)>> =
@@ -219,8 +225,10 @@ fn row_button(
     tooltip: &'static str,
     msg: Msg,
 ) -> impl IntoElement {
-    IconButton::new(SharedString::from(id), glyph, c.p)
-        .square(ROW_BUTTON, panel::row_radius())
+    let id = SharedString::from(id);
+    IconButton::new(id.clone(), glyph, c.p)
+        .selector(id)
+        .square(ROW_BUTTON, action_radius())
         .glyph(panel::ICON_SIZE)
         .tooltip(tooltip, c.p)
         .on_click(c.emit.click(msg))
@@ -253,9 +261,14 @@ fn row(c: &Chrome, download: &Download) -> AnyElement {
             move || format!("download-row-{id}")
         })
         .group(group)
-        .height(ROW)
-        .padding(panel::ROW_PADDING, 0.)
-        .gap(px(panel::ICON_GAP))
+        .density(list::ListRowDensity::Panel)
+        .map(|row| {
+            if done || (downloading && !blocked) {
+                row.trailing_icon_layout(ROW, panel::ROW_PADDING, ACTION_SIZE)
+            } else {
+                row.height(ROW)
+            }
+        })
         .when(done, |this| {
             this.on_click(c.emit.click(Msg::OpenDownload(download.path.clone())))
         })
@@ -402,7 +415,6 @@ fn row(c: &Chrome, download: &Download) -> AnyElement {
             this.child(
                 div()
                     .flex()
-                    .mr(px(-(ROW_BUTTON - panel::ICON_SIZE) / 2.0))
                     .child(row_button(
                         c,
                         format!("download-toggle:{id}"),
@@ -426,18 +438,13 @@ fn row(c: &Chrome, download: &Download) -> AnyElement {
             )
         })
         .when(done, |this| {
-            this.hover_accessory(
-                div()
-                    .w(px(ROW_BUTTON))
-                    .mr(px(-(ROW_BUTTON - panel::ICON_SIZE) / 2.0))
-                    .child(row_button(
-                        c,
-                        format!("download-reveal:{id}"),
-                        Icon::Search,
-                        reveal,
-                        Msg::Reveal(download.path.clone()),
-                    )),
-            )
+            this.hover_accessory(div().w(px(ROW_BUTTON)).child(row_button(
+                c,
+                format!("download-reveal:{id}"),
+                Icon::Search,
+                reveal,
+                Msg::Reveal(download.path.clone()),
+            )))
         })
         .into_any_element()
 }
@@ -595,6 +602,26 @@ pub(crate) fn button_rect_in(
         size,
         size,
     ))
+}
+
+pub(crate) fn native_pointer_fits(c: &Chrome, window: &gpui::Window, cx: &gpui::App) -> bool {
+    let Some(button) = button_rect(c) else {
+        return false;
+    };
+    let center = px(button.x + button.w / 2.0);
+    let clearance = gpui::px(panel::NATIVE_POINTER_CLEARANCE);
+    let Some(display) = window.display(cx) else {
+        return center >= clearance && center <= px(c.layout.width) - clearance;
+    };
+    let screen = display.visible_bounds();
+    let x = window.bounds().left() + center;
+    x >= screen.left() + clearance && x <= screen.right() - clearance
+}
+
+fn centered_pointer(target: f32, width: f32) -> Option<f32> {
+    let x = popover_arrow_x(target, width, ARROW_WIDTH);
+    (width >= 2.0 * ardia_theme::tokens::radius::card() + ARROW_WIDTH && (target - x).abs() <= 0.5)
+        .then_some(x)
 }
 
 pub fn arrow_clearance(has_arrow: bool) -> f32 {
@@ -845,10 +872,14 @@ pub fn downloads(c: &Chrome, appear: f32, closes_on_outside_press: bool) -> AnyE
     let placed = placement_for(c);
     let upward = placed.bottom.is_some();
     let button = button_rect(c);
-    let arrow_x = button.map_or(placed.width / 2.0, |b| {
-        popover_arrow_x(b.x + b.w / 2.0 - placed.left, placed.width, ARROW_WIDTH)
-    });
-    let clearance = arrow_clearance(button.is_some());
+    let target = button.map(|b| b.x + b.w / 2.0 - placed.left);
+    let pointer = target.and_then(|x| centered_pointer(x, placed.width));
+    let tucked = button.is_some() && pointer.is_none();
+    let clearance = if tucked {
+        panel::ROW_INSET - ARROW_GAP
+    } else {
+        arrow_clearance(pointer.is_some())
+    };
     let shift = if upward { SHIFT } else { -SHIFT } * (1.0 - appear);
     let shown = crate::pages::downloads::shown_downloads(c.state, &c.window.id);
     let (items, keys, revision) = (shown.items, shown.keys, shown.revision);
@@ -866,11 +897,13 @@ pub fn downloads(c: &Chrome, appear: f32, closes_on_outside_press: bool) -> AnyE
     let (dx, dy) = scale_about(
         scale,
         (
-            arrow_x,
+            target
+                .unwrap_or(placed.width / 2.0)
+                .clamp(0.0, placed.width),
             if upward {
-                height + ARROW_HEIGHT
+                height + clearance
             } else {
-                -ARROW_HEIGHT
+                -clearance
             },
         ),
         (placed.width, height),
@@ -878,12 +911,16 @@ pub fn downloads(c: &Chrome, appear: f32, closes_on_outside_press: bool) -> AnyE
     let panel = closes_on_press_away(
         c,
         closes_on_outside_press,
-        pointed_popover(
-            "downloads-popover",
-            p,
-            placed.width,
-            button.map(|_| (arrow_x, !upward)),
-        ),
+        if tucked {
+            crate::primitives::controls::inset_popover("downloads-popover", p, placed.width)
+        } else {
+            pointed_popover(
+                "downloads-popover",
+                p,
+                placed.width,
+                pointer.map(|x| (x, !upward)),
+            )
+        },
     );
     let panel = panel
         .debug_selector(|| "downloads-popover".into())
@@ -954,7 +991,7 @@ pub fn downloads(c: &Chrome, appear: f32, closes_on_outside_press: bool) -> AnyE
             header.into_any_element(),
             list,
             separator(p).into_any_element(),
-            view_all(c),
+            view_all(c, tucked),
         ],
     )
 }
@@ -975,7 +1012,7 @@ pub(super) fn show_all_msg(c: &Chrome) -> Msg {
     }
 }
 
-fn view_all(c: &Chrome) -> AnyElement {
+fn view_all(c: &Chrome, tucked: bool) -> AnyElement {
     let emit = c.emit.clone();
     let open = show_all_msg(c);
     let p = *c.p;
@@ -991,9 +1028,7 @@ fn view_all(c: &Chrome) -> AnyElement {
                 .debug_selector(|| "downloads-view-all".into())
                 .group("downloads-view-all")
                 .flex_none()
-                .height(panel::ROW_HEIGHT)
-                .padding(panel::ROW_PADDING, 0.)
-                .gap(px(0.))
+                .panel_footer(tucked)
                 .cursor_pointer()
                 .child(
                     div()
@@ -1168,8 +1203,14 @@ mod tests {
         for (reason, label) in [
             (AccessDenied, "Failed — Permission denied"),
             (DiskFull, "Failed — Disk full"),
-            (Network, "Failed — Network error"),
+            (PathTooLong, "Failed — Path too long"),
+            (InvalidPath, "Failed — Invalid path"),
+            (FileTooLarge, "Failed — File too large"),
+            (File, "Failed — File error"),
             (Blocked, "Failed — Blocked"),
+            (Network, "Failed — Network error"),
+            (Server, "Failed — Server error"),
+            (Transient, "Failed — Try again"),
         ] {
             d.failure_reason = Some(reason);
             assert_eq!(status_line(&d, false), label);
@@ -1194,6 +1235,19 @@ mod tests {
             "This type of file can harm your computer"
         );
         assert_eq!(danger_warning(&d, true), "Blocked: unsafe file type");
+        d.url = "http://example.com/a.zip".into();
+        assert_eq!(danger_warning(&d, true), "Blocked: not secure");
+        assert_eq!(status_line(&d, true), "Insecure download blocked");
+        d.dangerous = None;
+        d.total = 0.0;
+        assert_eq!(status_line(&d, true), "1.5 MB — Paused");
+        d.paused = false;
+        assert_eq!(status_line(&d, true), "1.5 MB, 500 KB/s");
+        d.received = 0.0;
+        d.speed = 0.0;
+        assert_eq!(status_line(&d, true), "0 B");
+        d.state = DownloadState::Cancelled;
+        assert_eq!(status_line(&d, true), "Canceled");
         assert_eq!(
             status_line(&download(DownloadState::Finished), true),
             "3.0 MB"
@@ -1369,6 +1423,17 @@ mod tests {
             motion.appear(closing + std::time::Duration::from_millis(100)),
             0.0
         );
+    }
+
+    #[test]
+    fn only_centered_download_pointers_are_drawn() {
+        for target in [14., 286.] {
+            assert_eq!(centered_pointer(target, 300.), None);
+        }
+        for target in [22., 150., 278.] {
+            assert_eq!(centered_pointer(target, 300.), Some(target));
+        }
+        assert_eq!(centered_pointer(16., 32.), None);
     }
 
     #[test]

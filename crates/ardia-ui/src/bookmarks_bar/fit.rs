@@ -11,11 +11,11 @@ use crate::sidebar::motion_clock;
 use crate::window::layout::ChromeLayout;
 use ardia_theme::motion::duration;
 
-pub const HEIGHT: f32 = 30.0;
 pub const ITEM: f32 = 24.0;
 pub const ITEM_MAX_WIDTH: f32 = 190.0;
 pub const ITEM_GAP: f32 = ardia_theme::layout::toolbar::BUTTON_GAP;
 pub const PADDING: f32 = ardia_theme::tokens::space::M;
+pub const HEIGHT: f32 = ITEM + 2.0 * PADDING;
 pub const CHIP_PADDING: f32 = crate::primitives::controls::TOOLBAR_CHIP_PADDING;
 pub const TITLE_GAP: f32 = crate::primitives::controls::TOOLBAR_CHIP_GAP;
 pub const FAVICON: f32 = 14.0;

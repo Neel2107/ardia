@@ -2137,7 +2137,7 @@ fn strip_group(c: &Chrome, g: GroupView, ctx: &StripCtx, measures: &Measures) ->
     };
     let revealed = expanded || open > 1e-3;
     let start = chip + MEMBERS_INSET;
-    let tail = width - (TAIL_EXPANDED - 2.25);
+    let tail = width - GROUP_TAIL_WIDTH;
     let shown_offset = shown.map_or(0.0, |i| place_of(i, &members[i]).1);
     let shown_edge = width + shown_offset - TAIL_COLLAPSED;
     let shown_members: Vec<AnyElement> = members
@@ -2231,14 +2231,16 @@ fn strip_group(c: &Chrome, g: GroupView, ctx: &StripCtx, measures: &Measures) ->
                 div()
                     .absolute()
                     .opacity(open)
-                    .left(px(width - TAIL_EXPANDED + 2.25))
+                    .left(px(tail))
+                    .right(px(ardia_theme::tokens::centered_inset(
+                        ITEM_HEIGHT,
+                        CLOSE_BOX,
+                    )))
                     .top(px(ITEM_TOP))
                     .h(px(ITEM_HEIGHT))
                     .flex()
                     .items_center()
-                    .gap(px(GROUP_CLOSE_CENTRE
-                        - GROUP_DIVIDER_WIDTH
-                        - CLOSE_BOX / 2.0))
+                    .justify_between()
                     .child(
                         div()
                             .w(px(GROUP_DIVIDER_WIDTH))

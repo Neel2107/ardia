@@ -452,7 +452,7 @@ pub(crate) fn group_header(id: gpui::ElementId) -> gpui::Stateful<gpui::Div> {
     TabControl::content_inset(
         TabControl::frame(id, sidebar::row_height(), GROUP_INNER_RADIUS),
         sidebar::ROW_CONTENT_LEFT,
-        sidebar::ROW_TRAILING,
+        crate::sidebar::row_look::close_inset(),
     )
     .group(GROUP_HEADER)
     .relative()

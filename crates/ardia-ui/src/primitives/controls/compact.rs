@@ -188,15 +188,6 @@ impl crate::primitives::list::ListRow {
             .cursor_pointer()
     }
 
-    pub fn command_option(
-        id: impl Into<gpui::ElementId>,
-        label: impl Into<gpui::SharedString>,
-        selected: bool,
-        p: &Palette,
-    ) -> Stateful<Div> {
-        Self::command_option_with(id, label, selected, CommandOptionLook::of(p))
-    }
-
     pub fn command_option_with(
         id: impl Into<gpui::ElementId>,
         label: impl Into<gpui::SharedString>,

@@ -5910,7 +5910,13 @@ impl BrowserWindowView {
         let native_popover = native_host
             .then(|| popover.clone())
             .flatten()
-            .filter(|popover| matches!(popover, Popover::SiteControls | Popover::Downloads));
+            .filter(|popover| match popover {
+                Popover::SiteControls => true,
+                Popover::Downloads => {
+                    crate::popovers::downloads::native_pointer_fits(&chrome, window, cx)
+                }
+                _ => false,
+            });
         let site_panels = crate::popovers::closing::site_panels(
             self.window_id.as_str(),
             popover
@@ -5920,7 +5926,8 @@ impl BrowserWindowView {
             window,
         );
         let downloads_now = crate::sidebar::motion_clock::now();
-        let downloads_open = matches!(popover, Some(Popover::Downloads)) && !native_host;
+        let downloads_open =
+            matches!(popover, Some(Popover::Downloads)) && native_popover.is_none();
         self.downloads_motion.update(
             downloads_open,
             &state,

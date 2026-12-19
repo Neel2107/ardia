@@ -3,14 +3,9 @@
   "badge-radius-on-control": {},
   "hand-state-fill": {},
   "raw-spacing": {},
-  "literal-wash": {
-    "crates/ardia-ui/src/pages/components/geometry.rs": 2,
-    "crates/ardia-ui/src/pages/components/glass.rs": 6
-  },
+  "literal-wash": {},
   "restyled-primitive": {},
   "hand-text-style": {},
   "hand-text-pair": {},
-  "hand-built-card-or-pill": {
-    "crates/ardia-ui/src/pages/components/colors.rs": 1
-  }
+  "hand-built-card-or-pill": {}
 }

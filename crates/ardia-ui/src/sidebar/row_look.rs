@@ -20,7 +20,6 @@ use crate::scale::px;
 use crate::window::chrome::Chrome;
 
 mod tile_corners;
-pub use ardia_theme::tokens::concentric;
 pub use tile_corners::*;
 
 pub use ardia_theme::tokens::opacity::CONTAINER_GLOSS_ALPHA;
@@ -130,8 +129,12 @@ pub fn chrome_radius() -> f32 {
         .unwrap_or_else(|| sidebar::row_radius(sidebar::ROW_HEIGHT))
 }
 
+pub fn close_inset() -> f32 {
+    ardia_theme::tokens::centered_inset(sidebar::row_height(), CLOSE_BOX)
+}
+
 pub fn close_radius() -> f32 {
-    concentric(chrome_radius(), (sidebar::row_height() - CLOSE_BOX) / 2.0)
+    ardia_theme::tokens::icon_button::nested_radius(chrome_radius(), close_inset(), CLOSE_BOX)
 }
 
 pub fn close_button(
@@ -791,6 +794,26 @@ mod tests {
     fn the_close_button_is_concentric_with_the_row() {
         assert_eq!(chrome_radius(), 10.0);
         assert_eq!(close_radius(), 4.0);
+    }
+
+    #[test]
+    fn nested_tab_actions_keep_soft_corners_at_every_text_size() {
+        for minimal in [false, true] {
+            sync_chrome_radius(None, minimal);
+            for size in ardia_theme::SidebarTextSize::all() {
+                sidebar::set_row_metrics(sidebar::RowMetrics::of(minimal, size));
+                assert!(
+                    close_radius() >= 4.0,
+                    "{minimal} {size:?} {}",
+                    close_radius()
+                );
+                let pane = crate::sidebar::tab_row::split_pane_shape();
+                assert!(pane.close_corner >= 4.0, "{minimal} {size:?} {pane:?}");
+                assert!(pane.close_corner <= pane.close_box / 2.0);
+            }
+        }
+        sidebar::set_row_metrics(sidebar::RowMetrics::BASE);
+        sync_chrome_radius(None, false);
     }
 
     #[test]

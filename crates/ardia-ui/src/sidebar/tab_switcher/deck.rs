@@ -17,8 +17,8 @@ use crate::scale::px;
 use crate::sidebar::tab_switcher::motion::{FrameSample, focus_proximity};
 use crate::sidebar::tab_switcher::profiles;
 use crate::sidebar::tab_switcher::{
-    self, LABEL_INSET, PAD, PANE_GAP, PANE_LABEL_GAP, PANE_RADIUS, RING_FOCUSED, RING_REST,
-    SwitcherColors, WINDOW_MARGIN,
+    self, LABEL_INSET, PAD, PANE_GAP, PANE_LABEL_GAP, RING_FOCUSED, RING_REST, SwitcherColors,
+    WINDOW_MARGIN,
 };
 use crate::window::chrome::Chrome;
 use ardia_theme::motion::ease::lerp;
@@ -26,8 +26,6 @@ use ardia_theme::motion::ease::lerp;
 pub const CARD_WIDTH: f32 = 224.0;
 pub const CARD_HEIGHT: f32 = 144.0;
 pub const CARD_INSET: f32 = ardia_theme::tokens::space::S;
-pub const CARD_RADIUS: f32 = ardia_theme::tokens::radius::CARD;
-pub const CARD_PREVIEW_RADIUS: f32 = ardia_theme::tokens::concentric(CARD_RADIUS, CARD_INSET);
 pub const CARD_LABEL_HEIGHT: f32 = 22.0;
 pub const STAGE_TOP_PAD: f32 = ardia_theme::tokens::space::ML;
 pub const STAGE_BOTTOM_PAD: f32 = ardia_theme::tokens::space::XXL;
@@ -262,16 +260,15 @@ fn render_deck_card(
         args.colors.rest_ring
     };
 
+    let card_radius = ardia_theme::tokens::radius::card();
+    let preview_radius = ardia_theme::tokens::concentric(card_radius, CARD_INSET);
+    let pane_radius = ardia_theme::tokens::radius::badge().min(preview_radius);
     let shots = panes.iter().map(|pane| {
         let picture = args
             .pictures
             .iter()
             .find_map(|(id, image)| (id == &pane.id).then(|| Arc::clone(image)));
-        let radius = if split {
-            PANE_RADIUS
-        } else {
-            CARD_PREVIEW_RADIUS
-        };
+        let radius = if split { pane_radius } else { preview_radius };
         let pane_id = pane.id.clone();
         tab_switcher::pane_shot(c, pane, args.colors, picture, radius)
             .when(split, |this| {
@@ -289,7 +286,7 @@ fn render_deck_card(
             .when(d >= 0.0, |this| this.right(px(SHOULDER_BADGE_INSET)))
             .size(px(SHOULDER_BADGE_SIDE))
             .rounded(px(ardia_theme::tokens::concentric(
-                CARD_RADIUS,
+                card_radius,
                 SHOULDER_BADGE_INSET + 1.0,
             )))
             .bg(hsla(args.colors.deck.shoulder_badge_fill))
@@ -375,34 +372,30 @@ fn render_deck_card(
                     .relative()
                     .w(px(preview_w))
                     .h(px(preview_h))
-                    .rounded(px(CARD_PREVIEW_RADIUS))
+                    .rounded(px(preview_radius))
                     .overflow_hidden()
                     .flex()
                     .flex_row()
                     .gap(px(PANE_GAP))
                     .children(shots)
                     .when(is_center && glint > 0.01, |this| {
-                        this.child(
-                            div()
-                                .absolute()
-                                .inset_0()
-                                .rounded(px(CARD_PREVIEW_RADIUS))
-                                .bg(linear_gradient(
-                                    135.0,
-                                    linear_color_stop(
-                                        hsla(SPECULAR).opacity(roles.card_glint_alpha * glint),
-                                        0.0,
-                                    ),
-                                    linear_color_stop(hsla(SPECULAR).opacity(0.0), 0.56),
-                                )),
-                        )
+                        this.child(div().absolute().inset_0().rounded(px(preview_radius)).bg(
+                            linear_gradient(
+                                135.0,
+                                linear_color_stop(
+                                    hsla(SPECULAR).opacity(roles.card_glint_alpha * glint),
+                                    0.0,
+                                ),
+                                linear_color_stop(hsla(SPECULAR).opacity(0.0), 0.56),
+                            ),
+                        ))
                     })
                     .when(!is_center && pose.focus_weight < 0.999, |this| {
                         this.child(
                             div()
                                 .absolute()
                                 .inset_0()
-                                .rounded(px(CARD_PREVIEW_RADIUS))
+                                .rounded(px(preview_radius))
                                 .bg(veil_color),
                         )
                     })
@@ -412,7 +405,7 @@ fn render_deck_card(
                         div()
                             .absolute()
                             .inset_0()
-                            .rounded(px(CARD_PREVIEW_RADIUS))
+                            .rounded(px(preview_radius))
                             .border(px(if is_center {
                                 if c.p.glass { 1.5 } else { RING_FOCUSED }
                             } else {

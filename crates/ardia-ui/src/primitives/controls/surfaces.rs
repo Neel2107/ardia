@@ -2,10 +2,9 @@ use crate::scale::px;
 use ardia_theme::layout::panel;
 use ardia_theme::tokens::{ShadowLevel, concentric, radius, shadow};
 use gpui::{
-    AnyElement, BoxShadow, Context, Div, ElementId, FontWeight, Hsla, IntoElement,
-    LiquidGlassStyle, MouseButton, ParentElement, Render, SharedString, Styled, VisualEffect,
-    VisualEffectBlending, VisualEffectState, Window, div, liquid_glass, point, prelude::*,
-    visual_effect,
+    AnyElement, BoxShadow, Context, Div, ElementId, FontWeight, Hsla, IntoElement, MouseButton,
+    ParentElement, Render, SharedString, Styled, VisualEffect, VisualEffectBlending,
+    VisualEffectState, Window, div, point, prelude::*, visual_effect,
 };
 
 use super::BORDER_WIDTH;
@@ -98,14 +97,7 @@ pub fn surface(glass: bool, radius: f32, p: &Palette) -> gpui::Div {
     if glass {
         div().rounded(px(radius))
     } else {
-        div()
-            .relative()
-            .rounded(px(radius))
-            .bg(p.theme_panel)
-            .border(px(POPOVER_BORDER))
-            .border_color(p.popover_border)
-            .shadow(panel_shadows(p))
-            .children(popover_material(radius, p))
+        solid_backing(div().relative().rounded(px(radius)), radius, p)
     }
 }
 
@@ -175,33 +167,20 @@ fn glass_backing(
     p: &Palette,
     backing: PanelGlass,
 ) -> gpui::Stateful<gpui::Div> {
-    let shell = shell
-        .shadow(crate::primitives::glass::glass_shadow(
-            crate::primitives::glass::GlassShadowSize::Panel,
-        ))
-        .shadow_outside_only();
     match backing {
-        PanelGlass::Surface => shell.glass_surface(gpui::GlassSurfaceStyle {
-            tint: Some(p.glass_panel_tint),
-            ..Default::default()
-        }),
-        PanelGlass::Underlay => shell.child(
-            liquid_glass()
-                .id(crate::primitives::glass::PANEL_GLASS_ID)
-                .absolute()
-                .inset_0()
-                .rounded(px(radius))
-                .style(LiquidGlassStyle::Regular)
-                .tint(gpui::Rgba::from(p.glass_panel_tint)),
-        ),
+        PanelGlass::Surface => {
+            crate::primitives::glass::panel_shadow(shell).glass_surface(gpui::GlassSurfaceStyle {
+                tint: Some(p.glass_panel_tint),
+                ..Default::default()
+            })
+        }
+        PanelGlass::Underlay => {
+            crate::primitives::glass::panel_underlay(shell, radius, p.glass_panel_tint.into())
+        }
     }
 }
 
-fn solid_backing(
-    shell: gpui::Stateful<gpui::Div>,
-    radius: f32,
-    p: &Palette,
-) -> gpui::Stateful<gpui::Div> {
+fn solid_backing<E: Styled + ParentElement>(shell: E, radius: f32, p: &Palette) -> E {
     shell
         .bg(p.theme_panel)
         .border(px(POPOVER_BORDER))
@@ -316,6 +295,16 @@ pub(crate) fn selection_frame<E: Styled + ParentElement>(
 
 pub fn popover(id: impl Into<ElementId>, glass: bool, width: f32, p: &Palette) -> PagePanel {
     menu_layout(glass_panel(id, glass, radius::card(), p), width, p)
+}
+
+pub(crate) fn inset_popover(id: impl Into<ElementId>, p: &Palette, width: f32) -> PagePanel {
+    let corner = panel::footer_radius();
+    let outer = if corner > 0.0 {
+        corner + panel::ROW_INSET
+    } else {
+        0.0
+    };
+    menu_layout(glass_panel(id, p.glass, outer, p), width, p)
 }
 
 pub fn surface_popover(
@@ -511,7 +500,7 @@ pub fn hover_card_frame<E: Styled>(
     opacity: f32,
 ) -> E {
     use ardia_theme::tokens::space;
-    let card = neutral_card(element, p)
+    let card = card_surface(element.rounded(px(radius::card())), CardTone::Neutral, p)
         .relative()
         .scale(scale)
         .opacity(opacity)
@@ -520,14 +509,6 @@ pub fn hover_card_frame<E: Styled>(
         HoverCardLayout::Row => card.items_center().px(px(space::ML)).gap(px(space::ML)),
         HoverCardLayout::Column => card.flex_col().p(px(space::L)).gap(px(space::L)),
     }
-}
-
-fn neutral_card<E: Styled>(element: E, p: &Palette) -> E {
-    card_surface(element.rounded(px(radius::card())), CardTone::Neutral, p)
-}
-
-pub fn hover_card(p: &Palette) -> gpui::Div {
-    neutral_card(div(), p)
 }
 
 pub(crate) fn theme_panel_fill(treatment: &ardia_theme::WindowTreatment) -> gpui::Hsla {

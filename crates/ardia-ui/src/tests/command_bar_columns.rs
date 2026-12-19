@@ -38,6 +38,17 @@ fn the_command_bar_query_heads_the_icon_and_text_columns_of_its_results(cx: &mut
         for style in ["glass", "classic"] {
             let browser = open_results(cx, placement, style);
             let case = format!("{placement}/{style}");
+            let result = browser.drawn(cx, "suggestion-0");
+            assert_eq!(
+                f32::from(result.size.height),
+                crate::little_search::ROW_HEIGHT,
+                "{case}"
+            );
+            assert_eq!(
+                f32::from(result.size.height),
+                crate::content::split_empty::SPLIT_ROW_HEIGHT,
+                "{case}"
+            );
             let field_icon = browser.drawn(cx, "command-leading-icon");
             let row_icon = browser.drawn(cx, "suggestion-icon-0");
             let field_text = browser.drawn(cx, "command-field");
@@ -56,4 +67,44 @@ fn the_command_bar_query_heads_the_icon_and_text_columns_of_its_results(cx: &mut
             cx.run_until_parked();
         }
     }
+}
+
+#[test]
+fn suggestion_margins_fit_the_search_window_and_split_rows_fit_without_margins() {
+    use crate::content::split_empty::{
+        HEADER_HEIGHT, LIST_GAP, PANE_PADDING, PANEL_PADDING_Y, rows_that_fit,
+    };
+    use crate::little_search::{FIELD_HEIGHT, LIST_PADDING, SHADOW_ROOM, window_size};
+    use crate::omnibox::{
+        SUGGESTION_LIMIT,
+        view::{ROW_GAP_Y, ROW_HEIGHT},
+    };
+
+    let pitch = ROW_HEIGHT + 2.0 * ROW_GAP_Y;
+    let chrome = FIELD_HEIGHT + 2.0 * (LIST_PADDING + SHADOW_ROOM);
+    assert_eq!(
+        window_size(1.5)[1],
+        (chrome + pitch * SUGGESTION_LIMIT as f32) * 1.5
+    );
+    let two_rows =
+        2.0 * (PANE_PADDING + PANEL_PADDING_Y) + HEADER_HEIGHT + LIST_GAP + 2.0 * ROW_HEIGHT;
+    assert_eq!(rows_that_fit(two_rows - 1.0), 1);
+    assert_eq!(rows_that_fit(two_rows), 2);
+}
+
+#[gpui::test]
+fn little_search_draws_the_same_result_height_as_the_command_bar(cx: &mut TestAppContext) {
+    let browser = open_results(cx, "centred", "glass");
+    let main = browser.drawn(cx, "suggestion-0");
+    let handle = cx
+        .update(|cx| crate::little_search::open(browser.host.clone(), true, cx))
+        .expect("Little Ardia search opens");
+    cx.run_until_parked();
+    let mut search = gpui::VisualTestContext::from_window(handle, cx);
+    search.simulate_input("zzzz-no-such-qqqxv");
+    search.run_until_parked();
+    let row = search
+        .debug_bounds("little-search-row-0")
+        .expect("Little Ardia renders a suggestion");
+    assert_eq!(row.size.height, main.size.height);
 }

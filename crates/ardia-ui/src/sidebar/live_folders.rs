@@ -25,6 +25,7 @@ use crate::primitives::fade_label::fade_label;
 use crate::primitives::favicon::{favicon_of, render_favicon};
 use crate::primitives::icons::Icon;
 use crate::primitives::tokens::{line_height, space, type_size};
+use crate::primitives::unread::{UNREAD_DOT, unread_dot};
 use crate::scale::px;
 use crate::sidebar::group_list::motion::group_ui;
 use crate::sidebar::group_list::{
@@ -116,15 +117,6 @@ pub use crate::live::card::LiveColors;
 
 pub fn live_colors(c: &Chrome) -> LiveColors {
     crate::live::card::live_colors(c.p)
-}
-
-fn dot(size: f32, color: Hsla) -> AnyElement {
-    div()
-        .flex_none()
-        .size(px(size))
-        .rounded_full()
-        .bg(color)
-        .into_any_element()
 }
 
 pub fn live_folder_icon(c: &Chrome, folder: &Folder, open: bool) -> AnyElement {
@@ -529,8 +521,11 @@ fn live_item_row(x: &Ctx, item: &Item, in_stack: bool) -> AnyElement {
                 div()
                     .absolute()
                     .left(px(UNREAD_DOT_LEFT + indent))
-                    .top(px((sidebar::row_height() - 5.) / 2.))
-                    .child(dot(5., p.accent)),
+                    .top(px((sidebar::row_height() - UNREAD_DOT) / 2.))
+                    .child(
+                        unread_dot(Some(title_color), p.dark)
+                            .debug_selector(|| "live-item-unread".into()),
+                    ),
             )
         })
         .child(icon_el)
@@ -602,22 +597,17 @@ fn live_item_row(x: &Ctx, item: &Item, in_stack: bool) -> AnyElement {
             let emit = c.emit.clone();
             let window_id = c.window.id.clone();
             crate::sidebar::hover_card::attach_card(row, c, &card_key, width, hover, move || {
-                crate::primitives::controls::hover_card(&p)
-                    .w(px(width))
-                    .child(div().p(px(ardia_theme::tokens::space::L)).child(
-                        crate::live::card::live_item_card(
-                            &crate::live::card::CardContext {
-                                host: host.as_ref(),
-                                p: &p,
-                                emit: &emit,
-                                window: &window_id,
-                                now: now_millis(),
-                            },
-                            &folder,
-                            &stored,
-                        ),
-                    ))
-                    .into_any_element()
+                crate::live::card::live_item_card(
+                    &crate::live::card::CardContext {
+                        host: host.as_ref(),
+                        p: &p,
+                        emit: &emit,
+                        window: &window_id,
+                        now: now_millis(),
+                    },
+                    &folder,
+                    &stored,
+                )
             })
             .into_any_element()
         }
@@ -913,6 +903,7 @@ fn header(x: &Ctx) -> AnyElement {
     let p = *c.p;
     let folder = x.folder;
     let collapsed = folder.collapsed;
+    let title_color = group_title_color(c.look.dark, c.look.high_contrast);
     let status = x.data.status.as_ref();
     let busy = updating(status);
     let tip = status_text(status, x.data.hidden.len(), now_millis());
@@ -940,7 +931,10 @@ fn header(x: &Ctx) -> AnyElement {
                 .mr(px(space::XXS))
                 .gap(px(space::XS))
                 .when(collapsed && !x.data.unread.is_empty(), |this| {
-                    this.child(dot(7., p.accent))
+                    this.child(
+                        unread_dot(Some(title_color), p.dark)
+                            .debug_selector(|| "live-folder-unread".into()),
+                    )
                 })
                 .when(collapsed, |this| {
                     this.child(badge(x.data.items.len().to_string(), c.p))
@@ -1005,7 +999,7 @@ fn header(x: &Ctx) -> AnyElement {
             GROUP_INNER_RADIUS,
         ),
         sidebar::ROW_CONTENT_LEFT,
-        sidebar::ROW_TRAILING,
+        row_look::close_inset(),
     );
     header
         .aria_expanded(!collapsed)
@@ -1049,7 +1043,7 @@ fn header(x: &Ctx) -> AnyElement {
                         .child(
                             fade_label(
                                 SharedString::from(folder.name.clone()),
-                                group_title_color(c.look.dark, c.look.high_contrast),
+                                title_color,
                                 c.points(type_size::body()),
                             )
                             .weight(FontWeight::MEDIUM)
@@ -1403,6 +1397,9 @@ mod ui_tests {
         browser.redraw(cx);
         let header = browser.drawn(cx, "live-folder-header");
         let controls = browser.drawn(cx, "live-folder-controls");
+        let unread = browser.drawn(cx, "live-folder-unread");
+        assert_eq!(unread.size.width, px(UNREAD_DOT));
+        assert!(controls.contains(&unread.center()));
         let (title, _) = take_painted_labels()
             .into_iter()
             .find(|(bounds, _)| header.contains(&bounds.center()))
@@ -1450,6 +1447,7 @@ mod ui_tests {
                 pr("1", Section::Authored, None),
                 pr("2", Section::Review, None),
             ],
+            unread: HashSet::from(["1".into()]),
             status: Some(Status {
                 state: FetchState::Idle,
                 last_fetch: Some(0),
@@ -1460,6 +1458,9 @@ mod ui_tests {
         let browser = Browser::open_with(cx, |host| host.set_live_folder(f, data));
         browser.redraw(cx);
         assert!(browser.bounds(cx, "live-folder-header").is_some());
+        let unread = browser.drawn(cx, "live-item-unread");
+        assert_eq!(unread.size.height, px(UNREAD_DOT));
+        assert!(browser.bounds(cx, "live-folder-unread").is_none());
         browser.host.take_calls();
         browser.click(cx, "live-folder-header");
         assert!(browser.host.calls().contains(&crate::mock::HostCall::Live(

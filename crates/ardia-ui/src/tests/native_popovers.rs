@@ -47,6 +47,14 @@ fn site_controls_open_as_a_native_popover(cx: &mut TestAppContext) {
     assert_eq!(all.len(), 1);
     let panel = &all[0];
     assert_eq!(panel["kind"], "site");
+    let style = &panel["style"];
+    assert_eq!(style["width"], crate::site::parts::SITE_PANEL_WIDTH);
+    assert_eq!(
+        style["controlRadius"],
+        ardia_theme::tokens::radius::control()
+    );
+    assert_eq!(style["rowRadius"], ardia_theme::layout::panel::row_radius());
+    assert_ne!(style["tileFill"], style["tileHover"]);
     assert!(
         panel["body"]["actions"]
             .as_array()
@@ -119,6 +127,17 @@ fn downloads_open_as_a_native_popover(cx: &mut TestAppContext) {
     let all = shown(&browser);
     assert_eq!(all.len(), 1);
     assert_eq!(all[0]["kind"], "downloads");
+    let style = &all[0]["style"];
+    assert_eq!(style["buttonSide"], crate::popovers::downloads::ROW_BUTTON);
+    assert_eq!(
+        style["buttonRadius"],
+        crate::popovers::downloads::action_radius()
+    );
+    assert_eq!(style["downloadHeight"], crate::popovers::downloads::ROW);
+    assert_eq!(
+        style["footerRadius"],
+        ardia_theme::layout::panel::footer_radius()
+    );
     assert_eq!(all[0]["body"]["all"], "downloads-all");
     assert_eq!(browser.bounds(cx, "downloads-popover"), None);
     browser

@@ -1014,6 +1014,14 @@ pub mod toast_layout {
     pub const TWO_ACTION_MAX_WIDTH: f32 = 600.0;
 }
 
+pub const fn centered_inset(outer: f32, inner: f32) -> f32 {
+    if outer > inner {
+        (outer - inner) / 2.0
+    } else {
+        0.0
+    }
+}
+
 pub const fn concentric(outer: f32, inset: f32) -> f32 {
     let r = outer - inset;
     if r > 0.0 { r } else { 0.0 }

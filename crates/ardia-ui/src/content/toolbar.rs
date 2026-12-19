@@ -47,7 +47,6 @@ pub use pane::{
 };
 
 pub const FIELD_TEXT_LEFT: f32 = space::M;
-pub const FIELD_TRAILING_INSET: f32 = ardia_theme::tokens::space::XS;
 pub const FIELD_GLYPH: f32 = 13.0;
 pub const LOCK_LEFT: f32 = 7.0;
 pub const LOCK_WIDTH: f32 = 18.0;
@@ -944,7 +943,7 @@ fn address(
             radius: row.field_radius,
         })
         .children(edge_motion::collapsing_badges(
-            badges.elements(c, tab, *ink, row.field, LOCK_LEFT),
+            badges.elements(c, tab, *ink, row.field, LOCK_LEFT, row.field_button_radius),
             incognito,
             shown.lock,
         ))
@@ -962,7 +961,7 @@ fn address(
             div()
                 .id("url-field-buttons")
                 .flex_none()
-                .mr(px(FIELD_TRAILING_INSET))
+                .mr(px(row.field_button_inset()))
                 .flex()
                 .items_center()
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -1222,10 +1221,7 @@ fn action_button(
 }
 
 pub fn sidebar_field_row() -> toolbar::ToolbarRow {
-    let radius = crate::sidebar::row_look::concentric(
-        crate::sidebar::row_look::chrome_radius(),
-        crate::sidebar::FIELD_CONTROL_INSET,
-    );
+    let radius = crate::sidebar::field_control_radius();
     toolbar::ToolbarRow {
         button_radius: radius,
         field_button: crate::sidebar::FIELD_CONTROL_BOX,
@@ -1619,7 +1615,7 @@ fn stock_pane_bar(
     offset: f32,
     right: Option<window_menu::ToolbarRight>,
 ) -> AnyElement {
-    let row = toolbar::row(c.state.settings.compact_toolbar);
+    let row = &toolbar::themed_row(c.state.settings.compact_toolbar);
     let ink = ink_for(c, pane.tab.map(|t| t.as_ref()));
     let bar = Bar {
         c,

@@ -1,3 +1,5 @@
+mod style;
+
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -101,6 +103,7 @@ struct Envelope<'a, T: Serialize> {
     kind: &'a str,
     dark: bool,
     glass: bool,
+    style: style::PopoverStyle,
     anchor: [f32; 4],
     edge: Edge,
     body: &'a T,
@@ -118,6 +121,7 @@ pub fn envelope<T: Serialize>(
         kind,
         dark: c.p.dark,
         glass: c.look.glass,
+        style: style::PopoverStyle::new(c.p, kind),
         anchor: [
             scaled(anchor.x),
             scaled(anchor.y),

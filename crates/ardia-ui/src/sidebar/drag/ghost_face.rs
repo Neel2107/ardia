@@ -254,7 +254,7 @@ pub fn ghost_face(
                 .when(tile, |d| d.justify_center())
                 .when(labelled, |d| {
                     d.pl(px(sidebar::ROW_CONTENT_LEFT))
-                        .pr(px(sidebar::ROW_TRAILING))
+                        .pr(px(row_look::close_inset()))
                         .gap(px(row_look::SPACE_M))
                 })
                 .when_some(panes, |d, panes| {

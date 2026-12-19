@@ -729,8 +729,7 @@ pub fn setting_row(
     row.debug_selector(move || selector)
         .height(SETTING_HEIGHT)
         .mx(px(panel::ROW_INSET))
-        .padding(panel::ROW_PADDING, 0.)
-        .gap(px(panel::ICON_GAP))
+        .density(crate::primitives::list::ListRowDensity::Panel)
         .child(
             IconTile::holding(
                 sym_weight(

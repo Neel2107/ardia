@@ -32,6 +32,7 @@ use crate::primitives::theme_bridge::hsla;
 use crate::primitives::tokens::space;
 use crate::window::chrome::Chrome;
 use crate::window::layout::Rect;
+use crate::window::overlay_layers::MODAL_PRIORITY;
 use crate::winter_icon::themed_app_icon_svg;
 
 pub const SLOT_PAD: f32 = ardia_theme::tokens::space::M;
@@ -700,8 +701,13 @@ fn notes_page(
             (0., 0.),
         ));
     let column = div()
+        .id("ntp-notes-column")
+        .when(!split, |this| this.overflow_y_scroll())
         .relative()
         .flex_1()
+        .min_w_0()
+        .min_h_0()
+        .whitespace_normal()
         .pt(px(space::ML))
         .pr(px(space::M))
         .flex()
@@ -710,6 +716,7 @@ fn notes_page(
         .child(
             TextRole::Hero
                 .apply(div())
+                .flex_none()
                 .mr(px(PAGE_GUTTER))
                 .text_color(paper_ink)
                 .child(notes.title),
@@ -718,6 +725,7 @@ fn notes_page(
             TextRole::Body
                 .apply(div())
                 .mt(px(space::M))
+                .flex_none()
                 .mr(px(PAGE_GUTTER))
                 .line_height(px(crate::primitives::tokens::line_height::PROSE_BODY))
                 .text_color(hsla(postcard::SUMMARY))
@@ -727,14 +735,15 @@ fn notes_page(
             div()
                 .id("ntp-notes-items")
                 .mt(px(space::XL))
-                .flex_1()
-                .overflow_y_scroll()
+                .when(split, |this| this.flex_1().overflow_y_scroll())
+                .when(!split, |this| this.flex_none())
                 .flex()
                 .flex_col()
                 .gap(px(space::L))
                 .pb(px(space::M))
                 .children(notes.items.iter().map(|item| {
                     div()
+                        .flex_none()
                         .pb(px(space::ML))
                         .border_b(px(1.))
                         .border_color(hsla(postcard::RULE))
@@ -959,7 +968,9 @@ impl RenderOnce for NtpExtrasLayer {
                     .child(self.corner)
                     .children(card),
             )
-            .children(page)
+            .when_some(page, |this, page| {
+                this.child(gpui::deferred(page).with_priority(MODAL_PRIORITY))
+            })
     }
 }
 
@@ -1084,7 +1095,17 @@ mod tests {
         browser.click(cx, "ntp-postcard-card");
         settle(cx);
         assert!(browser.bounds(cx, "ntp-postcard-card").is_none());
-        assert!(browser.bounds(cx, "ntp-notes-page").is_some());
+        let page = browser.drawn(cx, "ntp-notes-page");
+        let add = browser.drawn(cx, "command-add").center();
+        assert!(page.contains(&add));
+        browser.click_at(cx, add);
+        assert!(browser.view(cx, |view| view.panel.add_menu.is_none()));
+        let outside = gpui::point(page.left() - px(space::XL), page.center().y);
+        browser.click_at(cx, outside);
+        settle(cx);
+        assert!(browser.bounds(cx, "ntp-notes-page").is_none());
+        browser.click_at(cx, add);
+        assert!(browser.view(cx, |view| view.panel.add_menu.is_some()));
     }
 
     #[test]

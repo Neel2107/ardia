@@ -45,15 +45,12 @@ pub const LABEL_INSET: f32 = ardia_theme::tokens::space::XXS;
 pub const CARD_INSET: f32 = ardia_theme::tokens::space::XS;
 pub const WINDOW_MARGIN: f32 = 80.0;
 pub const MAX_CARDS: usize = 7;
-pub const PANEL_RADIUS: f32 = ardia_theme::tokens::radius::PANEL;
-pub const PREVIEW_RADIUS: f32 = ardia_theme::tokens::radius::CONTROL;
 pub const RING_FOCUSED: f32 = 2.0;
 pub const RING_REST: f32 = 1.0;
 pub const ICON_PREVIEW: f32 = 30.0;
 pub const ICON_LABEL: f32 = 13.0;
 pub const ICON_GLOBE: f32 = 12.0;
 pub const PANE_GAP: f32 = ardia_theme::tokens::space::XXS;
-pub const PANE_RADIUS: f32 = ardia_theme::tokens::radius::BADGE;
 pub const PANE_LABEL_GAP: f32 = ardia_theme::tokens::space::ML;
 pub const LIST_WIDTH: f32 = 380.0;
 pub const LIST_ROW: f32 = 40.0;
@@ -1792,16 +1789,17 @@ fn switcher_panel(
     window_active: bool,
     painted_backdrop: Option<crate::window::backdrop_fallback::PanelFallback>,
 ) -> crate::primitives::controls::PagePanel {
+    let panel_radius = ardia_theme::tokens::radius::panel();
     if c.p.glass {
         let shell = crate::primitives::glass::liquid_glass_shell(
-            PANEL_RADIUS,
+            panel_radius,
             crate::primitives::glass::GlassRole::Command.tint(c.p.glass_panel_tint),
         )
         .id("tab-switcher")
         .occlude()
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation());
-        return crate::content::web_slot::page_hole_shell(shell, PANEL_RADIUS);
+        return crate::content::web_slot::page_hole_shell(shell, panel_radius);
     }
     let grain = painted_backdrop.and_then(|painted| painted.grain);
     let include_mean_grain = grain.is_none();
@@ -1856,13 +1854,13 @@ fn switcher_panel(
         .id("tab-switcher")
         .relative()
         .occlude()
-        .rounded(px(PANEL_RADIUS))
+        .rounded(px(panel_radius))
         .shadow(crate::primitives::controls::panel_shadows(c.p))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
         .child(SwitcherThemeBackdrop {
             id: ElementId::Name(SharedString::new_static("tab-switcher-backdrop")),
-            radius: px(PANEL_RADIUS),
+            radius: px(panel_radius),
             backdrop,
             vibrancy,
             tint,
@@ -1870,7 +1868,7 @@ fn switcher_panel(
             grain,
             border_color: c.p.panel_border,
         });
-    crate::content::web_slot::page_hole_shell(shell, PANEL_RADIUS)
+    crate::content::web_slot::page_hole_shell(shell, panel_radius)
 }
 
 #[derive(Clone, Copy)]

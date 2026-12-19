@@ -199,6 +199,51 @@ pub struct IconButton {
 const PLAY_SYMBOL_OPTICAL_X: f32 = 1.0;
 
 impl IconButton {
+    pub(crate) fn navigation_surface(
+        id: impl Into<ElementId>,
+        label: SharedString,
+        (side, corner): (f32, f32),
+        fills: Option<(Hsla, Hsla)>,
+        accent: Hsla,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Stateful<Div> {
+        let enabled = fills.is_some();
+        let Pressable {
+            element,
+            shown,
+            focused,
+        } = interactive(
+            id.into(),
+            None,
+            enabled,
+            window,
+            cx,
+            |hovered, pressed| enabled && (hovered || pressed),
+            true,
+        );
+        element
+            .a11y_button(label)
+            .aria_disabled(!enabled)
+            .flex_none()
+            .relative()
+            .size(px(side))
+            .rounded(px(corner))
+            .flex()
+            .items_center()
+            .justify_center()
+            .when_some(fills, |this, (hover, pressed)| {
+                this.children(hover_fill(
+                    shown,
+                    if shown.pressed { pressed } else { hover },
+                    corner,
+                ))
+            })
+            .when(focused, |this| {
+                this.child(focus_ring(accent, corner, false))
+            })
+    }
+
     pub fn toolbar_surface(
         id: impl Into<ElementId>,
         label: impl Into<SharedString>,
@@ -946,6 +991,7 @@ impl StepperButton {
             p.control_hover
         };
         let tip = self.tip;
+        let corner = radius::control().min(capsule(self.width.min(self.height)));
         block_disabled_mouse(clicks(element, handler, Some(tip.clone())), enabled)
             .aria_disabled(!enabled)
             .relative()
@@ -956,7 +1002,7 @@ impl StepperButton {
             .items_center()
             .justify_center()
             .when(!enabled, |this| this.opacity(DISABLED_OPACITY))
-            .children(hover_swap(shown, p.control, fill, radius::badge()))
+            .children(hover_swap(shown, p.control, fill, corner))
             .child(div().relative().child(scaled_glyph(
                 self.glyph,
                 STEPPER_GLYPH,
@@ -965,13 +1011,9 @@ impl StepperButton {
                 shown.scale,
                 SymbolWeight::Semibold,
             )))
-            .child(border_layer(
-                p.control_border,
-                BORDER_WIDTH,
-                radius::badge(),
-            ))
+            .child(border_layer(p.control_border, BORDER_WIDTH, corner))
             .when(focused, |this| {
-                this.child(focus_ring(p.form_accent, radius::badge(), false))
+                this.child(focus_ring(p.form_accent, corner, false))
             })
             .tooltip(tooltip(tip, &p))
     }
@@ -1032,6 +1074,7 @@ impl CloseButton {
             |hovered, _| hovered,
             false,
         );
+        let corner = radius::control().min(capsule(PANEL_CLOSE_BOX));
         clicks(element, self.on_click, Some(self.tip.clone()))
             .relative()
             .flex_none()
@@ -1040,7 +1083,7 @@ impl CloseButton {
             .justify_center()
             .tooltip(tooltip(self.tip, &p))
             .size(px(PANEL_CLOSE_BOX))
-            .children(hover_fill(shown, p.toolbar_hover, radius::control()))
+            .children(hover_fill(shown, p.toolbar_hover, corner))
             .child(div().relative().child(scaled_glyph(
                 Icon::XMark,
                 PANEL_CLOSE_GLYPH,
@@ -1050,7 +1093,7 @@ impl CloseButton {
                 SymbolWeight::Semibold,
             )))
             .when(focused, |this| {
-                this.child(focus_ring(p.form_accent, radius::badge(), false))
+                this.child(focus_ring(p.form_accent, corner, false))
             })
     }
 }
@@ -1115,6 +1158,9 @@ pub use artwork::{ARTWORK_PRESS_GROUP, ARTWORK_SCRIM, ArtworkButton, ArtworkTile
 mod badge_face;
 pub use badge_face::{BADGE_RING_WIDTH, Badge, BadgeShape};
 mod bar;
+mod keyboard;
+pub use keyboard::{FOCUS_RING_ALPHA, FOCUS_RING_WIDTH, presses_focused_button};
+pub(crate) use keyboard::{focus_ring, keyboard_focus, keyboard_only};
 #[cfg(test)]
 mod keyboard_tests;
 mod push_variants;
@@ -1288,6 +1334,7 @@ pub fn push_look(p: &Palette, kind: ButtonKind) -> PushLook {
 pub struct PushButton {
     id: ElementId,
     label: SharedString,
+    selector: Option<&'static str>,
     kind: ButtonKind,
     glyph: Option<Icon>,
     height: f32,
@@ -1299,42 +1346,11 @@ pub struct PushButton {
 }
 
 impl PushButton {
-    pub(crate) fn target(
-        id: impl Into<ElementId>,
-        label: impl Into<SharedString>,
-    ) -> Stateful<Div> {
-        div().id(id).a11y_button(label)
-    }
-
-    pub fn on_press(
-        id: impl Into<ElementId>,
-        label: impl Into<SharedString>,
-        action: impl Fn(&mut Window, &mut App) + 'static,
-    ) -> Stateful<Div> {
-        let action = Rc::new(action);
-        let accessible = action.clone();
-        Self::target(id, label)
-            .on_a11y_action(gpui::accesskit::Action::Click, move |_, window, cx| {
-                accessible(window, cx)
-            })
-            .on_mouse_down(MouseButton::Left, move |_, window, cx| {
-                cx.stop_propagation();
-                action(window, cx);
-            })
-    }
-
-    pub fn surface(
-        id: impl Into<ElementId>,
-        label: impl Into<SharedString>,
-        handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
-    ) -> Stateful<Div> {
-        clicks(div().id(id), Some(Rc::new(handler)), Some(label.into()))
-    }
-
     pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Palette) -> Self {
         PushButton {
             id: id.into(),
             label: crate::i18n::shared(label.into()),
+            selector: None,
             kind: ButtonKind::Plain,
             glyph: None,
             height: PUSH_HEIGHT,
@@ -1344,6 +1360,11 @@ impl PushButton {
             p: *p,
             on_click: None,
         }
+    }
+
+    pub fn selector(mut self, selector: &'static str) -> Self {
+        self.selector = Some(selector);
+        self
     }
 
     pub fn kind(mut self, kind: ButtonKind) -> Self {
@@ -1485,6 +1506,9 @@ impl PushButton {
                 })
             });
         block_disabled_mouse(clicks(element, on_click, Some(self.label)), enabled)
+            .when_some(self.selector, |button, name| {
+                button.debug_selector(move || name.into())
+            })
             .map(|button| self.activity.accessibility(button))
             .flex_none()
             .relative()
@@ -1497,52 +1521,6 @@ impl PushButton {
                 this.child(focus_ring(self.p.form_accent, corner, link))
             })
     }
-}
-
-pub const FOCUS_RING_WIDTH: f32 = crate::primitives::tokens::border::FOCUS;
-pub const FOCUS_RING_ALPHA: f32 = 0.5;
-
-pub(crate) fn keyboard_focus(
-    id: &ElementId,
-    enabled: bool,
-    window: &mut Window,
-    cx: &mut App,
-) -> gpui::FocusHandle {
-    let key = ElementId::NamedChild(Arc::new(id.clone()), "keyboard-focus".into());
-    window
-        .use_keyed_state(key, cx, |_, cx| cx.focus_handle())
-        .read(cx)
-        .clone()
-        .tab_stop(enabled)
-}
-
-pub fn presses_focused_button(keystroke: &gpui::Keystroke) -> bool {
-    matches!(keystroke.key.as_str(), "space" | "enter") && !keystroke.modifiers.modified()
-}
-
-pub(crate) fn keyboard_only(element: Stateful<Div>, focus: &gpui::FocusHandle) -> Stateful<Div> {
-    element
-        .track_focus(focus)
-        .on_any_mouse_down(|_, window, _| window.prevent_default())
-        .on_key_down(|event: &gpui::KeyDownEvent, _, cx| {
-            if presses_focused_button(&event.keystroke) {
-                cx.stop_propagation();
-            }
-        })
-}
-
-pub(crate) fn focus_ring(accent: Hsla, corner: f32, link: bool) -> Div {
-    let outset = if link { 0.0 } else { FOCUS_RING_WIDTH };
-    div()
-        .debug_selector(|| "focus-ring".into())
-        .absolute()
-        .top(px(-outset))
-        .left(px(-outset))
-        .right(px(-outset))
-        .bottom(px(-outset))
-        .rounded(px(corner + outset))
-        .border(px(FOCUS_RING_WIDTH))
-        .border_color(accent.opacity(FOCUS_RING_ALPHA))
 }
 
 pub const KEY_CAP_HEIGHT: f32 = 22.0;

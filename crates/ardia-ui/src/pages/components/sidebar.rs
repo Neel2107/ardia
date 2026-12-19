@@ -8,7 +8,7 @@ use crate::primitives::unread::{tile_unread, unread_count};
 use crate::scale::points;
 use crate::sidebar::selected_pill::{self, Side};
 use crate::sidebar::{
-    group_list, hover_card, peek_backdrop, pinned_grid, row_look, tab_row, update_button,
+    folders, group_list, hover_card, peek_backdrop, pinned_grid, row_look, tab_row, update_button,
 };
 use crate::window::chrome::{CardPage, ChromeUi, TabHoverCard};
 use ardia_state::groups::GroupColor;
@@ -186,6 +186,7 @@ fn pinned_tiles(look: &Look, chosen: Option<usize>, cx: &Context<Gallery>) -> Di
             ("Outline", Outline),
             ("Selected", Ring),
             ("Minimal", Ring),
+            ("Folder", Ring),
         ]
         .into_iter()
         .enumerate()
@@ -211,33 +212,41 @@ fn pinned_tiles(look: &Look, chosen: Option<usize>, cx: &Context<Gallery>) -> Di
                 transition: None,
             };
             let width = pinned_grid::MIN_TILE;
-            let tile =
-                pinned_grid::tile_face(("example-tile", i).into(), width, look, style, state)
+            let control = style.control(look, state.glass_group);
+            let id = ("example-tile", i).into();
+            let tile = if i == 7 {
+                control
+                    .folder(id, width, active, None)
+                    .a11y_button("Pinned folder")
+                    .aria_expanded(active)
+            } else {
+                control
+                    .app(id, width, state.app(look, mode, width))
                     .a11y_button(format!("{name} pinned tile"))
                     .aria_selected(active)
-                    .cursor_pointer()
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.sidebar.tile = (this.sidebar.tile != Some(i)).then_some(i);
-                        cx.notify();
-                    }))
-                    .child(if quiet {
-                        pinned_grid::letter_face(
-                            look,
-                            style.tokens,
-                            "A".into(),
-                            width,
-                            false,
-                            false,
-                        )
-                    } else {
-                        icon(Icon::Globe, type_size::large(), look.p.icon).into_any_element()
-                    })
-                    .when(i == 0, |tile| {
-                        tile.child(tile_unread(&Unread::Dot, look.dark))
-                    })
-                    .when(i == 1, |tile| {
-                        tile.child(tile_unread(&Unread::Count("12".into()), look.dark))
-                    });
+            }
+            .cursor_pointer()
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.sidebar.tile = (this.sidebar.tile != Some(i)).then_some(i);
+                cx.notify();
+            }))
+            .child(if i == 7 {
+                folders::mosaic(
+                    &[Icon::Globe, Icon::Pin, Icon::Folder, Icon::Globe],
+                    width,
+                    |glyph| icon(*glyph, folders::MOSAIC_CELL, look.p.icon),
+                )
+            } else if quiet {
+                pinned_grid::letter_face(look, style.tokens, "A".into(), width, false, false)
+            } else {
+                icon(Icon::Globe, type_size::large(), look.p.icon).into_any_element()
+            })
+            .when(i == 0, |tile| {
+                tile.child(tile_unread(&Unread::Dot, look.dark))
+            })
+            .when(i == 1, |tile| {
+                tile.child(tile_unread(&Unread::Count("12".into()), look.dark))
+            });
             stack()
                 .items_center()
                 .child(tile)

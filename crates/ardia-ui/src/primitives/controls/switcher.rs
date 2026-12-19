@@ -18,7 +18,7 @@ impl PushButton {
         Self::on_press(id, label, action)
             .h(px(height))
             .px(px(space::ML))
-            .rounded(px(radius::CARD))
+            .rounded(px(radius::card().min(radius::capsule(height))))
             .flex()
             .items_center()
             .gap(px(space::ML))
@@ -35,7 +35,7 @@ impl PushButton {
         receded_weight: Option<f32>,
     ) -> Stateful<Div> {
         let card = Self::on_press(id, label, action)
-            .rounded(px(radius::CARD))
+            .rounded(px(radius::card()))
             .shadow_outside_only();
         if let Some(weight) = receded_weight {
             card.bg(hsla(colors.card_receded))

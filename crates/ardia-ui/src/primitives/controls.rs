@@ -13,6 +13,9 @@ mod notice;
 #[cfg(test)]
 mod notice_tests;
 mod page_variants;
+mod pinned;
+pub(crate) use pinned::{PinnedApp, PinnedLayers, PinnedTile};
+pub use pinned::{SplitSeat, TileInk};
 mod pointed;
 mod popup_width;
 pub use pointed::*;

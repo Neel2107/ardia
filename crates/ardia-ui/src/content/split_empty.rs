@@ -20,6 +20,7 @@ use crate::omnibox::{CommandPanel, PanelRequest};
 use crate::primitives::favicon::render_favicon;
 use crate::primitives::field_keys::HeldEscape;
 use crate::primitives::icons::{Icon, icon};
+use crate::primitives::suggestion;
 use crate::primitives::text_input::InputStyle;
 use crate::primitives::tokens::space;
 use crate::window::browser_window::BrowserWindowView;
@@ -27,7 +28,7 @@ use crate::window::chrome::Chrome;
 use crate::window::layout::Rect;
 
 pub const EMPTY_STATE_WIDTH: f32 = 420.0;
-pub const SPLIT_ROW_HEIGHT: f32 = 36.0;
+pub const SPLIT_ROW_HEIGHT: f32 = suggestion::ROW_HEIGHT;
 pub const PANE_PADDING: f32 = ardia_theme::tokens::space::XL;
 pub const PANEL_PADDING_Y: f32 = 10.0;
 pub const HEADER_HEIGHT: f32 = 4.0 + 16.0 + 10.0 + SPLIT_ROW_HEIGHT;
@@ -541,9 +542,8 @@ struct RowSpec {
     leading: AnyElement,
     label: String,
     detail: Option<String>,
-    secondary: bool,
     highlighted: bool,
-    hover: Option<Msg>,
+    hover: Msg,
     press: Msg,
 }
 
@@ -553,61 +553,28 @@ fn row(c: &Chrome, spec: RowSpec) -> AnyElement {
         leading,
         label,
         detail,
-        secondary,
         highlighted,
         hover,
         press,
     } = spec;
-    let p = c.p;
     let hover_emit = c.emit.clone();
-    crate::primitives::list::ListRow::highlight_surface(
+    suggestion::button(
         id.clone(),
         label.clone(),
         highlighted,
-        hover.is_none(),
-        p,
+        c.look,
         c.emit.click(press),
     )
     .debug_selector(move || id.to_string())
-    .h(px(SPLIT_ROW_HEIGHT))
     .mx(px(space::S))
-    .when_some(hover, |this, msg| {
-        this.on_hover(move |hovered, window, cx| {
-            if *hovered {
-                hover_emit.send(msg.clone(), window, cx);
-            }
-        })
+    .on_hover(move |hovered, window, cx| {
+        if *hovered {
+            hover_emit.send(hover.clone(), window, cx);
+        }
     })
     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
     .child(leading)
-    .child(
-        div()
-            .flex_1()
-            .min_w_0()
-            .flex()
-            .items_center()
-            .overflow_hidden()
-            .whitespace_nowrap()
-            .text_size(px(crate::primitives::tokens::type_size::body()))
-            .child(
-                div()
-                    .flex_none()
-                    .max_w_full()
-                    .truncate()
-                    .text_color(if secondary { p.text_secondary } else { p.text })
-                    .child(label),
-            )
-            .when_some(detail, |this, detail| {
-                this.child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .truncate()
-                        .text_color(p.text_tertiary)
-                        .child(format!("\u{a0}\u{a0}{detail}")),
-                )
-            }),
-    )
+    .child(suggestion::title(c.p, label, detail, None))
     .into_any_element()
 }
 
@@ -675,19 +642,29 @@ pub fn split_empty_state(
             .child(div().flex_1().min_w_0().child(pane.panel.input.clone()))
             .into_any_element()
     } else {
-        row(
-            c,
-            RowSpec {
-                id: "split-empty-search".into(),
-                leading: glyph_box(Icon::Search, 13., p.text_secondary),
-                label: SEARCH_PLACEHOLDER.to_owned(),
-                detail: None,
-                secondary: true,
-                highlighted: false,
-                hover: None,
-                press: msg(SplitEmptyMsg::StartTyping),
-            },
+        crate::primitives::list::ListRow::highlight_surface(
+            "split-empty-search",
+            SEARCH_PLACEHOLDER,
+            false,
+            true,
+            p,
+            c.emit.click(msg(SplitEmptyMsg::StartTyping)),
         )
+        .debug_selector(|| "split-empty-search".into())
+        .h(px(SPLIT_ROW_HEIGHT))
+        .mx(px(space::S))
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .child(glyph_box(Icon::Search, 13., p.text_secondary))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .truncate()
+                .text_size(px(crate::primitives::tokens::type_size::body()))
+                .text_color(p.text_secondary)
+                .child(SEARCH_PLACEHOLDER),
+        )
+        .into_any_element()
     };
     let list: Vec<AnyElement> = if typed {
         items
@@ -699,12 +676,11 @@ pub fn split_empty_state(
                     c,
                     RowSpec {
                         id: SharedString::from(format!("split-empty-item-{i}")),
-                        leading: crate::omnibox::view::suggestion_icon(c, s, p.icon),
+                        leading: crate::omnibox::view::suggestion_icon(c, s, p.text_secondary),
                         label,
                         detail,
-                        secondary: false,
                         highlighted: i == picked,
-                        hover: Some(msg(SplitEmptyMsg::HoverItem(s.key()))),
+                        hover: msg(SplitEmptyMsg::HoverItem(s.key())),
                         press: msg(SplitEmptyMsg::PickItem(i)),
                     },
                 )
@@ -721,12 +697,11 @@ pub fn split_empty_state(
                     c,
                     RowSpec {
                         id: SharedString::from(format!("split-empty-tab-{}", t.id)),
-                        leading: render_favicon(&c.favicon(t), 16., p),
+                        leading: render_favicon(&c.favicon(t), suggestion::ROW_ICON_BOX, p),
                         label,
                         detail,
-                        secondary: false,
                         highlighted: selected.as_ref() == Some(&t.id),
-                        hover: Some(msg(SplitEmptyMsg::HoverTab(t.id.clone()))),
+                        hover: msg(SplitEmptyMsg::HoverTab(t.id.clone())),
                         press: msg(SplitEmptyMsg::PickTab(t.id.clone())),
                     },
                 )
