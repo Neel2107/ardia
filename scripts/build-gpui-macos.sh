@@ -563,6 +563,13 @@ wait_or_prepare() {
 
 if [[ $skip_build -eq 0 ]]; then
   say "building ardia-app ($profile${rust_target:+, $rust_target})"
+  . "$repo/scripts/lib/cargo-path.sh"
+  ardia_cargo_on_path cargo rustup
+  if [[ $dry -eq 0 ]] && command -v rustup >/dev/null; then
+    ardia_use_rustup_toolchain "$repo" || fail "rustup couldn't name the cargo of the toolchain rust-toolchain.toml pins"
+  elif [[ $dry -eq 0 && -n "$rust_target" ]]; then
+    fail "rustup is required to add $rust_target and build with the toolchain rust-toolchain.toml pins (https://rustup.rs)"
+  fi
   if [[ -n "$rust_target" ]] && command -v rustup >/dev/null; then
     installed_targets="$(cd "$repo" && rustup target list --installed 2>/dev/null || true)"
     if [[ $dry -eq 1 ]] || ! grep -qx "$rust_target" <<<"$installed_targets"; then
@@ -643,7 +650,9 @@ fi
 staging="$staging_root/Ardia.app"
 contents="$staging/Contents"
 run mkdir -p "$contents/MacOS" "$contents/Frameworks" "$contents/Resources"
-run cp "$binary" "$contents/MacOS/ardia"
+if [[ $dry -eq 1 ]] || ! cp -c "$binary" "$contents/MacOS/ardia" 2>/dev/null; then
+  run cp "$binary" "$contents/MacOS/ardia"
+fi
 for shim in libardia_translate.dylib libardia_popovers.dylib; do
   shim_dylib="$(dirname "$binary")/$shim"
   if [[ -f "$shim_dylib" ]]; then

@@ -1771,6 +1771,7 @@ fn pages(
             let look = look.ink();
             Chrome {
                 drag_source: Default::default(),
+                memo: Default::default(),
                 sections,
                 active: page_active(c, &profile),
                 look,
@@ -1923,6 +1924,7 @@ fn pages(
                 let ink = look.ink();
                 let chrome = Chrome {
                     drag_source: Default::default(),
+                    memo: Default::default(),
                     sections: &sections,
                     active: page_active(c, &profile),
                     look: ink,
@@ -2122,6 +2124,7 @@ pub fn docked_sidebar(c: &Chrome, window: &Window, rect: Rect) -> AnyElement {
         .debug_selector(|| "sidebar".into())
         .place_at(rect)
         .on_drop(drag::sidebar_link_drop(c))
+        .on_drop(drag::sidebar_file_drop(c))
         .child(sidebar_body(c, window))
         .into_any_element()
 }
@@ -2164,6 +2167,7 @@ pub fn floating_sidebar(
     .on_hover(move |hovered, window, cx| emit.send(Msg::PeekHover(*hovered), window, cx))
     .on_drop::<crate::bookmarks_bar::BarDrag>(crate::bookmarks_bar::drop_on_floating_sidebar(c))
     .on_drop(drag::sidebar_link_drop(c))
+    .on_drop(drag::sidebar_file_drop(c))
     .children(window_controls)
     .into_any_element()
 }

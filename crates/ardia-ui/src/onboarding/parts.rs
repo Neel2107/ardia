@@ -35,7 +35,7 @@ pub const TILE_WIDTH: f32 = (CONTENT_WIDTH - TILE_GAP * (TILE_COLUMNS - 1.0)) / 
 
 pub const SECTION_SCROLL_SETTLE_MS: u64 = 600;
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Ink {
     pub p: crate::look::Palette,
     choice: ChoiceMaterial,

@@ -11,10 +11,15 @@ export const SOURCES = ".warm-main-sources.json";
 export const RELOCATED = ".warm-main-relocated.json";
 export const LAUNCHD_LABEL = "com.ardia.warm-main";
 export const DEFAULT_INTERVAL_SECONDS = 1800;
+export const DEFAULT_MIN_FREE_GIB = 35;
+const GIB = 1024 ** 3;
 const META_VERSION = 1;
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const WARM_MAIN_SCRIPT = path.join(here, "warm-main");
+const CARGO_PATH_LIB = path.join(here, "..", "lib", "cargo-path.sh");
+const RUNTIME_SHADERS_LIB = path.join(here, "..", "lib", "runtime-shaders.sh");
+const SYSTEM_PATH = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"];
 
 export class UsageError extends Error {
   constructor(message) {
@@ -30,17 +35,38 @@ export function warmPaths(env = process.env, home = os.homedir()) {
   return { root, app, appSha: `${app}.sha`, worktree, log: path.join(path.dirname(app), "warm-main.log") };
 }
 
-export function profileCommands(profile, { appOut } = {}) {
+export function profileCommands(profile, { appOut, runtimeShaders = false, shaderFlags = [] } = {}) {
   const slot = ["scripts/agent/locked", "cargo", "--wait", "3600", "--"];
   if (profile === "test") {
     return [
-      [...slot, "cargo", "test", "--locked", "--workspace", "--no-run"],
-      [...slot, "cargo", "clippy", "--locked", "--workspace", "--all-targets", "--no-deps"],
+      [...slot, "cargo", "test", "--locked", "--workspace", ...shaderFlags, "--no-run"],
+      [...slot, "cargo", "clippy", "--locked", "--workspace", ...shaderFlags, "--all-targets", "--no-deps"],
     ];
   }
-  if (profile === "release") return [["scripts/build-gpui-macos.sh", "--release", "--out", appOut]];
-  if (profile === "kani") return [[...slot, "cargo", "kani", "--workspace", "--only-codegen"]];
+  if (profile === "release") return [["scripts/build-gpui-macos.sh", "--release", ...(runtimeShaders ? ["--runtime-shaders"] : []), "--out", appOut]];
+  if (profile === "kani") return [[...slot, "cargo", "kani", "--workspace", ...shaderFlags, "--only-codegen"]];
   throw new UsageError(`unknown profile ${profile}; use ${PROFILES.join(", ")}`);
+}
+
+export function cargoDirs(env = process.env) {
+  const result = spawnSync("/bin/bash", ["-c", '. "$1" && cargo_dirs', "bash", CARGO_PATH_LIB], { env, encoding: "utf8" });
+  return result.status === 0 ? result.stdout.split("\n").filter(Boolean) : [];
+}
+
+export function withCargoPath(env = process.env) {
+  const result = spawnSync("/bin/bash", ["-c", '. "$1" && ardia_cargo_on_path && printf %s "$PATH"', "bash", CARGO_PATH_LIB], { env, encoding: "utf8" });
+  return result.status === 0 && result.stdout && result.stdout !== env.PATH ? { ...env, PATH: result.stdout } : env;
+}
+
+export function runtimeShadersNeeded({ env = process.env } = {}) {
+  const result = spawnSync("/bin/bash", ["-c", '. "$1" && runtime_shaders_needed', "bash", RUNTIME_SHADERS_LIB], { env, encoding: "utf8" });
+  return result.status === 0;
+}
+
+export function runtimeShaderFlags({ cwd, env = process.env }) {
+  const result = spawnSync("/bin/bash", ["-c", '. "$1" && runtime_shader_features --workspace', "bash", RUNTIME_SHADERS_LIB], { cwd, env, encoding: "utf8" });
+  if (result.status !== 0) throw new Error(`cargo metadata failed in ${cwd}, so the workspace's runtime_shaders features are unknown: ${(result.stderr || "").trim()}`);
+  return result.stdout.trim().split(/\s+/).filter(Boolean);
 }
 
 function lstatOrNull(file) {
@@ -449,6 +475,57 @@ function swapInto(staging, final) {
   fs.rmSync(old, { recursive: true, force: true });
 }
 
+export function parseMinFreeGiB(value, source) {
+  const text = String(value).trim();
+  const number = Number(text);
+  if (text === "" || !Number.isFinite(number) || number < 0) throw new UsageError(`${source} takes a number of GiB, 0 or more (0 turns the disk check off), not ${JSON.stringify(String(value))}`);
+  return number;
+}
+
+export function minFreeGiBFrom(env = process.env, override = null) {
+  if (override !== null && override !== undefined) return parseMinFreeGiB(override, "--min-free-gb");
+  if (env.ARDIA_WARM_MIN_FREE_GB !== undefined && env.ARDIA_WARM_MIN_FREE_GB !== "") return parseMinFreeGiB(env.ARDIA_WARM_MIN_FREE_GB, "ARDIA_WARM_MIN_FREE_GB");
+  return DEFAULT_MIN_FREE_GIB;
+}
+
+export function freeBytesOn(dir) {
+  const stats = fs.statfsSync(nearestExisting(dir));
+  return Number(stats.bavail) * Number(stats.bsize);
+}
+
+export function processAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error.code === "EPERM";
+  }
+}
+
+const ORPHAN_PATTERNS = [/^\.(?:test|release|kani)\.building-(\d+)$/, /^\.app-(\d+)$/, /^(?:test|release|kani)\.old-(\d+)-[0-9a-f]+$/];
+
+export function reapOrphans({ root, alive = processAlive, self = process.pid, log = console.log }) {
+  let names = [];
+  try {
+    names = fs.readdirSync(root);
+  } catch {
+    return [];
+  }
+  const reaped = [];
+  for (const name of names) {
+    const pid = ORPHAN_PATTERNS.map((pattern) => name.match(pattern)).find(Boolean)?.slice(1).find(Boolean);
+    if (!pid || Number(pid) === self || alive(Number(pid))) continue;
+    fs.rmSync(path.join(root, name), { recursive: true, force: true });
+    reaped.push(name);
+  }
+  if (reaped.length) log(`warm-main: removed ${reaped.length} leftover build folder(s) of dead syncs from ${root}: ${reaped.join(", ")}`);
+  return reaped;
+}
+
+function formatGiB(bytes) {
+  return (bytes / GIB).toFixed(1);
+}
+
 function defaultRun(command, { cwd, env }) {
   const result = spawnSync(command[0], command.slice(1), { cwd, env, stdio: "inherit" });
   if (result.error) throw new Error(`${command.join(" ")} didn't start: ${result.error.message}`);
@@ -495,35 +572,57 @@ export function syncWarm({
   commandsFor = profileCommands,
   run = defaultRun,
   available = defaultAvailable,
+  shadersNeeded = runtimeShadersNeeded,
+  shaderFlagsFor = runtimeShaderFlags,
   clone = cloneTree,
   rename = fs.renameSync,
   now = () => Date.now(),
   log = console.log,
+  minFreeGiB = null,
+  freeBytes = freeBytesOn,
+  alive = processAlive,
 }) {
   const paths = warmPaths(env, home);
   if (!repo) throw new Error("couldn't find the main checkout to sync from");
-  if (fetch) run(["git", "-C", repo, "fetch", "--quiet", "origin", "main"], { cwd: repo, env });
+  const headroomGiB = minFreeGiBFrom(env, minFreeGiB);
+  reapOrphans({ root: paths.root, alive, log });
+  const cargoEnv = withCargoPath(env);
+  if (fetch) run(["git", "-C", repo, "fetch", "--quiet", "origin", "main"], { cwd: repo, env: cargoEnv });
   const sha = resolveSha("origin/main", { cwd: repo });
   if (!sha) throw new Error(`${repo} has no origin/main`);
+  const runtimeShaders = shadersNeeded({ env: cargoEnv });
   const wanted = app && !profiles.includes("release") ? [...profiles, "release"] : profiles;
   const done = [];
   const fresh = wanted.filter((profile) => {
     const current = readMeta(path.join(paths.root, profile));
     const appFresh = !(app && profile === "release") || appStatus({ env, home, sha }).matches;
-    return current?.sha !== sha || !appFresh;
+    return current?.sha !== sha || Boolean(current.runtimeShaders) !== runtimeShaders || !appFresh;
   });
   if (!fresh.length) {
     log(`warm-main: ${wanted.join(", ")} already match origin/main ${sha.slice(0, 12)}`);
     return { sha, built: done, upToDate: true };
   }
-  prepareWorktree({ repo, worktree: paths.worktree, sha, run });
   fs.mkdirSync(paths.root, { recursive: true });
+  const lowDisk = (profile) => {
+    if (headroomGiB <= 0) return null;
+    const free = freeBytes(paths.root);
+    if (free >= headroomGiB * GIB) return null;
+    log(`warm-main: skipping ${profile}${profile === fresh.at(-1) ? "" : " and the rest"}: ${formatGiB(free)} GiB free on the volume of ${paths.root}, below the ${headroomGiB} GiB headroom a snapshot build needs; free disk space, or set ARDIA_WARM_MIN_FREE_GB or --min-free-gb (0 turns the check off)`);
+    return { profile, freeBytes: free, minFreeGiB: headroomGiB };
+  };
+  const tooLow = lowDisk(fresh[0]);
+  if (tooLow) return { sha, built: done, upToDate: false, lowDisk: tooLow };
+  prepareWorktree({ repo, worktree: paths.worktree, sha, run });
+  const buildEnv = { ...cargoEnv, ARDIA_WARM_SEED: "0", RUSTC_WRAPPER: "", GPUI_CHECKS_HERE: "1", GPUI_CHECKS_RUNTIME_SHADERS: runtimeShaders ? "1" : "0" };
+  const shaderFlags = runtimeShaders ? shaderFlagsFor({ cwd: paths.worktree, env: buildEnv }) : [];
+  if (runtimeShaders) log(`warm-main: this Mac has no Metal compiler, so the snapshots build GPUI's shaders at run time (${shaderFlags.join(" ") || "no runtime_shaders feature"})`);
   for (const profile of fresh) {
-    const buildEnv = { ...env, ARDIA_WARM_SEED: "0", RUSTC_WRAPPER: "", GPUI_CHECKS_HERE: "1" };
     if (!available(profile, { cwd: paths.worktree, env: buildEnv })) {
       log(`warm-main: skipping ${profile}: its toolchain isn't installed`);
       continue;
     }
+    const short = lowDisk(profile);
+    if (short) return { sha, built: done, upToDate: false, lowDisk: short };
     const final = path.join(paths.root, profile);
     const staging = path.join(paths.root, `.${profile}.building-${process.pid}`);
     fs.rmSync(staging, { recursive: true, force: true });
@@ -536,14 +635,14 @@ export function syncWarm({
     const appOut = path.join(paths.root, `.app-${process.pid}`);
     const startedMs = now();
     try {
-      for (const command of commandsFor(profile, { appOut })) {
+      for (const command of commandsFor(profile, { appOut, runtimeShaders, shaderFlags })) {
         log(`warm-main: ${profile}: ${command.join(" ")}`);
         run(command, { cwd: paths.worktree, env: { ...buildEnv, CARGO_TARGET_DIR: staging } });
       }
       const builtAtMs = now();
       writeMetaFiles(
         staging,
-        { version: META_VERSION, profile, sha, startedAtMs: startedMs, builtAtMs },
+        { version: META_VERSION, profile, sha, runtimeShaders, startedAtMs: startedMs, builtAtMs },
         recordSources(paths.worktree),
         relocatedSources({ target: staging, worktree: paths.worktree }),
       );
@@ -651,7 +750,7 @@ export function installLaunchd({
     log(`warm-main: removed ${plistPath}`);
     return { plistPath, removed: true };
   }
-  const searchPath = [path.join(home, ".cargo", "bin"), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"].join(":");
+  const searchPath = [...new Set([...cargoDirs({ ...env, HOME: env.HOME ?? home }), path.join(home, ".cargo", "bin"), ...SYSTEM_PATH])].join(":");
   const environment = { ARDIA_WARM_ROOT: paths.root, ARDIA_WARM_MAIN_APP: paths.app, ARDIA_WARM_WORKTREE: paths.worktree };
   const plist = launchdPlist({ ...launchdScript(script), interval, log: paths.log, profiles, app, path: searchPath, environment });
   if (dryRun) return { plistPath, plist, dryRun: true };
@@ -666,7 +765,7 @@ export function installLaunchd({
 }
 
 export function parseArgs(argv) {
-  const options = { command: null, profile: "test", profiles: ["test"], app: false, json: false, quiet: false, align: true, dryRun: false, interval: DEFAULT_INTERVAL_SECONDS, fetch: true };
+  const options = { command: null, profile: "test", profiles: ["test"], app: false, json: false, quiet: false, align: true, dryRun: false, interval: DEFAULT_INTERVAL_SECONDS, fetch: true, minFreeGiB: null };
   const setCommand = (command) => {
     if (options.command && options.command !== command) throw new UsageError(`--${options.command} and --${command} don't go together`);
     options.command = command;
@@ -693,6 +792,7 @@ export function parseArgs(argv) {
     else if (flag === "--worktree") options.worktree = value();
     else if (flag === "--sha") options.sha = value();
     else if (flag === "--interval") options.interval = Number(value());
+    else if (flag === "--min-free-gb") options.minFreeGiB = parseMinFreeGiB(value(), "--min-free-gb");
     else if (flag === "--app") options.app = true;
     else if (flag === "--no-fetch") options.fetch = false;
     else if (flag === "--no-align") options.align = false;

@@ -28,15 +28,35 @@ use objc2_web_kit::{
     WKWebpagePreferences, WKWebsiteDataStore, WKWindowFeatures,
 };
 
+use super::first_load::{
+    FirstLoad, FirstLoadOutcome, FirstLoadSlot, FirstLoadTarget, SavedHistory, begin_first_load,
+};
 use super::{
     Disposition, Evaluated, FIND_MAX_COUNT, FRAUD_WARNINGS, HIDE_PASSKEYS, PAGE_SCRIPT, PageNote,
-    PageSpec, PageTheme, PaintMark, Pictured, Rgba, application_name, clear_types, count_script,
-    default_zoom, disposition, evaluate_body, hex_color, host_of, is_fullscreen_window_class,
+    PageSpec, PageTheme, Pictured, Rgba, application_name, clear_types, count_script, default_zoom,
+    disposition, evaluate_body, hex_color, host_of, is_fullscreen_window_class,
     is_plain_escape_key, is_web_scheme, normalized_scope, opening_zoom, page_message,
     popup_blocked, private_base, safari_version, store_identifier, swallows_paused_video_click,
     uuid_string,
 };
 use crate::{WebKitEvent, WebKitNavigation, WebKitSink, next_zoom};
+
+#[path = "../paint.rs"]
+mod paint;
+use paint::PaintMark;
+
+pub(super) mod presentation {
+    pub use super::paint::PaintMark;
+    pub use super::{
+        DIALOG_FIELD_TAG, DIALOG_FIRST_BUTTON, any_web, current_url, drain_on_exit,
+        hold_worker_window, owner_of, page_frame, page_under_press, set_host_zoom, show_unpainted,
+        store_for, web_of,
+    };
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub use super::{
+        has_external_grant_for_test, has_pending_external_for_test, seed_external_ask_for_test,
+    };
+}
 
 mod commands;
 mod configuration;
@@ -95,6 +115,7 @@ pub struct Ivars {
     reported_theme: RefCell<Option<String>>,
     sampled_tint_counted: Cell<bool>,
     error_document: Cell<bool>,
+    first_load: FirstLoadSlot,
 }
 
 type DecisionHandler = RcBlock<dyn Fn(WKNavigationActionPolicy, NonNull<WKWebpagePreferences>)>;
@@ -149,6 +170,7 @@ impl Ivars {
             reported_theme: RefCell::new(None),
             sampled_tint_counted: Cell::new(false),
             error_document: Cell::new(false),
+            first_load: FirstLoadSlot::default(),
         }
     }
 }

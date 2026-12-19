@@ -1,5 +1,3 @@
-#[cfg(any(test, target_os = "macos"))]
-mod dispatch;
 pub mod strokes;
 
 #[cfg_attr(target_os = "macos", path = "mouse_gestures/mac.rs")]
@@ -121,7 +119,7 @@ struct Tracking {
 #[derive(Debug, Default)]
 pub struct Tracker {
     tracking: Option<Tracking>,
-    replays: Vec<(Kind, f64)>,
+    replays: ardia_engine::recent::Ring<(Kind, f64), 2>,
     outcome: Outcome,
 }
 
@@ -154,9 +152,9 @@ impl Tracker {
     pub fn lets_through(&mut self, kind: Kind, timestamp: f64) -> bool {
         self.replays
             .retain(|(_, queued)| (timestamp - queued).abs() <= STALE_REPLAY_SECONDS);
-        match self.replays.first() {
+        match self.replays.front() {
             Some(&(queued, at)) if queued == kind && at == timestamp => {
-                self.replays.remove(0);
+                self.replays.pop_front();
                 true
             }
             _ => false,
@@ -225,7 +223,9 @@ impl Tracker {
         }
         if !tracking.strokes.is_gesture() {
             self.outcome = Outcome::Menu;
-            self.replays = vec![(Kind::Down, tracking.timestamp), (Kind::Up, timestamp)];
+            self.replays.clear();
+            self.replays.push((Kind::Down, tracking.timestamp));
+            self.replays.push((Kind::Up, timestamp));
             return Release::Replay;
         }
         match tracking.strokes.action() {

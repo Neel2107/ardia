@@ -2713,7 +2713,7 @@ impl AppCoordinator {
             let applied = page.applied.get_or_insert_default();
             if fresh {
                 applied.zoom = state.settings.page_zoom();
-                applied.muted = false;
+                applied.muted = ardia_state::mute::EngineMute::FRESH_PAGE;
             }
             if woke {
                 applied.asleep = false;
@@ -2825,6 +2825,7 @@ impl AppCoordinator {
     }
 
     pub(crate) fn unbind_tab(&self, tab: &TabId) {
+        crate::scroll_zoom::forget_tab(tab);
         let closed = self.store().snapshot().tab(tab.as_str()).is_none();
         let (engine_tab, share_idle) = {
             let mut bridge = self.bridge.lock();
@@ -2979,14 +2980,17 @@ impl AppCoordinator {
                     next.contents_background = Some(color);
                 }
             }
-            let silenced = ardia_state::mute::silenced(state, listed);
-            if silenced != applied.muted && engine.set_muted(engine_tab, silenced).is_ok() {
-                next.muted = silenced;
-            }
-            if (listed.zoom - applied.zoom).abs() > 1e-6
-                && engine.set_zoom(engine_tab, listed.zoom).is_ok()
+            if let Some(muted) = applied
+                .muted
+                .to_send(ardia_state::mute::silenced(state, listed))
+                && engine.set_muted(engine_tab, muted).is_ok()
             {
-                next.zoom = listed.zoom;
+                next.muted.sent(muted);
+            }
+            if let Some(zoom) = ardia_state::zoom::to_send(listed.zoom, applied.zoom)
+                && engine.set_zoom(engine_tab, zoom).is_ok()
+            {
+                next.zoom = zoom;
             }
             let pinned = listed.is_pinned();
             if pinned != applied.pinned
@@ -3029,6 +3033,10 @@ impl AppCoordinator {
     }
 
     pub(crate) fn forget_closed_window(&self, window: &WindowId) {
+        self.note_swipe_list_of(
+            window,
+            ardia_ui::window::swipe_overlay::SwipeList::Abandoned,
+        );
         crate::popup_host::forget_window(self, window);
         self.end_capture_in(window);
         crate::little_handoff::closed(window);
@@ -3128,6 +3136,7 @@ impl crate::coordinator::Bridge {
 
     pub(crate) fn bump_profile_generation(&mut self, profile: &ProfileId) -> u64 {
         self.media.autoplay.clear();
+        self.forget_page_icons(profile);
         let next = self.profile_generation(profile).wrapping_add(1);
         self.profile_generations.insert(profile.clone(), next);
         next
@@ -3159,6 +3168,7 @@ impl crate::coordinator::Bridge {
         let open = |tab: &TabId| state.tab(tab.as_str()).is_some();
         self.tab_icons.retain(|tab, _| open(tab));
         self.site.keep_tabs(open);
+        self.prompts.keep_popup_tabs(open);
         self.typed_redirects.keep_tabs(open);
         self.tab_pictures.retain_open(&open);
         self.new_tab_pages.keep_tabs(open);
@@ -8420,6 +8430,26 @@ mod tests {
     }
 
     #[test]
+    fn retained_popup_only_tabs_are_pruned() {
+        let mut bridge = crate::coordinator::Bridge::default();
+        let world = World::new(0);
+        let closed = TabId::new("tab-closed");
+        for tab in [&world.front, &closed] {
+            bridge.prompts.block_popup(
+                tab,
+                ardia_engine::BlockedPopup {
+                    id: "1".into(),
+                    url: "https://example.com/".into(),
+                    origin: "https://example.com".into(),
+                },
+            );
+        }
+        bridge.forget_closed_tabs(&world.app.store().snapshot());
+        assert_eq!(bridge.prompts.blocked_popups(&world.front).len(), 1);
+        assert!(bridge.prompts.blocked_popups(&closed).is_empty());
+    }
+
+    #[test]
     fn forget_closed_tabs_purges_icons_and_runtime_even_for_unbound_tabs() {
         let mut bridge = crate::coordinator::Bridge::default();
         let world = World::new(0);
@@ -8456,3 +8486,7 @@ mod tests {
 #[cfg(test)]
 #[path = "reconcile_mute_tests.rs"]
 mod mute_tests;
+
+#[cfg(test)]
+#[path = "reconcile_zoom_tests.rs"]
+mod zoom_tests;
