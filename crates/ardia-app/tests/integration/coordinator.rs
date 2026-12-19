@@ -1847,7 +1847,7 @@ fn video_pip_caption_menu_and_settings_share_a_live_style() {
     menu(json!({"action": "customize"}));
     assert_eq!(styles().len(), 4);
     assert!(h.effects().iter().any(|effect| matches!(effect,
-        ShellEffect::OpenSettings(Some(destination)) if destination.reveal == Some("tabs.pipCaptions")
+        ShellEffect::OpenSettings { destination: Some(destination), activate: true } if destination.reveal == Some("tabs.pipCaptions")
     )));
     menu(json!({"action": "reset"}));
     pip(false);

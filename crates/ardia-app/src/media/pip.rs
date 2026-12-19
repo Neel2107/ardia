@@ -122,7 +122,7 @@ impl AppCoordinator {
         } else {
             match fields.get("action").and_then(|v| v.as_str()) {
                 Some("customize") => {
-                    self.effect(ShellEffect::OpenSettings(
+                    self.effect(ShellEffect::open_settings(
                         SettingsDestination::from_section("captions", None),
                     ));
                     return;
