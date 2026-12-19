@@ -1779,6 +1779,64 @@ fn amount_slider(
         .into_any_element()
 }
 
+fn caption_preview(settings: &Settings, p: &Palette) -> AnyElement {
+    use crate::primitives::tokens::spacing;
+    use ardia_state::settings::{CaptionWeight, Placement};
+    use gpui::FontWeight;
+
+    let (size, line_height, _) = TextRole::Title.metrics();
+    let scale = f32::from(settings.pip_caption_size) / 100.;
+    let weight = match settings.pip_caption_weight {
+        CaptionWeight::Regular => FontWeight::NORMAL,
+        CaptionWeight::Medium => FontWeight::MEDIUM,
+        CaptionWeight::Bold => FontWeight::BOLD,
+    };
+    let lines = [
+        "The sun is rising",
+        "over the mountains",
+        "and the lake below.",
+    ];
+    div()
+        .debug_selector(|| "pip-caption-preview".into())
+        .mx(px(ROW_PAD_X))
+        .mb(px(ROW_PAD_Y))
+        .min_h(px(line_height * 6. + spacing(space::L)))
+        .rounded(px(radius::control()))
+        .bg(gpui::linear_gradient(
+            150.,
+            gpui::linear_color_stop(p.accent.blend(p.scrim.alpha(0.6)), 0.),
+            gpui::linear_color_stop(p.accent.blend(p.on_accent.opacity(0.35)), 1.),
+        ))
+        .flex()
+        .flex_col()
+        .items_center()
+        .py(px(spacing(space::L)))
+        .when(settings.pip_caption_position == Placement::Bottom, |this| {
+            this.justify_end()
+        })
+        .child(
+            div()
+                .rounded(px(radius::badge()))
+                .px(px(spacing(space::M)))
+                .py(px(spacing(space::XS)))
+                .bg(p
+                    .scrim
+                    .alpha(f32::from(settings.pip_caption_opacity) / 100.))
+                .text_color(p.on_accent)
+                .text_size(px(size * scale))
+                .line_height(px(line_height * scale))
+                .font_weight(weight)
+                .text_center()
+                .children(
+                    lines
+                        .into_iter()
+                        .take(usize::from(settings.pip_caption_lines))
+                        .map(|line| div().child(crate::i18n::text(line))),
+                ),
+        )
+        .into_any_element()
+}
+
 fn page_frame(view: &SettingsWindowView, row: &Row) -> AnyElement {
     use ardia_theme::layout::PAGE_FRAME_MAX;
     let settings = &view.state.settings;
@@ -2929,6 +2987,43 @@ fn custom_control(view: &SettingsWindowView, row: &'static Row, which: Custom) -
                 },
             )
         }
+        Custom::CaptionPreview => {
+            PushButton::new("reset-pip-captions", "Reset to Defaults", &view.look.p)
+                .on_click(view.emit.click(patch(SettingsPatch::reset_pip_captions())))
+                .into_any_element()
+        }
+        Custom::CaptionSize | Custom::CaptionOpacity => {
+            let (key, value, min, range) = if which == Custom::CaptionSize {
+                ("pipCaptionSize", settings.pip_caption_size, 75., 65.)
+            } else {
+                ("pipCaptionOpacity", settings.pip_caption_opacity, 0., 100.)
+            };
+            amount_slider(
+                view,
+                row,
+                key,
+                (f32::from(value) - min) / range,
+                format!("{value}%"),
+                None,
+                move |fraction| set(key, (min + fraction * range).round() as u8),
+            )
+        }
+        Custom::CaptionLines => {
+            let emit = view.emit.clone();
+            Segmented::new(
+                "choice:pipCaptionLines",
+                usize::from(settings.pip_caption_lines - 1),
+                &view.look.p,
+            )
+            .label(row.title)
+            .option("1", None)
+            .option("2", None)
+            .option("3", None)
+            .on_select(move |index, window, cx| {
+                emit.send(set("pipCaptionLines", index + 1), window, cx);
+            })
+            .into_any_element()
+        }
         Custom::GlassTint => glass_tint(view, row),
         Custom::HighContrast => {
             let on = settings.high_contrast_text(crate::look::system_increase_contrast());
@@ -3315,6 +3410,16 @@ fn inline_row(view: &SettingsWindowView, row: &'static Row) -> AnyElement {
         Control::Custom(Custom::Buttons) => {
             row_shell(view, row, Some(buttons_checklist(view)), None, None)
         }
+        Control::Custom(Custom::CaptionPreview) => div()
+            .child(row_shell(
+                view,
+                row,
+                Some(custom_control(view, row, Custom::CaptionPreview)),
+                None,
+                None,
+            ))
+            .child(caption_preview(settings, &view.look.p))
+            .into_any_element(),
         Control::Custom(which) => row_shell(
             view,
             row,
