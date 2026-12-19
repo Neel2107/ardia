@@ -138,10 +138,10 @@ z3 crates/ardia-ui/tests/suggestion_layout.smt2
 z3 crates/ardia-ui/tests/chrome_layout.smt2
 ```
 
-The three desktop geometry models should print one, two and four `unsat` results respectively.
+The three desktop geometry models should print one, two and five `unsat` results respectively.
 They check bounded control corners, Split View row capacity for integral label heights from 0 to
 255 points, query and result columns after snapping, Downloads pointer clearance, the bookmark
-overflow gap, horizontal dock placement and Page Unresponsive action placement in panes at least
+overflow gap, horizontal dock placement, sidebar and page corner alignment, and Page Unresponsive action placement in panes at least
 42 logical points tall before pixel rounding. Keep the model dimensions in sync with the Rust helpers.
 Run the corresponding GPUI tests when changing rendering, focus or input behavior. These models
 do not verify the renderer.

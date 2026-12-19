@@ -78,3 +78,22 @@
 (assert (or (< viewport 0) (< top 0) (< action-top top)
             (> (+ action-top action-height) pane-height)))
 (check-sat)
+(reset)
+
+(set-logic QF_LRA)
+(declare-const frame Real)
+(declare-const outer Real)
+(declare-const extent Real)
+(declare-const trailing Bool)
+(assert (and (>= frame 0) (>= outer 0) (> extent (* 2 (+ outer frame 1)))))
+(define-fun gap () Real (ite (< frame 1) 1 frame))
+(define-fun page-radius () Real (ite (or (= frame 0) (< outer frame)) 0 (- outer frame)))
+(define-fun peek-radius () Real
+  (ite (= gap frame) page-radius (ite (< (- outer gap) 8) 8 (- outer gap))))
+(define-fun tangent ((inset Real) (radius Real)) Real
+  (ite trailing (- extent inset radius) (+ inset radius)))
+(assert (or
+  (and (>= frame 1)
+       (distinct (tangent frame page-radius) (tangent gap peek-radius)))
+  (and (< frame 1) (or (< peek-radius 8) (< gap 1)))))
+(check-sat)
