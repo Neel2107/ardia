@@ -377,8 +377,13 @@ static void CheckVideoCaptions() {
   ardia_pip::SetCaptionPreferences(style);
   [overlay layoutSubtreeIfNeeded];
   Expect(NSMaxY(label.frame) <= 42 && NSMinY(label.frame) >= 0, "large text clears controls in compact PiP");
+  timeline.hidden = YES;
+  [overlay layoutSubtreeIfNeeded];
+  Expect(NSMaxY(label.frame) <= 42 && NSMinY(label.frame) >= 0 && label.maximumNumberOfLines < 3,
+         "live captions avoid the play button even without a seek bar");
   showControls(NO);
   Expect(label.maximumNumberOfLines == 3 && NSMaxY(label.frame) >= 120, "hidden controls restore all three lines");
+  timeline.hidden = NO;
   ardia_pip::SetCaptionPreferences(defaults);
   NSString *clear = [cue stringByReplacingOccurrencesOfString:@"Hello" withString:@""];
   [source receiveCaptions:clear frame:@"" main:YES];

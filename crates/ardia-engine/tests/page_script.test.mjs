@@ -1310,6 +1310,27 @@ test("PiP captions wait for the actual video, follow showing cues and detach on 
   assert.equal(reports().at(-1).text, "");
 });
 
+test("PiP caption handoff clears the previous video and follows only the new video's cues", () => {
+  const { env, target, tracks, video, command, reports } = captionPage();
+  const first = target({ kind: "subtitles", mode: "showing", activeCues: [{ text: "First" }] });
+  tracks.items.push(first);
+  env.document.pictureInPictureElement = video;
+  command("watch", "same");
+  env.document.pictureInPictureElement = null;
+  video.dispatchEvent({ type: "leavepictureinpicture" });
+  const second = target({ kind: "captions", mode: "showing", activeCues: [{ text: "Second" }] });
+  const replacement = target({ tagName: "VIDEO", textTracks: target({ [Symbol.iterator]: () => [second].values() }) });
+  env.document.pictureInPictureElement = replacement;
+  env.dispatchAlong([env.sandbox, env.document, replacement], mediaEvent("enterpictureinpicture", replacement));
+  first.dispatchEvent({ type: "cuechange" });
+  second.activeCues = [{ text: "Next" }];
+  second.dispatchEvent({ type: "cuechange" });
+  command("stop", "same");
+  env.document.pictureInPictureElement = video;
+  env.dispatchAlong([env.sandbox, env.document, video], mediaEvent("enterpictureinpicture", video));
+  assert.deepEqual(reports().map((m) => m.text), ["First", "", "Second", "Next"]);
+});
+
 test("YouTube PiP follows replacement lines in the video player, CC state and native cue priority", () => {
   let observer;
   class MutationObserver {

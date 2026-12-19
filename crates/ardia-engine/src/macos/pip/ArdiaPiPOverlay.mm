@@ -121,14 +121,15 @@ static char kTimelineVisibility;
     NSInteger lines = [style[@"lines"] integerValue];
     CGFloat padX = round(fontSize * 0.65);
     CGFloat padY = round(fontSize * 0.2);
-    BOOL visible = !_timeline || (!_timeline.hidden && _controls.alphaValue > 0);
+    BOOL controlsVisible = !_controls || _controls.alphaValue > 0;
+    BOOL seekBarVisible = controlsVisible && !_timeline.hidden;
     CGFloat raisedInset = MAX(23, round(size.height * 0.13));
-    CGFloat bottom = visible ? raisedInset : MAX(6, round(size.height * 0.04));
+    CGFloat bottom = seekBarVisible ? raisedInset : MAX(6, round(size.height * 0.04));
     CGFloat line = ceil(_caption.font.ascender - _caption.font.descender + _caption.font.leading);
     CGFloat clearance = size.height / 2 - 23;
     BOOL compact = clearance - raisedInset < lines * line + 2 * padY;
-    BOOL atTop = [style[@"position"] isEqual:@"top"] || (visible && compact);
-    if (visible && atTop) lines = MIN(lines, MAX(1, floor((clearance - 2 * padY) / line)));
+    BOOL atTop = [style[@"position"] isEqual:@"top"] || (controlsVisible && compact);
+    if (controlsVisible && atTop) lines = MIN(lines, MAX(1, floor((clearance - 2 * padY) / line)));
     _caption.maximumNumberOfLines = lines;
     CGFloat inset = padX + (compact ? kButtonSize + kButtonMargin + 6 : MAX(66, ceil(size.width * 0.17)));
     CGFloat width = MAX(1, size.width - 2 * inset);
@@ -140,7 +141,7 @@ static char kTimelineVisibility;
     NSRect backdrop = NSMakeRect(floor((size.width - backdropWidth) / 2), top, backdropWidth, height + 2 * padY);
     if (compact || atTop || !_handle.hidden) {
       [self.layer removeAnimationForKey:@"captionSlide"];
-    } else if (_seekBarVisible != visible && !NSIsEmptyRect(_captionBackdrop) &&
+    } else if (_seekBarVisible != seekBarVisible && !NSIsEmptyRect(_captionBackdrop) &&
                !NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion) {
       CALayer *layer = self.layer;
       CGFloat oldY = [layer convertPoint:NSMakePoint(0, NSMaxY(_captionBackdrop)) toLayer:layer.superlayer].y;
@@ -152,7 +153,7 @@ static char kTimelineVisibility;
       slide.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
       [layer addAnimation:slide forKey:@"captionSlide"];
     }
-    _seekBarVisible = visible;
+    _seekBarVisible = seekBarVisible;
     if (!NSEqualRects(_captionBackdrop, backdrop)) {
       _captionBackdrop = backdrop;
       self.needsDisplay = YES;

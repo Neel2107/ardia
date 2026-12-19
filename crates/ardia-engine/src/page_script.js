@@ -684,23 +684,30 @@
   const watchPictureInPictureCaptions = (session) => {
     if (typeof session !== "string" || !session) return;
     captionWatch?.stop();
-    let video, observer, previous;
+    let video, observer, player, previous;
     const tracks = new Set();
     const events = ["addtrack", "removetrack", "change"];
+    const detach = () => {
+      if (!video) return;
+      video.removeEventListener("leavepictureinpicture", detach);
+      for (const event of events) video.textTracks.removeEventListener(event, sync);
+      for (const track of tracks) track.removeEventListener("cuechange", update);
+      tracks.clear();
+      observer?.disconnect();
+      video = observer = player = null;
+      if (captionWatch === watch && previous) send("pipCaptions", { session, text: "" });
+      previous = "";
+    };
     const stop = () => {
       document.removeEventListener("enterpictureinpicture", attach, true);
       window.removeEventListener("pagehide", stop, true);
-      video?.removeEventListener("leavepictureinpicture", stop);
-      for (const event of events) video?.textTracks.removeEventListener(event, sync);
-      for (const track of tracks) track.removeEventListener("cuechange", update);
-      observer?.disconnect();
       captionWatch = null;
+      detach();
     };
     const watch = { session, stop };
-    let player;
     const update = guard(() => {
-      if (captionWatch !== watch) return;
-      if (pictureInPictureMedia(document) !== video) return stop();
+      if (captionWatch !== watch || !video) return;
+      if (pictureInPictureMedia(document) !== video) return attach();
       let text = "";
       const append = (line, separator = "\n") => {
         line = line?.trim();
@@ -736,10 +743,11 @@
     });
     const attach = guard(() => {
       const target = pictureInPictureMedia(document);
+      if (target === video) return;
+      detach();
       if (target?.tagName !== "VIDEO") return;
-      document.removeEventListener("enterpictureinpicture", attach, true);
       video = target;
-      video.addEventListener("leavepictureinpicture", stop);
+      video.addEventListener("leavepictureinpicture", detach);
       for (const event of events) video.textTracks.addEventListener(event, sync);
       if (/(^|\.)youtube(-nocookie)?\.com$/i.test(location.hostname)) {
         player = video.closest("#movie_player, #shorts-player, .html5-video-player");
