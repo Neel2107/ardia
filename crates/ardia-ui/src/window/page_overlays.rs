@@ -19,12 +19,12 @@ use crate::msg::{Emit, Msg};
 use crate::pages::links::{OpenMode, open_mode_for, open_url};
 use crate::primitives::a11y::{Accessible, Role};
 use crate::primitives::controls::{
-    ButtonKind, MenuRow, PillButton, PushButton, popover, separator, tooltip,
+    ButtonKind, MenuRow, PUSH_HEIGHT, PillButton, PushButton, popover, separator, tooltip,
 };
 use crate::primitives::favicon::{favicon_of, render_favicon};
 use crate::primitives::icons::{Icon, icon};
 use crate::primitives::sheets::{Dialog, dialog_actions, dialog_title};
-use crate::primitives::tokens::{SheetSize, capsule};
+use crate::primitives::tokens::{SheetSize, capsule, line_height, spacing};
 use crate::scale::px;
 use crate::window::agent_mark::agent_mark;
 use crate::window::chrome::Chrome;
@@ -1618,6 +1618,9 @@ fn unresponsive_dialog(c: &Chrome, page: Rect, tab: &TabId) -> AnyElement {
             exit,
         })
     };
+    let message = line_height::title() + spacing(space::S) + 2. * line_height::PROSE_SMALL;
+    let available = page.h - PUSH_HEIGHT - message - space::XXS;
+    let pad = (available / 3.).clamp(space::XS, spacing(space::XXL));
     let dialog = Dialog::new(
         SharedString::from(format!("unresponsive:{tab}")),
         SheetSize::Xs,
@@ -1625,31 +1628,43 @@ fn unresponsive_dialog(c: &Chrome, page: Rect, tab: &TabId) -> AnyElement {
     )
     .selector("unresponsive-surface")
     .max_width(page.w.max(0.0))
+    .max_height(gpui::relative(1.).into())
+    .pad(pad)
     .backdrop_closes(false)
     .on_dismiss(c.emit.dismiss(answer(false)))
     .on_submit(c.emit.dismiss(answer(false)))
-    .child(dialog_title(
-        "Page Unresponsive",
-        Some("You can wait for it to become responsive or exit the page.".into()),
-        None,
-        p,
-    ))
-    .child(dialog_actions(
-        None,
-        None,
-        [
-            PushButton::new("unresponsive-exit", "Exit Page", p)
-                .selector("unresponsive-exit")
-                .on_click(c.emit.click(answer(true)))
-                .into_any_element(),
-            PushButton::new("unresponsive-wait", "Wait", p)
-                .selector("unresponsive-wait")
-                .kind(ButtonKind::Primary)
-                .on_click(c.emit.click(answer(false)))
-                .into_any_element(),
-        ],
-        p,
-    ));
+    .child(
+        div()
+            .id("unresponsive-message")
+            .min_h_0()
+            .overflow_y_scroll()
+            .child(dialog_title(
+                "Page Unresponsive",
+                Some("You can wait for it to become responsive or exit the page.".into()),
+                None,
+                p,
+            )),
+    )
+    .child(
+        dialog_actions(
+            None,
+            None,
+            [
+                PushButton::new("unresponsive-exit", "Exit Page", p)
+                    .selector("unresponsive-exit")
+                    .on_click(c.emit.click(answer(true)))
+                    .into_any_element(),
+                PushButton::new("unresponsive-wait", "Wait", p)
+                    .selector("unresponsive-wait")
+                    .kind(ButtonKind::Primary)
+                    .on_click(c.emit.click(answer(false)))
+                    .into_any_element(),
+            ],
+            p,
+        )
+        .flex_none()
+        .mt(px(pad.min(spacing(space::XL)))),
+    );
     div()
         .id("unresponsive")
         .debug_selector(|| "page-unresponsive".into())
@@ -1956,6 +1971,59 @@ pub fn tab_swipe_handler(
 mod tests {
     use super::*;
     use ardia_state::model::EffectiveLayout;
+
+    #[gpui::test]
+    fn unresponsive_actions_stay_inside_short_vertical_panes(cx: &mut gpui::TestAppContext) {
+        use crate::mock::HostCall;
+        use crate::tests::support::{Browser, SteppedClock, setting};
+        use ardia_state::model::Orientation;
+
+        let _clock = SteppedClock::start();
+        for (count, scale) in [(3, 1.0), (2, 1.25), (3, 1.5)] {
+            let browser = Browser::open(cx);
+            setting(&browser, cx, "interfaceScale", scale);
+            browser.visual(cx).simulate_resize(gpui::size(
+                gpui::px(900.),
+                gpui::px(crate::window::MIN_HEIGHT),
+            ));
+            let mut tabs = vec![browser.active()];
+            for i in 1..count {
+                tabs.push(browser.new_tab(cx, &format!("https://pane-{i}.example/")));
+            }
+            let tab = tabs.last().unwrap().clone();
+            browser.split_tabs(cx, tabs, Orientation::Vertical);
+            browser.activate_tab(cx, &tab);
+            browser.settle_split_motion(cx);
+            browser.host.set_page_overlay(
+                tab.clone(),
+                PageOverlay {
+                    unresponsive: true,
+                    ..Default::default()
+                },
+            );
+            browser.redraw(cx);
+            let page = browser.drawn(cx, "page-unresponsive");
+            assert!(page.size.height < gpui::px(220.));
+            for selector in [
+                "unresponsive-exit",
+                "unresponsive-wait",
+                "unresponsive-surface",
+            ] {
+                let bounds = browser.drawn(cx, selector);
+                assert_eq!(
+                    bounds.intersect(&page),
+                    bounds,
+                    "{selector} in {page:?} at {scale}"
+                );
+            }
+            for (selector, exit) in [("unresponsive-wait", false), ("unresponsive-exit", true)] {
+                browser.click(cx, selector);
+                assert!(browser.host.take_calls().into_iter().any(|call|
+                    matches!(call, HostCall::ResolveUnresponsive(owner, answer) if owner == tab && answer == exit)
+                ));
+            }
+        }
+    }
 
     #[gpui::test]
     fn unresponsive_keys_wait_and_only_exit_click_exits(cx: &mut gpui::TestAppContext) {
