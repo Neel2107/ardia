@@ -7,7 +7,7 @@ use gpui::{
 
 use crate::look::Look;
 use crate::primitives::a11y::Role;
-use crate::primitives::controls::flow_buttons::ChoiceMaterial;
+use crate::primitives::controls::flow_buttons::{ChoiceMaterial, Colors};
 use crate::primitives::controls::{
     Badge, BadgeTone, Checkbox, ChoiceCard, RadioLook, level_shadow, radio,
 };
@@ -45,7 +45,7 @@ pub struct Ink {
     pub row: Hsla,
     pub row_border: Hsla,
     pub row_subtitle: Hsla,
-    pub actions: crate::primitives::controls::flow_buttons::Colors,
+    pub actions: Colors,
     pub icon_container: Hsla,
     pub tile: Hsla,
     pub tile_border: Hsla,
@@ -70,21 +70,20 @@ impl Ink {
     pub fn of(look: &Look) -> Ink {
         let roles = &look.theme.roles;
         let dark = look.dark;
-        let p = &look.p;
-        let choice = ChoiceMaterial::over_backdrop(look);
+        let actions = Colors::over_backdrop(dark, look.glass);
+        let p = actions.control_palette(&look.p);
+        let choice = ChoiceMaterial::over_backdrop(look, &p);
         Ink {
-            p: *p,
+            p,
             choice,
             dark,
-            actions: crate::primitives::controls::flow_buttons::Colors::over_backdrop(
-                dark, look.glass,
-            ),
+            actions,
             title: p.text,
             subtitle: p.text_secondary,
             row: p.group_fill,
             row_border: p.group_stroke,
             row_subtitle: p.text_secondary,
-            icon_container: p.control,
+            icon_container: look.p.control,
             tile: choice.ink.rest,
             tile_border: choice.ink.edge,
             progress_track: p.progress_track,
@@ -481,4 +480,40 @@ pub fn round_badge(ink: &Ink) -> gpui::Div {
 
 pub fn editor_face(el: gpui::Stateful<gpui::Div>, ink: &Ink) -> gpui::Stateful<gpui::Div> {
     ChoiceCard::large_face(el, &ink.choice, false, true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn backdrop_choices_and_sliders_use_the_neutral_ring_in_both_appearances() {
+        let state = crate::mock::fresh_state();
+        for appearance in [gpui::WindowAppearance::Dark, gpui::WindowAppearance::Light] {
+            let mut look = Look::new(&state, "missing", appearance);
+            let neutral = look.p.ring_radio_on;
+            assert_ne!(neutral, look.p.form_accent);
+            for glass in [false, true] {
+                look.glass = glass;
+                for contrast in [false, true] {
+                    look.high_contrast = contrast;
+                    let ink = Ink::of(&look);
+                    assert_eq!(ink.p.form_accent, neutral);
+                    assert_eq!(ink.p.on_accent, ink.actions.primary_text);
+                    assert_eq!(ink.choice.ink.radio.on, neutral);
+                    assert_eq!(ink.choice.ink.radio.dot, ink.actions.primary_text);
+                    let edge = if contrast {
+                        neutral
+                    } else {
+                        neutral.opacity(ardia_theme::tokens::opacity::TINT_HOVER)
+                    };
+                    assert_eq!(ink.choice.ink.edge_selected, edge);
+                    assert_eq!(
+                        ink.choice.ink.selected,
+                        crate::primitives::controls::PushButton::card_fill(true, &ink.p)
+                    );
+                }
+            }
+        }
+    }
 }

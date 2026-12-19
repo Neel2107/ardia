@@ -33,7 +33,7 @@ pub(crate) struct ChoiceMaterial {
 }
 
 impl ChoiceMaterial {
-    pub fn over_backdrop(look: &crate::look::Look) -> Self {
+    pub fn over_backdrop(look: &crate::look::Look, p: &crate::look::Palette) -> Self {
         use crate::primitives::glass::{GlassLook, GlassState, control_glass_tint};
         let glass = look.glass.then(|| {
             let tint = GlassLook::of_look(look).tint;
@@ -41,8 +41,15 @@ impl ChoiceMaterial {
                 crate::primitives::theme_bridge::hsla(control_glass_tint(&look.theme, state, tint))
             })
         });
+        let mut ink = super::ChoiceInk::of(p);
+        ink.edge_selected = if look.high_contrast {
+            p.ring_radio_on
+        } else {
+            p.ring_radio_on
+                .opacity(ardia_theme::tokens::opacity::TINT_HOVER)
+        };
         Self {
-            ink: super::ChoiceInk::of(&look.p),
+            ink,
             dark: look.dark,
             glass,
         }
@@ -59,6 +66,16 @@ pub fn backdrop_wash(dark: bool, alpha: f32) -> Hsla {
 }
 
 impl Colors {
+    pub fn control_palette(&self, p: &crate::look::Palette) -> crate::look::Palette {
+        crate::look::Palette {
+            form_accent: p.ring_radio_on,
+            on_accent: self.primary_text,
+            control: p.ring_radio_fill,
+            control_border: p.ring_radio_border,
+            ..*p
+        }
+    }
+
     pub fn over_backdrop(dark: bool, glass: bool) -> Self {
         let wash = |alpha| backdrop_wash(dark, alpha);
         Self {

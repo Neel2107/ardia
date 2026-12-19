@@ -663,7 +663,7 @@ impl OnboardingWindowView {
         to_patch: impl Fn(f32) -> Map<String, Value> + 'static,
     ) -> AnyElement {
         let ink = self.ink();
-        let p = self.look.p;
+        let p = ink.p;
         let weak = cx.weak_entity();
         div()
             .flex()

@@ -286,42 +286,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn large_choices_share_the_form_accent_and_card_fill() {
-        let state = crate::mock::fresh_state();
-        for appearance in [gpui::WindowAppearance::Dark, gpui::WindowAppearance::Light] {
-            let p = crate::look::Look::new(&state, "missing", appearance).p;
-            let material = ChoiceMaterial {
-                dark: p.dark,
-                ink: ChoiceInk::of(&p),
-                glass: None,
-            };
-            for selected in [false, true] {
-                let mut face = ChoiceCard::large(
-                    div(),
-                    "test".into(),
-                    Role::CheckBox,
-                    "Select".into(),
-                    selected,
-                    None,
-                    &material,
-                );
-                assert_eq!(
-                    face.style().background,
-                    Some(PushButton::card_fill(selected, &p).into())
-                );
-                assert_eq!(
-                    face.style().border_color,
-                    Some(if selected {
-                        p.form_accent
-                    } else {
-                        p.group_stroke
-                    })
-                );
-            }
-        }
-    }
-
-    #[test]
     fn choice_cards_take_the_card_tile_face_and_text_roles() {
         let state = crate::mock::fresh_state();
         for appearance in [gpui::WindowAppearance::Dark, gpui::WindowAppearance::Light] {
