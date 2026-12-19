@@ -1789,6 +1789,18 @@ fn caption_colors(opacity: u8) -> (gpui::Hsla, gpui::Hsla) {
     )
 }
 
+fn caption_scene(color: gpui::Hsla) -> gpui::Hsla {
+    use crate::primitives::theme_bridge::{hsla, theme_color};
+    use ardia_theme::tokens::{media, opacity};
+
+    let scene = theme_color(color).opaque();
+    if scene.contrast_ratio(media::FOREGROUND) >= 4.5 {
+        hsla(scene)
+    } else {
+        hsla(scene.mix(media::BACKDROP, opacity::MUTED))
+    }
+}
+
 fn caption_preview(settings: &Settings, p: &Palette) -> AnyElement {
     use crate::primitives::tokens::spacing;
     use ardia_state::settings::{CaptionWeight, Placement};
@@ -1816,8 +1828,14 @@ fn caption_preview(settings: &Settings, p: &Palette) -> AnyElement {
         .rounded(px(radius::control()))
         .bg(gpui::linear_gradient(
             150.,
-            gpui::linear_color_stop(p.accent.blend(p.scrim.alpha(opacity::MUTED)), 0.),
-            gpui::linear_color_stop(p.accent.blend(p.on_accent.opacity(opacity::DIMMED)), 1.),
+            gpui::linear_color_stop(
+                caption_scene(p.accent.blend(p.scrim.alpha(opacity::MUTED))),
+                0.,
+            ),
+            gpui::linear_color_stop(
+                caption_scene(p.accent.blend(p.on_accent.opacity(opacity::DIMMED))),
+                1.,
+            ),
         ))
         .flex()
         .flex_col()
@@ -4198,10 +4216,17 @@ pub fn sync_section(view: &SettingsWindowView) -> AnyElement {
 mod tests {
     #[test]
     fn caption_preview_matches_native_video_colors_at_every_opacity() {
+        use crate::primitives::theme_bridge::theme_color;
+
         for opacity in 0..=100 {
             let (text, backdrop) = super::caption_colors(opacity);
             assert_eq!(text, gpui::white());
             assert_eq!(backdrop, gpui::black().opacity(f32::from(opacity) / 100.));
+            for color in [gpui::white(), gpui::black(), gpui::transparent_black()] {
+                let scene = theme_color(super::caption_scene(color));
+                let visible = theme_color(backdrop).over(scene);
+                assert!(theme_color(text).contrast_ratio(visible) >= 4.5);
+            }
         }
     }
 
