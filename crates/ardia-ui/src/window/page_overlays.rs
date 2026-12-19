@@ -1620,51 +1620,75 @@ fn unresponsive_dialog(c: &Chrome, page: Rect, tab: &TabId) -> AnyElement {
     };
     let message = line_height::title() + spacing(space::S) + 2. * line_height::PROSE_SMALL;
     let available = page.h - PUSH_HEIGHT - message - space::XXS;
-    let pad = (available / 3.).clamp(space::XS, spacing(space::XXL));
-    let dialog = Dialog::new(
-        SharedString::from(format!("unresponsive:{tab}")),
-        SheetSize::Xs,
-        p,
-    )
-    .selector("unresponsive-surface")
-    .max_width(page.w.max(0.0))
-    .max_height(gpui::relative(1.).into())
-    .pad(pad)
-    .backdrop_closes(false)
-    .on_dismiss(c.emit.dismiss(answer(false)))
-    .on_submit(c.emit.dismiss(answer(false)))
-    .child(
-        div()
-            .id("unresponsive-message")
-            .min_h_0()
-            .overflow_y_scroll()
-            .child(dialog_title(
-                "Page Unresponsive",
-                Some("You can wait for it to become responsive or exit the page.".into()),
-                None,
-                p,
-            )),
-    )
-    .child(
-        dialog_actions(
-            None,
-            None,
-            [
-                PushButton::new("unresponsive-exit", "Exit Page", p)
-                    .selector("unresponsive-exit")
-                    .on_click(c.emit.click(answer(true)))
-                    .into_any_element(),
-                PushButton::new("unresponsive-wait", "Wait", p)
-                    .selector("unresponsive-wait")
-                    .kind(ButtonKind::Primary)
-                    .on_click(c.emit.click(answer(false)))
-                    .into_any_element(),
-            ],
-            p,
+    let inline = page.h < PUSH_HEIGHT + 3. * space::XS + space::XXS + line_height::title();
+    let (width, pad, gap, height) = if inline {
+        let room = (page.h - space::XXS).max(0.);
+        let pad = ((room - PUSH_HEIGHT) / 2.).clamp(space::XXS, space::XS);
+        (
+            SheetSize::S,
+            pad,
+            0.,
+            (room - 2. * pad).clamp(0., PUSH_HEIGHT),
         )
-        .flex_none()
-        .mt(px(pad.min(spacing(space::XL)))),
-    );
+    } else {
+        let pad = (available / 3.).clamp(space::XS, spacing(space::XXL));
+        (SheetSize::Xs, pad, pad.min(spacing(space::XL)), PUSH_HEIGHT)
+    };
+    let title = "Page Unresponsive";
+    let label = inline.then(|| {
+        div()
+            .debug_selector(|| "unresponsive-inline-title".into())
+            .min_w_0()
+            .pl(px(space::M))
+            .whitespace_nowrap()
+            .overflow_hidden()
+            .text_ellipsis()
+            .line_height(px(line_height::body()))
+            .child(crate::i18n::text(title))
+            .into_any_element()
+    });
+    let dialog = Dialog::new(SharedString::from(format!("unresponsive:{tab}")), width, p)
+        .selector("unresponsive-surface")
+        .max_width(page.w.max(0.0))
+        .max_height(gpui::relative(1.).into())
+        .pad(pad)
+        .backdrop_closes(false)
+        .on_dismiss(c.emit.dismiss(answer(false)))
+        .on_submit(c.emit.dismiss(answer(false)))
+        .children((!inline).then(|| {
+            div()
+                .id("unresponsive-message")
+                .min_h_0()
+                .overflow_y_scroll()
+                .child(dialog_title(
+                    title,
+                    Some("You can wait for it to become responsive or exit the page.".into()),
+                    None,
+                    p,
+                ))
+        }))
+        .child(
+            dialog_actions(
+                label,
+                None,
+                [
+                    PushButton::new("unresponsive-exit", "Exit Page", p)
+                        .height(height)
+                        .selector("unresponsive-exit")
+                        .on_click(c.emit.click(answer(true)))
+                        .into_any_element(),
+                    PushButton::new("unresponsive-wait", "Wait", p)
+                        .height(height)
+                        .selector("unresponsive-wait")
+                        .kind(ButtonKind::Primary)
+                        .on_click(c.emit.click(answer(false)))
+                        .into_any_element(),
+                ],
+                p,
+            )
+            .flex_none()
+            .mt(px(gap)),
+        );
     div()
         .id("unresponsive")
         .debug_selector(|| "page-unresponsive".into())
@@ -1979,13 +2003,16 @@ mod tests {
         use ardia_state::model::Orientation;
 
         let _clock = SteppedClock::start();
-        for (count, scale) in [(3, 1.0), (2, 1.25), (3, 1.5)] {
+        for (count, scale, minimum) in [
+            (3, 1.0, false),
+            (2, 1.25, false),
+            (3, 1.5, false),
+            (2, 1.0, true),
+            (2, 1.25, true),
+            (2, 1.5, true),
+        ] {
             let browser = Browser::open(cx);
             setting(&browser, cx, "interfaceScale", scale);
-            browser.visual(cx).simulate_resize(gpui::size(
-                gpui::px(900.),
-                gpui::px(crate::window::MIN_HEIGHT),
-            ));
             let mut tabs = vec![browser.active()];
             for i in 1..count {
                 tabs.push(browser.new_tab(cx, &format!("https://pane-{i}.example/")));
@@ -1993,6 +2020,22 @@ mod tests {
             let tab = tabs.last().unwrap().clone();
             browser.split_tabs(cx, tabs, Orientation::Vertical);
             browser.activate_tab(cx, &tab);
+            if minimum {
+                let split = browser.state().split_of(tab.as_str()).unwrap().id.clone();
+                crate::tests::support::send_and_park(
+                    &browser,
+                    cx,
+                    Msg::SplitDrag {
+                        split,
+                        handle: 0,
+                        fraction: 1.0,
+                    },
+                );
+            }
+            browser.visual(cx).simulate_resize(gpui::size(
+                gpui::px(900.),
+                gpui::px(crate::window::MIN_HEIGHT),
+            ));
             browser.settle_split_motion(cx);
             browser.host.set_page_overlay(
                 tab.clone(),
@@ -2004,6 +2047,12 @@ mod tests {
             browser.redraw(cx);
             let page = browser.drawn(cx, "page-unresponsive");
             assert!(page.size.height < gpui::px(220.));
+            if minimum {
+                assert!(page.size.height <= gpui::px(49.), "{page:?} at {scale}");
+                let title = browser.drawn(cx, "unresponsive-inline-title");
+                assert_eq!(title.intersect(&page), title, "{page:?} at {scale}");
+                assert!(title.right() <= browser.drawn(cx, "unresponsive-exit").left());
+            }
             for selector in [
                 "unresponsive-exit",
                 "unresponsive-wait",
