@@ -25,7 +25,7 @@ pub struct Colors {
     pub glass: bool,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct ChoiceMaterial {
     pub ink: super::ChoiceInk,
     pub dark: bool,
