@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use ardia_state::omnibox::url::{to_app_url, url_for_display};
 use ardia_state::{Action, BrowserState, TabId, WindowId};
 use ardia_theme::layout::panel;
-use ardia_theme::tokens::{radius, space};
+use ardia_theme::tokens::{opacity, radius, space};
 use gpui::{
     AnimationExt, AnyElement, App, ClickEvent, Hsla, IntoElement, ParentElement, ScrollDelta,
     ScrollEvent, SharedString, Styled, TouchPhase, Window, div, prelude::*,
@@ -267,16 +267,13 @@ pub fn window_colors(dark: bool) -> WindowColors {
     use crate::primitives::theme_bridge::hsla;
     let p = ardia_theme::tokens::roles(dark);
     WindowColors {
-        status_fill: hsla(p.popover_fill.with_alpha(if dark { 0.96 } else { 0.97 })),
-        status_border: hsla(p.tooltip_text.with_alpha(0.12)),
-        status_text: hsla(
-            p.tooltip_text
-                .with_alpha(if dark { 217.0 } else { 199.0 } / 255.0),
-        ),
+        status_fill: hsla(p.popover_fill.with_alpha(opacity::status_fill(dark))),
+        status_border: hsla(p.tooltip_text.with_alpha(opacity::STATUS_EDGE)),
+        status_text: hsla(p.tooltip_text.with_alpha(opacity::status_text(dark))),
         frozen_wash: hsla(p.on_primary.with_alpha(if dark {
-            ardia_theme::tokens::opacity::MARKER
+            opacity::MARKER
         } else {
-            ardia_theme::tokens::opacity::DIMMED
+            opacity::DIMMED
         })),
     }
 }

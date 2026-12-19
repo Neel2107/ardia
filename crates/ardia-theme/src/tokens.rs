@@ -991,7 +991,13 @@ pub mod sheet_width {
     pub const XL: f32 = 560.0;
 }
 
+pub const fn caption_glyph() -> RgbaColor {
+    RgbaColor::BLACK.with_alpha(opacity::CAPTION_GLYPH)
+}
+
 pub mod popover_width {
+    pub const COMPACT: f32 = 180.;
+    pub const COMPACT_TRIGGER: f32 = 130.;
     pub const S: f32 = 300.0;
     pub const M: f32 = 340.0;
     pub const L: f32 = 360.0;

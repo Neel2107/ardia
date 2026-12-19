@@ -1,21 +1,20 @@
 use crate::primitives::theme_bridge::hsla;
-use ardia_theme::tokens::{SHADE, SPECULAR, shadow, switcher_roles};
+use ardia_theme::tokens::{SPECULAR, switcher_roles};
 use std::sync::Arc;
 
 use ardia_state::TabId;
 use ardia_state::tabs::Tab;
 use gpui::{
-    AnyElement, BoxShadow, IntoElement, ParentElement, RenderImage, Rgba, SharedString, Styled,
-    div, linear_color_stop, linear_gradient, prelude::*,
+    AnyElement, IntoElement, ParentElement, RenderImage, SharedString, Styled, div,
+    linear_color_stop, linear_gradient, prelude::*,
 };
 
-use crate::primitives::controls::level_shadow;
-use crate::primitives::glass::{self, GlassState};
+use crate::primitives::glass;
 use crate::primitives::glass_glow::gradient_rim;
 use crate::primitives::tokens::typography::TextRole;
 use crate::primitives::tokens::{line_height, space};
 use crate::scale::px;
-use crate::sidebar::tab_switcher::motion::{self, FrameSample, focus_proximity};
+use crate::sidebar::tab_switcher::motion::{FrameSample, focus_proximity};
 use crate::sidebar::tab_switcher::profiles;
 use crate::sidebar::tab_switcher::{
     self, LABEL_INSET, PAD, PANE_GAP, PANE_LABEL_GAP, PANE_RADIUS, RING_FOCUSED, RING_REST,
@@ -232,28 +231,6 @@ pub fn layout_for(count: usize, focus_pos: f32, window_width: f32) -> DeckLayout
     }
 }
 
-fn active_shadows(dark: bool) -> Vec<BoxShadow> {
-    let roles = switcher_roles(dark);
-    vec![
-        level_shadow(
-            hsla(SHADE).opacity(roles.active_shadow_alpha),
-            &shadow::DIALOG,
-        ),
-        level_shadow(
-            hsla(SHADE).opacity(roles.contact_shadow_alpha),
-            &shadow::CONTACT,
-        ),
-    ]
-}
-
-fn receded_shadows(dark: bool, weight: f32) -> Vec<BoxShadow> {
-    let alpha = switcher_roles(dark).receded_shadow_alpha * lerp(0.65, 1.0, weight);
-    vec![level_shadow(
-        hsla(SHADE).opacity(alpha),
-        &shadow::FLOATING_SIDEBAR,
-    )]
-}
-
 fn render_deck_card(
     args: &DeckRenderArgs<'_>,
     pose: CardPose,
@@ -280,7 +257,7 @@ fn render_deck_card(
             c.p.accent
         }
     } else if c.p.glass {
-        hsla(roles.card_edge_glass)
+        hsla(args.colors.deck.card_edge_glass)
     } else {
         args.colors.rest_ring
     };
@@ -315,9 +292,9 @@ fn render_deck_card(
                 CARD_RADIUS,
                 SHOULDER_BADGE_INSET + 1.0,
             )))
-            .bg(hsla(roles.shoulder_badge_fill))
+            .bg(hsla(args.colors.deck.shoulder_badge_fill))
             .border(px(1.0))
-            .border_color(hsla(roles.shoulder_badge_edge))
+            .border_color(hsla(args.colors.deck.shoulder_badge_edge))
             .flex()
             .items_center()
             .justify_center()
@@ -330,9 +307,15 @@ fn render_deck_card(
     });
 
     let profile = profiles::profile_to_name(c, panes[0], args.names_profiles);
-    let profile_badge = profile
-        .filter(|_| !is_center)
-        .map(|profile| profiles::card_badge(c, entry, profile, dark, d < 0.0));
+    let profile_badge = profile.filter(|_| !is_center).map(|profile| {
+        profiles::card_badge(
+            c,
+            entry,
+            profile,
+            hsla(args.colors.deck.card_receded),
+            d < 0.0,
+        )
+    });
     let veil_color = hsla(roles.veil).opacity(1.0 - pose.focus_weight);
 
     let card_id = SharedString::from(format!("switcher-card:{entry}"));
@@ -341,10 +324,18 @@ fn render_deck_card(
     let key = Arc::clone(args.window_key);
     let emit = c.emit.clone();
 
-    let mut card = crate::primitives::controls::PushButton::on_press(
+    let card = crate::primitives::controls::PushButton::preview_on_press(
         card_id,
         card_label,
         tab_switcher::pick_on_press(Arc::clone(&key), entry.clone(), args.overflows, emit),
+        &args.colors.deck,
+        dark,
+        c.p.glass,
+        if is_center {
+            None
+        } else {
+            Some(pose.focus_weight)
+        },
     )
     .debug_selector(move || debug_id.to_string())
     .absolute()
@@ -352,7 +343,6 @@ fn render_deck_card(
     .top(px(pose.y))
     .w(px(pose.width))
     .h(px(pose.height))
-    .rounded(px(CARD_RADIUS))
     .when(pose.opacity < 0.999, |this| {
         this.opacity(pose.opacity).opacity_group()
     })
@@ -372,40 +362,6 @@ fn render_deck_card(
         Arc::clone(&key),
         entry.clone(),
     ));
-
-    if is_center {
-        card = card
-            .bg(hsla(roles.card_active))
-            .shadow(active_shadows(dark))
-            .shadow_outside_only()
-            .child(motion::liquid_lens(
-                format!("deck-active-lens:{}", args.window_key),
-                CARD_RADIUS,
-                c.p.accent,
-                args.frame.pulse_t,
-                dark,
-                c.p.glass,
-                c.look,
-            ));
-    } else {
-        card = card
-            .bg(hsla(roles.card_receded))
-            .border(px(1.0))
-            .border_color(hsla(roles.card_edge(c.p.glass)))
-            .shadow(receded_shadows(dark, pose.focus_weight))
-            .shadow_outside_only()
-            .child(
-                div()
-                    .absolute()
-                    .inset_0()
-                    .rounded(px(CARD_RADIUS))
-                    .bg(linear_gradient(
-                        180.0,
-                        linear_color_stop(hsla(SPECULAR).opacity(roles.card_sheen_alpha), 0.0),
-                        linear_color_stop(hsla(SPECULAR).opacity(0.0), 0.45),
-                    )),
-            );
-    }
 
     card.child(
         div()
@@ -552,7 +508,7 @@ fn render_capsule_pill(args: &DeckRenderArgs<'_>, viewport_width: f32) -> Option
                 .bg(if is_active {
                     c.p.accent
                 } else {
-                    hsla(roles.page_dot)
+                    hsla(args.colors.deck.page_dot)
                 })
         });
         div()
@@ -568,7 +524,7 @@ fn render_capsule_pill(args: &DeckRenderArgs<'_>, viewport_width: f32) -> Option
     let rim_stroke = if c.p.glass { 0.75 } else { 1.0 };
     let counter_text = format!("{} / {}", active_idx + 1, count);
 
-    let mut shell = div()
+    let shell = div()
         .debug_selector(|| "switcher-pill".into())
         .absolute()
         .left(px(pill_x))
@@ -576,28 +532,9 @@ fn render_capsule_pill(args: &DeckRenderArgs<'_>, viewport_width: f32) -> Option
         .w(px(pill_w))
         .h(px(PILL_HEIGHT))
         .rounded(px(PILL_RADIUS))
+        .bg(hsla(pill_fill))
         .shadow(glass::glass_shadow(glass::GlassShadowSize::Control))
         .shadow_outside_only();
-
-    if c.p.glass {
-        let tint = glass::control_glass_tint(&c.look.theme, GlassState::Rest, c.look.glass_tint);
-        shell = shell.child(glass::clear_glass_plate(
-            Some(SharedString::from(format!(
-                "deck-pill-glass:{}",
-                args.window_key
-            ))),
-            PILL_RADIUS,
-            roles.glass_plate_alpha,
-            Rgba {
-                r: tint.r,
-                g: tint.g,
-                b: tint.b,
-                a: glass::GlassRole::Control.opacity(),
-            },
-        ));
-    } else {
-        shell = shell.child(glass::surface_glass(pill_fill, dark, PILL_RADIUS));
-    }
 
     Some(
         shell

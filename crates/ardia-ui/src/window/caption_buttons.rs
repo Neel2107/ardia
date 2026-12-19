@@ -714,7 +714,7 @@ pub fn traffic_light(
                 .data(mark.as_bytes())
                 .flex_none()
                 .size(px(LIGHT_MARK))
-                .text_color(hsla(ardia_theme::RgbaColor::BLACK).opacity(0.65))
+                .text_color(hsla(ardia_theme::tokens::caption_glyph()))
                 .opacity(0.0)
                 .group_hover(selector, |style| style.opacity(1.0)),
         )

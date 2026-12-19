@@ -33,7 +33,7 @@ use crate::window::chrome::Chrome;
 pub const COMMIT_ID: &str = "tabSwitcherCommit";
 pub const CLOSE_ROW_ID: &str = "tabSwitcherCloseRow";
 pub const KEY_ID: &str = "tabSwitcherKey";
-pub const SHOW_AFTER: Duration = Duration::from_millis(140);
+pub use ardia_theme::motion::TAB_SWITCHER_DELAY as SHOW_AFTER;
 pub const DECK_HOVER_SLOP: f32 = 24.0;
 pub const CARD: f32 = 168.0;
 pub const SHOT_ASPECT: f32 = 1.6;
@@ -46,7 +46,6 @@ pub const CARD_INSET: f32 = ardia_theme::tokens::space::XS;
 pub const WINDOW_MARGIN: f32 = 80.0;
 pub const MAX_CARDS: usize = 7;
 pub const PANEL_RADIUS: f32 = ardia_theme::tokens::radius::PANEL;
-pub const CARD_RADIUS: f32 = ardia_theme::tokens::radius::CARD;
 pub const PREVIEW_RADIUS: f32 = ardia_theme::tokens::radius::CONTROL;
 pub const RING_FOCUSED: f32 = 2.0;
 pub const RING_REST: f32 = 1.0;
@@ -61,7 +60,6 @@ pub const LIST_ROW: f32 = 40.0;
 pub const LIST_MAX_ROWS: usize = 8;
 pub const LIST_ICON: f32 = 16.0;
 pub const LIST_GAP: f32 = ardia_theme::tokens::space::ML;
-pub const LIST_INSET: f32 = ardia_theme::tokens::space::ML;
 pub const LIST_LINE_GAP: f32 = 1.0;
 pub const STALE_AFTER_MS: Millis = 12 * 60 * 60 * 1000;
 pub const PICTURE_LOOK_AHEAD: usize = 2;
@@ -148,6 +146,7 @@ pub fn is_light(color: [f32; 3]) -> bool {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SwitcherColors {
+    deck: ardia_theme::tokens::switcher::DeckColors,
     pub focus_fill: Hsla,
     pub rest_ring: Hsla,
     pub blank_fill: Hsla,
@@ -162,9 +161,15 @@ pub const FOCUS_FILL_ALPHA_LIGHT: f32 = 0.18;
 pub const ON_PAGE_INK: f32 = 0.65;
 pub const ON_DARK_PAGE_INK: f32 = 0.7;
 
+#[cfg(test)]
 pub fn switcher_colors(dark: bool) -> SwitcherColors {
-    let roles = ardia_theme::tokens::roles(dark);
+    colors_for(ardia_theme::tokens::roles(dark))
+}
+
+fn colors_for(roles: &ardia_theme::tokens::ColorRoles) -> SwitcherColors {
+    let dark = roles.dark;
     SwitcherColors {
+        deck: ardia_theme::tokens::switcher::DeckColors::from_roles(roles),
         focus_fill: hsla(roles.text_primary.with_alpha(if dark {
             FOCUS_FILL_ALPHA_DARK
         } else {
@@ -1614,19 +1619,14 @@ fn list_row(
     let profile = profile_to_name(c, tab, names_profiles);
     let emit = c.emit.clone();
     let debug_id = entry.clone();
-    crate::primitives::controls::PushButton::on_press(
+    crate::primitives::controls::PushButton::option_on_press(
         SharedString::from(format!("switcher-row:{entry}")),
         entry_label(tab, profile),
         pick_on_press(Arc::clone(window_key), entry.clone(), overflows, emit),
+        LIST_ROW,
+        focused.then_some(colors.focus_fill),
     )
     .debug_selector(move || format!("switcher-row:{debug_id}"))
-    .h(px(LIST_ROW))
-    .px(px(LIST_INSET))
-    .rounded(px(CARD_RADIUS))
-    .flex()
-    .items_center()
-    .gap(px(LIST_GAP))
-    .when(focused, |this| this.bg(colors.focus_fill))
     .on_mouse_move(highlight_on_move(Arc::clone(window_key), entry.clone()))
     .children(
         panes
@@ -1964,12 +1964,9 @@ pub fn overlay_with_backdrop(
             ardia_telemetry::counts::count("tab_switcher_overflow_opens");
         }
     }
-    let panel_dark = if c.p.glass {
-        c.look.dark
-    } else {
-        c.look.ink().dark
-    };
-    let colors = switcher_colors(panel_dark);
+    let panel = if c.p.glass { c.look } else { c.look.ink() };
+    let panel_dark = panel.dark;
+    let colors = colors_for(&panel.theme.roles);
     let reduced_motion = crate::sidebar::motion_clock::still();
     let start = if open.offset.is_nan() {
         0.0

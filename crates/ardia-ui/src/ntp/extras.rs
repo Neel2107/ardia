@@ -11,7 +11,7 @@ use ardia_state::ntp_extras::{
 };
 use ardia_theme::RgbaColor;
 use ardia_theme::motion::{duration, ease};
-use ardia_theme::tokens::{opacity, postcard, radius, shadow};
+use ardia_theme::tokens::{opacity, postcard, radius};
 use gpui::{
     Animation, AnimationExt, AnyElement, App, ElementId, Entity, FontWeight, Hsla, IntoElement,
     ParentElement, RenderOnce, SharedString, Styled, Window, div, img, linear_color_stop,
@@ -23,13 +23,12 @@ use crate::look::Palette;
 use crate::msg::{Emit, Msg};
 use crate::ntp::motion::{Curve, SMOOTH, Tween};
 use crate::primitives::controls::{
-    ACTION_TILE_GROUP, ActionTile, CARD_LIFT, CloseButton, HoverCardLayout, PillButton, PushButton,
-    animated_hover_card,
+    ACTION_TILE_GROUP, ActionTile, ArtworkButton, ButtonKind, CARD_LIFT, CardTone, CloseButton,
+    HoverCardLayout, PushButton, animated_hover_card, card_surface, inline_action,
 };
 use crate::primitives::icons::{Icon, icon};
 use crate::primitives::sheets::Dialog;
 use crate::primitives::theme_bridge::hsla;
-use crate::primitives::tokens::shadows;
 use crate::primitives::tokens::space;
 use crate::window::chrome::Chrome;
 use crate::window::layout::Rect;
@@ -428,7 +427,7 @@ fn telemetry_ask(
                 .justify_end()
                 .gap(px(space::M))
                 .child(
-                    PillButton::new("ntp-telemetry-not-now", ASK_NOT_NOW, &layer.p).on_click(
+                    PushButton::new("ntp-telemetry-not-now", ASK_NOT_NOW, &layer.p).on_click(
                         move |_, window, cx| {
                             start_leaving(
                                 &not_now_ui,
@@ -440,8 +439,8 @@ fn telemetry_ask(
                     ),
                 )
                 .child(
-                    PillButton::new("ntp-telemetry-share", ASK_SHARE, &layer.p)
-                        .primary(true)
+                    PushButton::new("ntp-telemetry-share", ASK_SHARE, &layer.p)
+                        .kind(ButtonKind::Primary)
                         .on_click(move |_, window, cx| {
                             let mut leaving = leave(Card::Ask, NtpExtrasChange::TelemetryShare);
                             leaving.share = true;
@@ -560,22 +559,27 @@ fn postcard(
             .w(px(card.w))
             .h(px(card.h + TOOLTIP_GAP + TOOLTIP_HEIGHT))
             .child(
-                PushButton::surface(
-                    "ntp-postcard-card",
-                    "What's new in Ardia",
-                    move |_, window, cx| open(window, cx),
-                )
-                .w(px(card.w))
-                .h(px(card.h))
-                .scale(state.postcard_scale.value(now) * leave_scale)
-                .rotate(gpui::radians(POSTCARD_TILT.to_radians()))
-                .cursor_pointer()
-                .child(postcard_face(layer.dark).child(artwork(
-                    layer.accent,
-                    CARD_RADIUS,
-                    40.,
-                    (POSTCARD_OVERHANG_TOP, POSTCARD_OVERHANG_RIGHT),
-                ))),
+                card_surface(div(), CardTone::Artwork, &layer.p)
+                    .w(px(card.w))
+                    .h(px(card.h))
+                    .scale(state.postcard_scale.value(now) * leave_scale)
+                    .rotate(gpui::radians(POSTCARD_TILT.to_radians()))
+                    .child(
+                        ArtworkButton::plate(
+                            "ntp-postcard-card",
+                            "What's new in Ardia",
+                            CARD_RADIUS,
+                            &layer.p,
+                        )
+                        .selector("ntp-postcard-card")
+                        .backing(artwork(
+                            layer.accent,
+                            CARD_RADIUS,
+                            40.,
+                            (POSTCARD_OVERHANG_TOP, POSTCARD_OVERHANG_RIGHT),
+                        ))
+                        .on_click(move |_, window, cx| open(window, cx)),
+                    ),
             )
             .child(
                 div()
@@ -586,59 +590,48 @@ fn postcard(
                     .focus_visible(|style| style.opacity(1.))
                     .group_hover(group, |style| style.opacity(1.))
                     .child(
-                        PushButton::surface(
-                            "ntp-postcard-tooltip",
-                            "Latest Release Notes",
-                            move |_, window, cx| open_tip(window, cx),
-                        )
-                        .h(px(TOOLTIP_HEIGHT))
-                        .flex()
-                        .cursor_pointer()
-                        .child(
-                            postcard_tip_face(&layer.p)
+                        postcard_tip_face(&layer.p)
+                            .child(
+                                inline_action(
+                                    "ntp-postcard-tooltip",
+                                    "Latest Release Notes",
+                                    layer.p.tooltip_text,
+                                    move |_, window, cx| open_tip(window, cx),
+                                )
+                                .h_full()
+                                .px(px(space::M))
                                 .child(
                                     TextRole::SupportingEmphasis
                                         .apply(div())
-                                        .text_color(layer.p.tooltip_text)
                                         .child(crate::i18n::t("Latest Release Notes")),
-                                )
-                                .child(
-                                    CloseButton::new("ntp-postcard-dismiss", &layer.p)
-                                        .color(layer.p.tooltip_text)
-                                        .tooltip("Dismiss release notes")
-                                        .on_click(move |_, window, cx| {
-                                            retire_ui.update(cx, |ui, cx| {
-                                                ui.postcard_leaving
-                                                    .get_or_insert(motion_clock::now());
-                                                cx.notify();
-                                            });
-                                            window.refresh();
-                                        }),
                                 ),
-                        ),
+                            )
+                            .child(
+                                CloseButton::new("ntp-postcard-dismiss", &layer.p)
+                                    .color(layer.p.tooltip_text)
+                                    .tooltip("Dismiss release notes")
+                                    .on_click(move |_, window, cx| {
+                                        retire_ui.update(cx, |ui, cx| {
+                                            ui.postcard_leaving.get_or_insert(motion_clock::now());
+                                            cx.notify();
+                                        });
+                                        window.refresh();
+                                    }),
+                            ),
                     ),
             )
             .into_any_element(),
     )
 }
 
-fn postcard_face(dark: bool) -> gpui::Div {
-    div()
-        .size_full()
-        .rounded(px(CARD_RADIUS))
-        .shadow(shadows(&shadow::POPOVER, dark))
-}
-
 fn postcard_tip_face(p: &Palette) -> gpui::Div {
     div()
-        .h_full()
+        .h(px(TOOLTIP_HEIGHT))
         .rounded(px(postcard::DETAIL_RADIUS))
         .bg(p.tooltip_fill)
-        .pl(px(space::M))
         .pr(px(space::XS))
         .flex()
         .items_center()
-        .gap(px(space::M))
 }
 
 fn postage_stamp(accent: RgbaColor) -> AnyElement {
@@ -715,10 +708,9 @@ fn notes_page(
         .flex_col()
         .child(div().absolute().right_0().top_0().child(stamp))
         .child(
-            div()
+            TextRole::Hero
+                .apply(div())
                 .mr(px(PAGE_GUTTER))
-                .text_size(px(crate::primitives::tokens::type_size::hero()))
-                .font_weight(FontWeight::LIGHT)
                 .text_color(paper_ink)
                 .child(notes.title),
         )
@@ -785,7 +777,7 @@ fn notes_page(
                 .items_center()
                 .justify_center()
                 .child(
-                    div()
+                    card_surface(div(), CardTone::Paper, &layer.p)
                         .id("ntp-notes-page")
                         .debug_selector(|| "ntp-notes-page".into())
                         .relative()
@@ -797,11 +789,6 @@ fn notes_page(
                         .occlude()
                         .w(px(width))
                         .h(px(height))
-                        .rounded(px(radius::control()))
-                        .bg(hsla(postcard::PAPER))
-                        .border(px(0.5))
-                        .border_color(hsla(postcard::EDGE))
-                        .shadow(shadows(&shadow::DIALOG, layer.dark))
                         .p(px(space::XL))
                         .flex()
                         .when(split, |this| this.flex_row())
@@ -1071,6 +1058,33 @@ mod tests {
         assert!(ask_has_room((1400., 900.), bar, 118.));
         let tight = Rect::new(100., 700., 652., 112.);
         assert!(!ask_has_room((800., 900.), tight, 118.));
+    }
+
+    #[gpui::test]
+    fn the_postcard_opens_the_paper_page_on_click(cx: &mut gpui::TestAppContext) {
+        use crate::tests::support::{Browser, SteppedClock};
+        let _clock = SteppedClock::start();
+        let browser = Browser::open_with(cx, |host| {
+            host.stage(|staged| {
+                staged.ntp_extras = Some(NtpExtras {
+                    existing_user: true,
+                    release_notes: ardia_state::ntp_extras::RELEASE_NOTES.first(),
+                    ..Default::default()
+                });
+            });
+        });
+        browser.keys(cx, "cmd-t");
+        let settle = |cx: &mut gpui::TestAppContext| {
+            let elapsed = Duration::from_secs(2);
+            motion_clock::advance(elapsed);
+            cx.executor().advance_clock(elapsed);
+            browser.redraw(cx);
+        };
+        settle(cx);
+        browser.click(cx, "ntp-postcard-card");
+        settle(cx);
+        assert!(browser.bounds(cx, "ntp-postcard-card").is_none());
+        assert!(browser.bounds(cx, "ntp-notes-page").is_some());
     }
 
     #[test]

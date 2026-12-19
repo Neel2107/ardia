@@ -25,6 +25,30 @@ pub struct Colors {
     pub glass: bool,
 }
 
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct ChoiceMaterial {
+    pub ink: super::ChoiceInk,
+    pub dark: bool,
+    pub glass: Option<[Hsla; 2]>,
+}
+
+impl ChoiceMaterial {
+    pub fn over_backdrop(look: &crate::look::Look) -> Self {
+        use crate::primitives::glass::{GlassLook, GlassState, control_glass_tint};
+        let glass = look.glass.then(|| {
+            let tint = GlassLook::of_look(look).tint;
+            [GlassState::Rest, GlassState::Active].map(|state| {
+                crate::primitives::theme_bridge::hsla(control_glass_tint(&look.theme, state, tint))
+            })
+        });
+        Self {
+            ink: super::ChoiceInk::of(&look.p),
+            dark: look.dark,
+            glass,
+        }
+    }
+}
+
 pub fn backdrop_wash(dark: bool, alpha: f32) -> Hsla {
     let ink = if dark {
         ardia_theme::tokens::SPECULAR

@@ -6,6 +6,10 @@ use std::time::{Duration, Instant};
 
 use ardia_state::settings::SelectedTopApp;
 use ardia_theme::motion::CubicBezier;
+use ardia_theme::motion::tile_transition::{
+    FADE_IN_MS, FADE_OUT_MS, LONGEST_EXTRA_MS, MEMBER_SWAP_MS, PER_CELL_MS, SHORTEST_MS,
+    SHORTEST_RETARGET_DRAIN_MS, SHORTEST_REVERSE_FILL_MS,
+};
 
 use crate::sidebar::folders::TileCell;
 use crate::sidebar::motion_clock;
@@ -22,16 +26,8 @@ pub use paint::{
 };
 pub use perimeter::{Outline, RING_FEATHER, arc_distance, lit};
 
-const SHORTEST_MS: f32 = 200.0;
-const PER_CELL_MS: f32 = 10.0;
-const LONGEST_EXTRA_MS: f32 = 20.0;
 const DRAIN_SHARE: f32 = 0.7;
 const FILL_DELAY_SHARE: f32 = 0.12;
-const FADE_OUT_MS: f32 = 110.0;
-const FADE_IN_MS: f32 = 120.0;
-const MEMBER_SWAP_MS: f32 = 150.0;
-const SHORTEST_RETARGET_DRAIN_MS: f32 = 35.0;
-const SHORTEST_REVERSE_FILL_MS: f32 = 40.0;
 const MAX_DRAINING: usize = 3;
 const VISIBLE_FILL: f32 = 0.02;
 

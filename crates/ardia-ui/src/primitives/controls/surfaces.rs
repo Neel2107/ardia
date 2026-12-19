@@ -70,7 +70,7 @@ impl Render for EmptyDrag {
     }
 }
 
-pub const POPOVER_BORDER: f32 = crate::primitives::tokens::hairline::PANEL;
+pub const POPOVER_BORDER: f32 = ardia_theme::tokens::hairline::PANEL;
 
 pub(crate) fn theme_backdrop_layer(
     radius: f32,
@@ -455,10 +455,28 @@ pub enum CardTone {
     Page,
     Neutral,
     Theme,
+    Artwork,
+    Paper,
 }
 
 pub fn card_surface<E: Styled>(element: E, tone: CardTone, p: &Palette) -> E {
+    use crate::primitives::theme_bridge::hsla;
+    use crate::primitives::tokens::shadows;
+    use ardia_theme::tokens::postcard;
     let fill = match tone {
+        CardTone::Artwork => {
+            return element
+                .rounded(px(radius::CARD))
+                .shadow(shadows(&shadow::POPOVER, p.dark));
+        }
+        CardTone::Paper => {
+            return element
+                .rounded(px(radius::control()))
+                .bg(hsla(postcard::PAPER))
+                .border(px(ardia_theme::tokens::hairline::PANEL))
+                .border_color(hsla(postcard::EDGE))
+                .shadow(shadows(&shadow::DIALOG, p.dark));
+        }
         CardTone::Neutral => p.panel,
         CardTone::Page => p.card,
         CardTone::Theme => p.theme_panel,
@@ -493,7 +511,7 @@ pub fn hover_card_frame<E: Styled>(
     opacity: f32,
 ) -> E {
     use ardia_theme::tokens::space;
-    let card = card_surface(element.rounded(px(radius::card())), CardTone::Neutral, p)
+    let card = neutral_card(element, p)
         .relative()
         .scale(scale)
         .opacity(opacity)
@@ -504,8 +522,12 @@ pub fn hover_card_frame<E: Styled>(
     }
 }
 
+fn neutral_card<E: Styled>(element: E, p: &Palette) -> E {
+    card_surface(element.rounded(px(radius::card())), CardTone::Neutral, p)
+}
+
 pub fn hover_card(p: &Palette) -> gpui::Div {
-    card_surface(div().rounded(px(radius::card())), CardTone::Neutral, p)
+    neutral_card(div(), p)
 }
 
 pub(crate) fn theme_panel_fill(treatment: &ardia_theme::WindowTreatment) -> gpui::Hsla {

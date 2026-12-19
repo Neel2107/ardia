@@ -23,13 +23,13 @@ mod tile_corners;
 pub use ardia_theme::tokens::concentric;
 pub use tile_corners::*;
 
-pub const CONTAINER_TINT_ALPHA: f32 = 0.14;
-pub const CONTAINER_GLOSS_ALPHA: f32 = 0.26;
+pub use ardia_theme::tokens::opacity::CONTAINER_GLOSS_ALPHA;
+pub use ardia_theme::tokens::opacity::CONTAINER_TINT_ALPHA;
 pub const CONTAINER_LINE_WIDTH: f32 = 3.0;
 pub const CONTAINER_LINE_INSET: f32 = ardia_theme::tokens::space::S;
 
 pub const SLEEPING_ICON_OPACITY: f32 = ardia_theme::tokens::opacity::RING;
-pub const SLEEPING_TITLE_OPACITY: f32 = 0.6;
+pub use ardia_theme::tokens::opacity::SLEEPING_TITLE_OPACITY;
 pub const CLOSE_BOX: f32 = ardia_theme::tokens::icon_button::S.box_size;
 pub const CLOSE_GLYPH: f32 = crate::primitives::controls::ROW_GLYPH;
 pub const SPACE_XXS: f32 = ardia_theme::tokens::space::XXS;

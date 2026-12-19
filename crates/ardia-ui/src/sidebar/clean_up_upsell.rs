@@ -12,7 +12,7 @@ use gpui::{
 };
 
 use crate::msg::{Emit, Msg};
-use crate::primitives::controls::{ButtonKind, CloseButton, PillButton, PushButton};
+use crate::primitives::controls::{ButtonKind, CloseButton, PushButton};
 use crate::primitives::icons::{Icon, icon};
 use crate::primitives::tokens::{HAIRLINE, space};
 use crate::window::chrome::Chrome;
@@ -261,9 +261,8 @@ pub fn upsell(c: &Chrome) -> Option<AnyElement> {
                     .flex_col()
                     .gap(px(CARD_GAP))
                     .child(
-                        PillButton::new("clean-up-now", "Clean Up Now", c.p)
-                            .chip()
-                            .primary(true)
+                        PushButton::new("clean-up-now", "Clean Up Now", c.p)
+                            .kind(ButtonKind::Primary)
                             .on_click(move |_, window, cx| {
                                 ardia_telemetry::counts::count("clean_up_suggestion_once");
                                 send_all(&now_emit, once.clone(), window, cx);
@@ -271,9 +270,8 @@ pub fn upsell(c: &Chrome) -> Option<AnyElement> {
                             }),
                     )
                     .child(
-                        PillButton::new("clean-up-daily", "Auto Clean Up", c.p)
-                            .chip()
-                            .on_click(move |_, window, cx| {
+                        PushButton::new("clean-up-daily", "Auto Clean Up", c.p).on_click(
+                            move |_, window, cx| {
                                 ardia_telemetry::counts::count("clean_up_suggestion_daily");
                                 send_all(
                                     &daily_emit,
@@ -283,7 +281,8 @@ pub fn upsell(c: &Chrome) -> Option<AnyElement> {
                                     window,
                                     cx,
                                 );
-                            }),
+                            },
+                        ),
                     ),
             )
             .child(

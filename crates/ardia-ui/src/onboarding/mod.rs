@@ -615,11 +615,10 @@ impl OnboardingWindowView {
         }
         .render();
         Some(
-            parts::card_face(
+            parts::editor_face(
                 parts::panel(&ink)
                     .id("onboarding-theme-card")
                     .p(px(ardia_theme::tokens::space::XL)),
-                parts::CardState::Editor,
                 &ink,
             )
             .opacity(t)
