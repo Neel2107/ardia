@@ -50,7 +50,6 @@ pub struct MediaState {
     pub pip_close_pauses_video_applied: Option<bool>,
     pub pip_glass_applied: Option<bool>,
     pub(crate) autoplay: autoplay::AutoplayCache,
-    #[cfg(target_os = "macos")]
     pip_caption_style: Option<pip::CaptionStyle>,
     pub autoplay_blocked_at: HashMap<TabId, std::time::Instant>,
     pub full_screen_refused_at: HashMap<TabId, std::time::Instant>,
@@ -200,7 +199,6 @@ impl AppCoordinator {
                 }
             }
             EngineEvent::PipChanged { tab, state } => self.note_pip_changed(*tab, state),
-            #[cfg(target_os = "macos")]
             EngineEvent::PipActivity { tab, name, payload }
                 if name == "pictureInPictureCaptionMenu" =>
             {
