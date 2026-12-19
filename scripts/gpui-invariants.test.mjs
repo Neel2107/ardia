@@ -1123,6 +1123,56 @@ test("every WebKit request, even one inside define_class!, is sent only from the
   }
 });
 
+const pageDecisionBypass = /\bsite_settings::apply\s*\(|\bsite_gate::hold\s*\(|\.\s*give\s*\(\s*WKNavigationActionPolicy::Allow\b|\bhandler\s*\.\s*call\s*\(\s*\(\s*WKNavigationActionPolicy::Allow\b/;
+
+test("a page-started or adopted-popup WebKit navigation waits for the content-rules gate and answers WebKit once", () => {
+  const navigation = maskLiterals(production(read("crates/ardia-webkit/src/page/macos/navigation.rs")));
+  const decide = functionBody(navigation, "decide_navigation");
+  assert.ok(decide, "decide_navigation is missing");
+  const bypass = decide.match(pageDecisionBypass);
+  assert.ok(!bypass, `decide_navigation allows a main-frame navigation before the content rules attach: ${bypass?.[0]}`);
+  assert.match(decide, /\bparks_until_adopted\s*\(\s*&url\s*,\s*bound\s*\)[^]*?\bheld_decisions\b/,
+    "park an unadopted popup's web navigation with parks_until_adopted until adoption binds it");
+  assert.match(decide, /\blet\s+allow_now\s*=\s*!\s*waits_for_rules\s*\(\s*&url\s*\)\s*\|\|\s*sent_by_browser\s*\(\s*delegate\s*,\s*&url\s*\)\s*;/,
+    "only about: URLs and requests the browser sent itself may skip the content-rules gate");
+  assert.match(decide, /\bif\s+allow_now\s*\{\s*settle\s*\(\s*FirstLoadOutcome::Loaded\s*\)\s*;?\s*\}\s*else\s*\{\s*queue_page_decision\s*\(\s*delegate\s*,\s*settle\s*\)/,
+    "hold every other main-frame decision with queue_page_decision");
+  const aboutCheck = decide.match(/\bstarts_with\s*\(|to_ascii_lowercase/);
+  assert.ok(!aboutCheck, `decide_navigation must route about: URLs only through waits_for_rules: ${aboutCheck?.[0]}`);
+  const settle = functionBody(navigation, "settle_page_decision");
+  assert.ok(settle, "settle_page_decision is missing");
+  assert.match(settle, /\(\s*FirstLoadOutcome::Loaded\s*,\s*Some\s*\(\s*web\s*\)\s*\)\s*=[^;]*else\s*\{\s*return\s+answer\s*\.\s*give\s*\(\s*WKNavigationActionPolicy::Cancel\s*\)/,
+    "a closed, freed or superseded page decision must answer Cancel");
+  const gate = maskLiterals(production(read("crates/ardia-webkit/src/page/macos/gate.rs")));
+  assert.match(functionBody(gate, "queue_page_decision"), /\bfirst_load\s*\.\s*hold_page\s*\([^]*\bbegin_page_navigation\s*\([^;]*\bcontent_rules::when_ready\s*\(\s*1\.0\b/,
+    "hold the page decision and release it behind content_rules::when_ready with the first load's 1 s cap");
+  const lifecycle = maskLiterals(production(read("crates/ardia-webkit/src/page/macos/lifecycle.rs")));
+  const adopt = functionBody(lifecycle, "adopt_held");
+  assert.ok(adopt, "adopt_held is missing");
+  assert.match(adopt, /\bheld_decisions\s*\.\s*take\s*\(\)[^]*\bdecide_navigation\s*\(/,
+    "an adopted popup must replay its held decisions through decide_navigation");
+  const answered = adopt.match(/\.\s*call\s*\(\s*\(|\.\s*cancel\s*\(\s*\)/) ?? adopt.match(pageDecisionBypass);
+  assert.ok(!answered, `adopt_held answers a held decision without the content-rules gate: ${answered?.[0]}`);
+  assert.match(functionBody(lifecycle, "retire"), /\bfirst_load\s*\.\s*close_page\s*\(\)/,
+    "closing a page must answer its held page decision with Cancel at once");
+  const holders = [];
+  for (const path of rust(webkit)) {
+    const code = maskLiterals(production(read(path)));
+    for (const call of code.matchAll(/\.\s*(hold_page|take_page)\s*\(/g)) {
+      holders.push(`${path.replace(/^.*ardia-webkit\/src\//, "")}:${call[1]}`);
+    }
+  }
+  assert.deepEqual(holders.sort(), ["page/macos/gate.rs:hold_page", "page/macos/gate.rs:take_page"],
+    "only queue_page_decision may hold a page decision and only the gate may release it");
+  for (const sample of [
+    "crate::site_settings::apply(web, preferences, &profile, &url, decided);",
+    "answer.give(WKNavigationActionPolicy::Allow);",
+    "handler.call((WKNavigationActionPolicy::Allow, NonNull::from(preferences)));",
+  ]) {
+    assert.match(sample, pageDecisionBypass, `the page decision scan must see ${sample}`);
+  }
+});
+
 test("a WebKit notification worker page loads only behind the content-rules gate and answers WebKit once", () => {
   const worker = maskLiterals(withoutComments(read("crates/ardia-webkit/src/page/macos/worker.rs")));
   const hold = functionBody(worker, "hold_worker_window");
@@ -1960,6 +2010,44 @@ const maskLiterals = (code) => {
   }
   return masked;
 };
+
+function checkTargetOs(paths, limits, source = read) {
+  const counts = new Map();
+  for (const path of paths) {
+    if (path.startsWith(`${ui}/`)) continue;
+    const text = source(path);
+    const code = path.endsWith(".rs") ? maskLiterals(withoutComments(text.replace(/\\(?=\r?\n)/g, " "))) : text;
+    const count = code.match(/^.*\btarget_os\b.*$/gm)?.length ?? 0;
+    if (count) counts.set(path, count);
+  }
+  const problems = [];
+  for (const path of new Set([...counts.keys(), ...Object.keys(limits)])) {
+    const count = counts.get(path) ?? 0;
+    const limit = limits[path] ?? 0;
+    if (count > limit) problems.push(`${path} has ${count} target_os lines, allowed ${limit}`);
+    if (count < limit) problems.push(`${path} dropped to ${count}, lower targetOsLines in scripts/gpui-invariants-baseline.json`);
+  }
+  assert.deepEqual(problems, [], "Route OS behavior through platform/{macos,linux,windows}.rs or ardia_platform::OsKind");
+}
+
+test("target_os stays confined to existing platform routers and dependency tables", () => {
+  const paths = execFileSync("git", ["grep", "--untracked", "-Ilz", "-e", "target_os", "--", "crates/"], { cwd: root, encoding: "utf8" })
+    .split("\0").filter(Boolean).sort();
+  checkTargetOs(paths, baseline.targetOsLines);
+});
+
+test("the target_os ratchet rejects new and growing routers and requires shrinking stale limits", () => {
+  const path = "crates/demo/tests/integration.rs";
+  const gate = '#[cfg(target_os = "macos")]\n';
+  const check = (text, limit = 0) => checkTargetOs([path], limit ? { [path]: limit } : {}, () => text);
+  const fixture = `const TEXT: &str = "a\\\nb";\nconst SAMPLE: &str = r#"${gate}"#;`;
+  check(fixture);
+  check(fixture + gate, 1);
+  check(gate, 1);
+  assert.throws(() => check(gate), /1 target_os lines, allowed 0/);
+  assert.throws(() => check(gate + 'let mac = cfg!(target_os = "macos");', 1), /2 target_os lines, allowed 1/);
+  assert.throws(() => checkTargetOs([], { [path]: 1 }), /lower targetOsLines/);
+});
 
 function chromeSymbols(path, code) {
   const names = new Set();
@@ -4362,7 +4450,7 @@ test("event monitors never walk the IOKit registry on the main thread", () => {
   const dirs = [app, webkit, ui, "third_party/gpui/gpui_macos/src"];
   const files = new Map(dirs.flatMap((dir) => rust(dir)).map((path) => [path.replaceAll("\\", "/"), production(read(path))]));
   const found = [...files.entries()].flatMap(([path, source]) => ioKitWalksFromEventMonitors(path, source, files));
-  assert.deepEqual(found, [], "an NSEvent monitor runs on the main thread for every matching event: classify HID devices from a cache filled on a background queue (scroll_zoom::device_kinds) and hand misses to exec_async, never walk IORegistry inline (#11945)");
+  assert.deepEqual(found, [], "an NSEvent monitor runs on the main thread for every matching event: classify HID devices from a cache filled on a background queue (platform::scroll_zoom_device_kinds) and hand misses to exec_async, never walk IORegistry inline (#11945)");
 });
 
 test("the IOKit event-monitor rule follows handlers into helpers and exempts background hand-offs", () => {
