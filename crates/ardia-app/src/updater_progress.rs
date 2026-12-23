@@ -104,6 +104,12 @@ impl SwitchCheck {
         self.download_failed
     }
 
+    pub fn failed_version(&self) -> Option<&str> {
+        self.version
+            .as_deref()
+            .filter(|_| self.phase == Some(SwitchPhase::Failed) && self.download_failed)
+    }
+
     pub fn take_resume(&mut self) -> bool {
         std::mem::take(&mut self.resume) && self.phase == Some(SwitchPhase::Waiting)
     }
@@ -203,6 +209,8 @@ impl SwitchCheck {
                     } else {
                         SwitchPhase::UpToDate
                     });
+                } else if self.phase == Some(SwitchPhase::Failed) && self.download_failed {
+                    *self = SwitchCheck::default();
                 }
             }
             SwitchEvent::Finished { failed, .. } => {

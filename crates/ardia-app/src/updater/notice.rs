@@ -95,18 +95,23 @@ fn current() -> Option<UpdateNotice> {
     notice(&facts)
 }
 
-fn pending_version() -> Option<String> {
-    pending_update().map(|update| update.version)
+fn current_version() -> Option<String> {
+    pending_update().map(|update| update.version).or_else(|| {
+        UPDATER.with(|cell| {
+            let cell = cell.try_borrow().ok()?;
+            cell.as_ref()?.switch.failed_version().map(str::to_owned)
+        })
+    })
 }
 
 pub(crate) fn update_notice() -> Option<UpdateNotice> {
     let notice = current()?;
-    let version = pending_version();
+    let version = current_version();
     CLOSED.with_borrow(|closed| Closed::applied_to(closed.as_ref(), notice, version.as_deref()))
 }
 
 pub(super) fn close() {
-    let version = pending_version();
+    let version = current_version();
     CLOSED.set(current().map(|notice| Closed { notice, version }));
     notify_updates();
 }
@@ -198,6 +203,18 @@ mod tests {
             Some(UpdateNotice::Ready { closed: true })
         );
         assert_eq!(shown(Some("0.2.54")), Some(ready));
+
+        let failed = Closed {
+            notice: UpdateNotice::DownloadFailed,
+            version: Some("0.2.53".into()),
+        };
+        let half = UpdateNotice::Downloading {
+            progress: Some(0.5),
+            restarts: false,
+        };
+        let shown = |version| Closed::applied_to(Some(&failed), half, version);
+        assert_eq!(shown(Some("0.2.53")), None);
+        assert_eq!(shown(Some("0.2.54")), Some(half));
     }
 
     #[test]
