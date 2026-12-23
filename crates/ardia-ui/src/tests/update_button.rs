@@ -136,7 +136,19 @@ fn check(browser: &Browser, cx: &mut TestAppContext, label: &str) {
     browser.redraw(cx);
     browser.settle_rows(cx);
     let button = match control(browser, cx) {
-        Some((_, button)) => button,
+        Some((selector, button)) => {
+            let beside_tabs = browser.bounds(cx, "sidebar").is_some();
+            assert_eq!(
+                (selector, browser.bounds(cx, "update-button").is_some()),
+                if beside_tabs {
+                    ("update-row", false)
+                } else {
+                    ("update-button", true)
+                },
+                "{label}: the wrong update control is drawn"
+            );
+            button
+        }
         None => {
             assert!(
                 chrome_hidden(browser, cx),
@@ -802,4 +814,50 @@ fn closing_a_ready_update_flies_its_icon_from_the_row_to_the_corner(cx: &mut Tes
     let still = browser.drawn(cx, "update-button-mark").center();
     let home = browser.drawn(cx, "update-button").center();
     assert!(near(still, home), "{still:?} {home:?}");
+}
+
+#[gpui::test]
+fn a_closed_update_keeps_its_corner_button_however_many_profiles_there_are(
+    cx: &mut TestAppContext,
+) {
+    let _clock = SteppedClock::start();
+    let browser = Browser::open(cx);
+    with_download(&browser, cx);
+    browser.host.set_pending_update(ready());
+    browser
+        .host
+        .set_update_notice(Some(UpdateNotice::Ready { closed: true }));
+    for n in 2..=13 {
+        browser.act(
+            cx,
+            Action::CreateProfile {
+                name: format!("Profile {n}"),
+                color: None,
+                icon: (n < 9).then(|| "🏠".into()),
+            },
+        );
+        for width in [160.0, 190.0, 256.0] {
+            settings(
+                &browser,
+                cx,
+                SettingsPatch::new()
+                    .set("addressBar", "sidebar")
+                    .set("sidebarWidth", width),
+            );
+            browser.redraw(cx);
+            let label = format!("{n} profiles, sidebar width {width}");
+            let button = browser
+                .bounds(cx, "update-button")
+                .unwrap_or_else(|| panic!("{label}: no way to restart"));
+            let downloads = browser.drawn(cx, "downloads-button");
+            for id in browser.state().profile_order.iter() {
+                let dot =
+                    browser.drawn(cx, Box::leak(format!("profile-dot:{id}").into_boxed_str()));
+                assert!(
+                    !overlaps(dot, button) && !overlaps(dot, downloads),
+                    "{label}: {dot:?} touches {button:?} or {downloads:?}"
+                );
+            }
+        }
+    }
 }

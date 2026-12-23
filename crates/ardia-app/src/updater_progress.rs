@@ -104,10 +104,12 @@ impl SwitchCheck {
         self.download_failed
     }
 
-    pub fn failed_version(&self) -> Option<&str> {
-        self.version
-            .as_deref()
-            .filter(|_| self.phase == Some(SwitchPhase::Failed) && self.download_failed)
+    pub fn version_outside_pending(&self) -> Option<&str> {
+        self.version.as_deref().filter(|_| match self.phase {
+            Some(SwitchPhase::Found) => true,
+            Some(SwitchPhase::Failed) => self.download_failed,
+            _ => false,
+        })
     }
 
     pub fn take_resume(&mut self) -> bool {

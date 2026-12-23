@@ -52,14 +52,21 @@ pub(super) struct Facts {
 }
 
 pub(super) fn notice(facts: &Facts) -> Option<UpdateNotice> {
+    let pending = facts
+        .pending
+        .as_ref()
+        .map(|update| UpdateNotice::of_pending(update, facts.restarts));
+    if let Some(UpdateNotice::Ready { .. }) = pending {
+        return pending;
+    }
     let asked = facts.phase.filter(|phase| {
         facts.asked || (*phase == SwitchPhase::Failed && facts.download_failed)
     });
     if let Some(SwitchPhase::Waiting | SwitchPhase::Checking) = asked {
         return Some(UpdateNotice::Checking);
     }
-    if let Some(update) = &facts.pending {
-        return Some(UpdateNotice::of_pending(update, facts.restarts));
+    if pending.is_some() {
+        return pending;
     }
     match asked {
         Some(SwitchPhase::Found) => Some(UpdateNotice::Downloading {
@@ -99,7 +106,7 @@ fn current_version() -> Option<String> {
     pending_update().map(|update| update.version).or_else(|| {
         UPDATER.with(|cell| {
             let cell = cell.try_borrow().ok()?;
-            cell.as_ref()?.switch.failed_version().map(str::to_owned)
+            cell.as_ref()?.switch.version_outside_pending().map(str::to_owned)
         })
     })
 }
@@ -172,6 +179,20 @@ mod tests {
             };
             assert_eq!(notice(&quiet), None);
         }
+    }
+
+    #[test]
+    fn checking_again_never_takes_away_a_ready_restart() {
+        let again = Facts {
+            pending: Some(PendingUpdate::ready("0.2.53")),
+            ..asked(SwitchPhase::Checking)
+        };
+        assert_eq!(notice(&again), Some(UpdateNotice::Ready { closed: false }));
+        let downloading = Facts {
+            pending: Some(PendingUpdate::downloading("0.2.53", 1, Some(2))),
+            ..again
+        };
+        assert_eq!(notice(&downloading), Some(UpdateNotice::Checking));
     }
 
     #[test]

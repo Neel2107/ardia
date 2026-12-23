@@ -322,23 +322,6 @@ pub fn dots_shown(c: &Chrome) -> bool {
         && c.window.kind != WindowKind::Incognito
 }
 
-fn dots_width(c: &Chrome) -> f32 {
-    if !dots_shown(c) {
-        return 0.0;
-    }
-    c.state
-        .profile_order
-        .iter()
-        .map(|id| {
-            let icon = c
-                .state
-                .profile(id.as_str())
-                .is_some_and(|profile| profile.switcher_icon().is_some());
-            switcher_cell(icon)
-        })
-        .sum()
-}
-
 pub fn footer_side_room(c: &Chrome) -> f32 {
     side_room_with(c, in_footer_update(c))
 }
@@ -355,7 +338,15 @@ fn side_room_with(c: &Chrome, update: bool) -> f32 {
 fn in_footer_update(c: &Chrome) -> bool {
     downloads_in_footer(c)
         && update_button::shown(c, Spot::Sidebar).is_some()
-        && c.layout.sidebar_width - 2.0 * side_room_with(c, true) >= dots_width(c)
+        && (!dots_shown(c) || {
+            let profiles = vec![None; c.state.profile_order.len()];
+            let room = room_between_corners(c.layout.sidebar_width, side_room_with(c, true));
+            fitted_cells(&profiles, room, 1.0 / crate::scale::current()).is_some()
+        })
+}
+
+fn room_between_corners(width: f32, side_room: f32) -> f32 {
+    width - 2.0 * side_room
 }
 
 fn dots(c: &Chrome, side_room: f32, position: f32) -> AnyElement {
@@ -374,7 +365,11 @@ fn dots(c: &Chrome, side_room: f32, position: f32) -> AnyElement {
         .collect();
     let pixel = 1.0 / crate::scale::current();
     let active = ids.iter().position(|id| *id == c.window.profile_id);
-    let room = dots_row_room(width, side_room);
+    let room = if in_footer_update(c) {
+        room_between_corners(width, side_room)
+    } else {
+        dots_row_room(width, side_room)
+    };
     let icons = switcher_icons(saved, active, room, pixel);
     let Some(widths) = fitted_cells(&icons, room, pixel) else {
         with_footer(&key, |s| s.reorder = None);

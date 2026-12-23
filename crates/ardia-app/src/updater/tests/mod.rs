@@ -98,19 +98,22 @@ fn a_stopped_download_keeps_its_version_until_a_later_check_finds_nothing() {
         },
     ]);
     assert!(check.download_failed() && !check.user_asked());
-    assert_eq!(check.failed_version(), Some("0.2.53"));
+    assert_eq!(check.version_outside_pending(), Some("0.2.53"));
 
     check.handle(E::NotFound {
         newer_than_latest: false,
     });
     assert_eq!(check, SwitchCheck::default());
 
+    let found = sw([E::ManualStarted(NIGHTLY), E::Found("0.2.54".into())]);
+    assert_eq!(found.version_outside_pending(), Some("0.2.54"));
+
     let mut failed_check = sw([E::ManualStarted(NIGHTLY)]);
     failed_check.handle(E::Finished {
         failed: true,
         session: None,
     });
-    assert_eq!(failed_check.failed_version(), None);
+    assert_eq!(failed_check.version_outside_pending(), None);
 }
 
 #[test]
