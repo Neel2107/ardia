@@ -16,6 +16,7 @@ use crate::primitives::icons::{Icon, icon};
 use crate::primitives::shapes::dot;
 use crate::primitives::tokens::type_size;
 use crate::settings::updates::{format_update_bytes, format_update_transfer};
+use crate::sidebar::update_close::{self, Flight};
 use crate::sidebar::{row_look, update_row};
 use crate::window::chrome::Chrome;
 
@@ -170,22 +171,32 @@ pub fn appear_level(delta: f32) -> f32 {
 
 pub fn update_button(c: &Chrome, spot: Spot, fit: Fit) -> Option<AnyElement> {
     let notice = shown(c, spot)?;
-    Some(
-        button(c, fit_of(notice, fit), notice)
-            .with_animation(
-                "update-button-appear",
-                Animation::new(APPEAR),
-                |button, delta| {
-                    let level = appear_level(delta);
-                    if level < 1.0 {
-                        button.opacity(level)
-                    } else {
-                        button
-                    }
-                },
-            )
-            .into_any_element(),
-    )
+    Some(appearing(button(c, fit_of(notice, fit), notice), false))
+}
+
+pub fn corner_button(c: &Chrome, flight: Option<Flight>) -> Option<AnyElement> {
+    let notice = shown(c, Spot::Sidebar)?;
+    Some(appearing(
+        folded_button(c, notice, flight),
+        flight.is_some(),
+    ))
+}
+
+fn appearing(button: gpui::Stateful<gpui::Div>, arrives: bool) -> AnyElement {
+    button
+        .with_animation(
+            "update-button-appear",
+            Animation::new(APPEAR),
+            move |button, delta| {
+                let level = appear_level(delta);
+                if level < 1.0 && !arrives {
+                    button.opacity(level)
+                } else {
+                    button
+                }
+            },
+        )
+        .into_any_element()
 }
 
 pub fn update_button_shown(c: &Chrome, spot: Spot, fit: Fit, level: f32) -> Option<AnyElement> {
@@ -207,7 +218,11 @@ pub fn prepare_on_hover(c: &Chrome, notice: UpdateNotice) -> impl Fn() + 'static
     }
 }
 
-fn folded_button(c: &Chrome, notice: UpdateNotice) -> gpui::Stateful<gpui::Div> {
+fn folded_button(
+    c: &Chrome,
+    notice: UpdateNotice,
+    flight: Option<Flight>,
+) -> gpui::Stateful<gpui::Div> {
     let hint = SharedString::from(update_row::hint(c, notice));
     let show_tip = tooltip(hint.clone(), c.p);
     let prepare = prepare_on_hover(c, notice);
@@ -223,14 +238,20 @@ fn folded_button(c: &Chrome, notice: UpdateNotice) -> gpui::Stateful<gpui::Div> 
     .debug_selector(|| "update-button".into())
     .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
     .on_click(move |_, window, cx| act(window, cx))
-    .child(icon(Icon::Reload, FOLDED_GLYPH, c.p.downloads_tint))
+    .child(match flight {
+        Some(flight) => update_close::flying_mark(flight, FOLDED_GLYPH, c.p.downloads_tint),
+        None => icon(Icon::Reload, FOLDED_GLYPH, c.p.downloads_tint).into_any_element(),
+    })
     .child(
         div()
             .debug_selector(|| "update-button-dot".into())
             .absolute()
             .top(px(space::XS))
             .right(px(space::XS))
-            .child(dot(space::S, c.p.form_accent)),
+            .child(match flight {
+                Some(_) => update_close::landing_dot(c.p.form_accent),
+                None => dot(space::S, c.p.form_accent).into_any_element(),
+            }),
     )
     .tooltip(move |window, cx| {
         prepare();
@@ -240,7 +261,7 @@ fn folded_button(c: &Chrome, notice: UpdateNotice) -> gpui::Stateful<gpui::Div> 
 
 fn button(c: &Chrome, fit: Fit, notice: UpdateNotice) -> gpui::Stateful<gpui::Div> {
     if notice == (UpdateNotice::Ready { closed: true }) {
-        return folded_button(c, notice);
+        return folded_button(c, notice, None);
     }
     let radius = match fit {
         Fit::Label => row_look::chrome_radius(),

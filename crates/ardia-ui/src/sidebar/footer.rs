@@ -21,7 +21,8 @@ use crate::sidebar::header::{
     reserve_downloads_space, window_drag,
 };
 use crate::sidebar::pager::with_pager;
-use crate::sidebar::update_button::{self, Fit, Spot};
+use crate::sidebar::update_button::{self, Spot};
+use crate::sidebar::update_close;
 use crate::sidebar::update_row;
 use crate::window::chrome::Chrome;
 
@@ -744,6 +745,7 @@ fn stock_footer(c: &Chrome, position: f32) -> Option<AnyElement> {
     let footer_downloads = has_downloads(c) && downloads_in_footer(c);
     let footer_update = in_footer_update(c);
     let side_room = footer_side_room(c);
+    let flight = update_close::flight(c).filter(|_| plugin_band(c) <= 0.0);
     let emit = c.emit.clone();
     Some(
         window_drag(div())
@@ -797,7 +799,7 @@ fn stock_footer(c: &Chrome, position: f32) -> Option<AnyElement> {
                         .right(px(footer_downloads_inset()))
                         .bottom(px(footer_downloads_inset()))
                         .h(px(DOWNLOADS_SIZE))
-                        .children(update_button::update_button(c, Spot::Sidebar, Fit::Icon)),
+                        .children(update_button::corner_button(c, flight)),
                 )
             })
             .into_any_element(),

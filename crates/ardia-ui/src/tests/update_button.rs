@@ -734,3 +734,72 @@ fn the_update_row_follows_the_sidebar_text_size(cx: &mut TestAppContext) {
     let larger = title_height("larger");
     assert!(larger > normal, "{larger:?} <= {normal:?}");
 }
+
+#[gpui::test]
+fn closing_a_ready_update_flies_its_icon_from_the_row_to_the_corner(cx: &mut TestAppContext) {
+    use crate::sidebar::{motion_clock, update_close};
+
+    let _clock = SteppedClock::start();
+    let browser = Browser::open(cx);
+    settings(
+        &browser,
+        cx,
+        SettingsPatch::new().set("addressBar", "sidebar"),
+    );
+    let close = |cx: &mut TestAppContext| {
+        browser.host.set_pending_update(ready());
+        browser.host.set_update_notice(None);
+        browser.redraw(cx);
+        let row = browser.drawn(cx, "update-row");
+        let mark = browser.drawn(cx, "update-row-mark");
+        browser.click(cx, "update-row-close");
+        browser
+            .host
+            .set_update_notice(Some(UpdateNotice::Ready { closed: true }));
+        browser.redraw(cx);
+        (row, mark)
+    };
+    let apart =
+        |a: gpui::Point<Pixels>, b: gpui::Point<Pixels>| ((a.x - b.x).abs(), (a.y - b.y).abs());
+    let near = |a, b| {
+        let (x, y) = apart(a, b);
+        x < px(1.0) && y < px(1.0)
+    };
+
+    for full_footer in [false, true] {
+        if full_footer {
+            with_download(&browser, cx);
+            browser.create_profile(cx, "Work", None);
+        }
+        let (row, row_mark) = close(cx);
+        let start = browser.drawn(cx, "update-button-mark");
+        assert!(
+            near(start.center(), row_mark.center()),
+            "{full_footer}: {start:?} {row_mark:?}"
+        );
+        assert_eq!(browser.drawn(cx, "update-row-fading"), row, "{full_footer}");
+
+        let home = browser.drawn(cx, "update-button").center();
+        let mut left = apart(start.center(), home);
+        for _ in 0..10 {
+            motion_clock::advance(update_close::FLIGHT / 10);
+            browser.redraw(cx);
+            let now = apart(browser.drawn(cx, "update-button-mark").center(), home);
+            assert!(now.0 <= left.0 && now.1 <= left.1, "{left:?} {now:?}");
+            left = now;
+        }
+        assert!(left.0 < px(1.0) && left.1 < px(1.0), "{left:?}");
+
+        motion_clock::advance(crate::primitives::tokens::duration::LONG);
+        browser.redraw(cx);
+        assert!(browser.bounds(cx, "update-button-mark").is_none());
+        assert!(browser.bounds(cx, "update-row-fading").is_none());
+        assert!(browser.bounds(cx, "update-button").is_some());
+    }
+
+    cx.update(|cx| cx.set_reduce_motion(true));
+    close(cx);
+    let still = browser.drawn(cx, "update-button-mark").center();
+    let home = browser.drawn(cx, "update-button").center();
+    assert!(near(still, home), "{still:?} {home:?}");
+}

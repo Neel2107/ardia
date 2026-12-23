@@ -15,8 +15,10 @@ use crate::primitives::gradient_fill::{GradientStop, gradient_fill};
 use crate::primitives::icons::{Icon, icon};
 use crate::primitives::tokens::typography::TextRole;
 use crate::scale::px;
+use crate::sidebar::footer;
 use crate::sidebar::row_look;
 use crate::sidebar::update_button::{self, APPEAR, GLYPH, appear_level};
+use crate::sidebar::update_close;
 use crate::window::chrome::Chrome;
 
 const ABOVE: f32 = space::S;
@@ -203,19 +205,26 @@ pub fn mark(c: &Chrome, notice: UpdateNotice, ink: gpui::Hsla) -> AnyElement {
     }
 }
 
-fn sized_text(c: &Chrome, role: TextRole) -> gpui::Div {
+pub fn sized_text(c: &Chrome, role: TextRole) -> gpui::Div {
     let (size, line, _) = role.metrics();
     role.apply(div())
         .text_size(px(c.points(size)))
         .line_height(px(c.points(line)))
 }
 
+fn text_room(c: &Chrome) -> f32 {
+    let (body, ..) = TextRole::BodyStrong.metrics();
+    c.layout.sidebar_width * body / c.points(body)
+}
+
+pub fn shown_title(c: &Chrome, notice: UpdateNotice) -> SharedString {
+    crate::i18n::shared(title(notice, shortened(notice, text_room(c))).into())
+}
+
 pub fn update_row(c: &Chrome) -> Option<AnyElement> {
     let notice = shown(c)?;
-    let (body, ..) = TextRole::BodyStrong.metrics();
-    let room = c.layout.sidebar_width * body / c.points(body);
+    let room = text_room(c);
     let narrow = room < NARROW_BELOW;
-    let short = shortened(notice, room);
     let radius = row_look::chrome_radius();
     let height = sidebar::row_height();
     let width = c.layout.sidebar_width - 2.0 * sidebar::INSET;
@@ -265,7 +274,12 @@ pub fn update_row(c: &Chrome) -> Option<AnyElement> {
             .flex()
             .items_center()
             .gap(px(space::S))
-            .child(div().flex_none().child(mark(c, notice, ink)))
+            .child(
+                div()
+                    .debug_selector(|| "update-row-mark".into())
+                    .flex_none()
+                    .child(mark(c, notice, ink)),
+            )
             .child(
                 sized_text(c, TextRole::BodyStrong)
                     .debug_selector(|| "update-row-title".into())
@@ -273,7 +287,7 @@ pub fn update_row(c: &Chrome) -> Option<AnyElement> {
                     .min_w_0()
                     .truncate()
                     .text_color(ink)
-                    .child(crate::i18n::shared(title(notice, short).into())),
+                    .child(shown_title(c, notice)),
             )
             .children(
                 percent(notice)
@@ -299,6 +313,9 @@ pub fn update_row(c: &Chrome) -> Option<AnyElement> {
         show_tip(window, cx)
     });
     let host = c.host.clone();
+    let window = c.window.id.clone();
+    let folds = matches!(notice, UpdateNotice::Ready { .. });
+    let row_bottom = footer::footer_height(c) - band(c) + BELOW;
     Some(
         div()
             .flex_none()
@@ -331,6 +348,12 @@ pub fn update_row(c: &Chrome) -> Option<AnyElement> {
                                                 .color(ink)
                                                 .on_click(move |_, _, cx| {
                                                     cx.stop_propagation();
+                                                    if folds {
+                                                        update_close::begin(
+                                                            window.as_str(),
+                                                            row_bottom,
+                                                        );
+                                                    }
                                                     host.update_command(UpdateCommand::CloseNotice);
                                                 }),
                                         ),
@@ -348,7 +371,17 @@ pub fn update_row(c: &Chrome) -> Option<AnyElement> {
 
 pub fn above(c: &Chrome, foot: Option<AnyElement>) -> Option<AnyElement> {
     let Some(row) = update_row(c) else {
-        return foot;
+        return match update_close::fading_row(c) {
+            Some(fading) => Some(
+                div()
+                    .flex_none()
+                    .relative()
+                    .child(fading)
+                    .children(foot)
+                    .into_any_element(),
+            ),
+            None => foot,
+        };
     };
     Some(
         div()
