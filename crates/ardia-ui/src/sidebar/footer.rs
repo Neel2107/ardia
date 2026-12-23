@@ -21,7 +21,8 @@ use crate::sidebar::header::{
     reserve_downloads_space, window_drag,
 };
 use crate::sidebar::pager::with_pager;
-use crate::sidebar::update_button;
+use crate::sidebar::update_button::{self, Fit, Spot};
+use crate::sidebar::update_row;
 use crate::window::chrome::Chrome;
 
 mod row_fit;
@@ -320,38 +321,40 @@ pub fn dots_shown(c: &Chrome) -> bool {
         && c.window.kind != WindowKind::Incognito
 }
 
-pub fn footer_update_fit(c: &Chrome) -> update_button::Fit {
-    use update_button::Fit;
-    let dots = if dots_shown(c) {
-        c.state.profile_order.len() as f32 * switcher_cell(false)
-    } else {
-        0.0
-    };
-    let room = c.layout.sidebar_width - 2.0 * footer_side_room_for(c, Fit::Label);
-    if room >= dots { Fit::Label } else { Fit::Icon }
+fn dots_width(c: &Chrome) -> f32 {
+    if !dots_shown(c) {
+        return 0.0;
+    }
+    c.state
+        .profile_order
+        .iter()
+        .map(|id| {
+            let icon = c
+                .state
+                .profile(id.as_str())
+                .is_some_and(|profile| profile.switcher_icon().is_some());
+            switcher_cell(icon)
+        })
+        .sum()
 }
 
 pub fn footer_side_room(c: &Chrome) -> f32 {
-    footer_side_room_for(c, footer_update_fit(c))
+    side_room_with(c, in_footer_update(c))
 }
 
-fn footer_side_room_for(c: &Chrome, fit: update_button::Fit) -> f32 {
+fn side_room_with(c: &Chrome, update: bool) -> f32 {
     let downloads = downloads_in_footer(c) && reserve_downloads_space(c);
-    let update = if in_footer_update(c) {
-        update_button::slot(c, fit)
+    if downloads || update {
+        side_room_beside_downloads()
     } else {
-        0.0
-    };
-    match (downloads, update > 0.0) {
-        (false, false) => sidebar::INSET,
-        (true, false) => side_room_beside_downloads(),
-        (false, true) => footer_downloads_inset() + update,
-        (true, true) => side_room_beside_downloads() + update,
+        sidebar::INSET
     }
 }
 
 fn in_footer_update(c: &Chrome) -> bool {
-    downloads_in_footer(c) && update_button::pending(c).is_some()
+    downloads_in_footer(c)
+        && update_button::shown(c, Spot::Sidebar).is_some()
+        && c.layout.sidebar_width - 2.0 * side_room_with(c, true) >= dots_width(c)
 }
 
 fn dots(c: &Chrome, side_room: f32, position: f32) -> AnyElement {
@@ -700,10 +703,14 @@ fn stock_height(c: &Chrome) -> f32 {
 }
 
 pub fn footer_height(c: &Chrome) -> f32 {
-    stock_height(c) + plugin_band(c)
+    stock_height(c) + plugin_band(c) + update_row::band(c)
 }
 
 pub fn footer(c: &Chrome, position: f32) -> Option<AnyElement> {
+    update_row::above(c, foot(c, position))
+}
+
+fn foot(c: &Chrome, position: f32) -> Option<AnyElement> {
     let band = plugin_band(c);
     if band <= 0.0 {
         return stock_footer(c, position);
@@ -773,22 +780,24 @@ fn stock_footer(c: &Chrome, position: f32) -> Option<AnyElement> {
                         .child(dots(c, side_room, position)),
                 )
             })
-            .when(footer_downloads || footer_update, |this| {
+            .when(footer_downloads, |this| {
                 this.child(
                     div()
                         .absolute()
                         .left(px(footer_downloads_inset()))
                         .bottom(px(footer_downloads_inset()))
                         .h(px(DOWNLOADS_SIZE))
-                        .flex()
-                        .items_center()
-                        .gap(px(update_button::GAP))
-                        .when(footer_downloads, |this| {
-                            this.child(downloads_button(c, ButtonSpot::Footer))
-                        })
-                        .when(footer_update, |this| {
-                            this.children(update_button::update_button(c, footer_update_fit(c)))
-                        }),
+                        .child(downloads_button(c, ButtonSpot::Footer)),
+                )
+            })
+            .when(footer_update, |this| {
+                this.child(
+                    div()
+                        .absolute()
+                        .right(px(footer_downloads_inset()))
+                        .bottom(px(footer_downloads_inset()))
+                        .h(px(DOWNLOADS_SIZE))
+                        .children(update_button::update_button(c, Spot::Sidebar, Fit::Icon)),
                 )
             })
             .into_any_element(),
