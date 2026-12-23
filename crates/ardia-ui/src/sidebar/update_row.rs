@@ -196,7 +196,9 @@ pub fn tint(c: &Chrome, notice: UpdateNotice) -> PushTint {
 pub fn mark(c: &Chrome, notice: UpdateNotice, ink: gpui::Hsla) -> AnyElement {
     match glyph(notice) {
         Glyph::Spinner => spinner(GLYPH, ink).into_any_element(),
-        Glyph::Symbol(Icon::Warning) => icon(Icon::Warning, GLYPH, c.p.warning).into_any_element(),
+        Glyph::Symbol(Icon::Warning) => {
+            icon(Icon::Warning, GLYPH, c.p.panel_text.warning_glyph).into_any_element()
+        }
         Glyph::Symbol(symbol) => icon(symbol, GLYPH, ink).into_any_element(),
     }
 }
