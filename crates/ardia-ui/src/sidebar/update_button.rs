@@ -197,10 +197,20 @@ pub fn update_button_shown(c: &Chrome, spot: Spot, fit: Fit, level: f32) -> Opti
     )
 }
 
+pub fn prepare_on_hover(c: &Chrome, notice: UpdateNotice) -> impl Fn() + 'static {
+    let ready = matches!(notice, UpdateNotice::Ready { .. });
+    let host = (cfg!(target_os = "macos") && ready).then(|| c.host.clone());
+    move || {
+        if let Some(host) = &host {
+            host.update_command(crate::host::UpdateCommand::PrepareInstall);
+        }
+    }
+}
+
 fn folded_button(c: &Chrome, notice: UpdateNotice) -> gpui::Stateful<gpui::Div> {
     let hint = SharedString::from(update_row::hint(c, notice));
     let show_tip = tooltip(hint.clone(), c.p);
-    let prepare = cfg!(target_os = "macos").then(|| c.host.clone());
+    let prepare = prepare_on_hover(c, notice);
     let act = update_row::press(c, notice);
     IconButton::toolbar_surface(
         "update-button",
@@ -223,9 +233,7 @@ fn folded_button(c: &Chrome, notice: UpdateNotice) -> gpui::Stateful<gpui::Div> 
             .child(dot(space::S, c.p.form_accent)),
     )
     .tooltip(move |window, cx| {
-        if let Some(host) = &prepare {
-            host.update_command(crate::host::UpdateCommand::PrepareInstall);
-        }
+        prepare();
         show_tip(window, cx)
     })
 }
@@ -258,7 +266,7 @@ fn button(c: &Chrome, fit: Fit, notice: UpdateNotice) -> gpui::Stateful<gpui::Di
     let ink = tint.ink();
     let hint = SharedString::from(update_row::hint(c, notice));
     let show_tip = tooltip(hint.clone(), c.p);
-    let prepare = (cfg!(target_os = "macos") && ready).then(|| c.host.clone());
+    let prepare = prepare_on_hover(c, notice);
     let progress = pending(c).map_or(0.0, |update| fill_progress(&update, button_width));
     let act = update_row::press(c, notice);
     PushButton::tinted(
@@ -303,9 +311,7 @@ fn button(c: &Chrome, fit: Fit, notice: UpdateNotice) -> gpui::Stateful<gpui::Di
         this.child(div().relative().child(update_row::mark(c, notice, ink)))
     })
     .tooltip(move |window, cx| {
-        if let Some(host) = &prepare {
-            host.update_command(crate::host::UpdateCommand::PrepareInstall);
-        }
+        prepare();
         show_tip(window, cx)
     })
 }

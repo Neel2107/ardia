@@ -212,8 +212,7 @@ pub fn update_row(c: &Chrome) -> Option<AnyElement> {
     let ink = tint.ink();
     let hint = SharedString::from(hint(c, notice));
     let show_tip = tooltip(hint.clone(), c.p);
-    let prepare = (cfg!(target_os = "macos") && matches!(notice, UpdateNotice::Ready { .. }))
-        .then(|| c.host.clone());
+    let prepare = update_button::prepare_on_hover(c, notice);
     let act = press(c, notice);
     let trailing = if notice.closable() {
         PANEL_CLOSE_BOX + space::XS
@@ -287,9 +286,7 @@ pub fn update_row(c: &Chrome) -> Option<AnyElement> {
             }),
     )
     .tooltip(move |window, cx| {
-        if let Some(host) = &prepare {
-            host.update_command(UpdateCommand::PrepareInstall);
-        }
+        prepare();
         show_tip(window, cx)
     });
     let host = c.host.clone();
