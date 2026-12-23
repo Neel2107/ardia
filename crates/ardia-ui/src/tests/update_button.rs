@@ -716,3 +716,21 @@ fn a_failed_update_tries_again_and_a_restart_cannot_be_pressed_twice(cx: &mut Te
         );
     }
 }
+
+#[gpui::test]
+fn the_update_row_follows_the_sidebar_text_size(cx: &mut TestAppContext) {
+    let browser = Browser::open(cx);
+    browser.host.set_pending_update(ready());
+    let mut title_height = |size: &str| {
+        settings(
+            &browser,
+            cx,
+            SettingsPatch::new().set("sidebarTextSize", size),
+        );
+        browser.redraw(cx);
+        browser.drawn(cx, "update-row-title").size.height
+    };
+    let normal = title_height("default");
+    let larger = title_height("larger");
+    assert!(larger > normal, "{larger:?} <= {normal:?}");
+}

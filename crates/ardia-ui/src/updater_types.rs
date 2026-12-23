@@ -142,8 +142,12 @@ impl UpdateNotice {
     }
 
     pub fn same_closing(self, other: Self) -> bool {
-        let under_way =
-            |notice| matches!(notice, Self::Downloading { .. } | Self::Preparing { .. });
+        let under_way = |notice| {
+            matches!(
+                notice,
+                Self::Downloading { .. } | Self::Preparing { .. } | Self::DownloadFailed
+            )
+        };
         (under_way(self) && under_way(other))
             || std::mem::discriminant(&self) == std::mem::discriminant(&other)
     }

@@ -203,10 +203,19 @@ pub fn mark(c: &Chrome, notice: UpdateNotice, ink: gpui::Hsla) -> AnyElement {
     }
 }
 
+fn sized_text(c: &Chrome, role: TextRole) -> gpui::Div {
+    let (size, line, _) = role.metrics();
+    role.apply(div())
+        .text_size(px(c.points(size)))
+        .line_height(px(c.points(line)))
+}
+
 pub fn update_row(c: &Chrome) -> Option<AnyElement> {
     let notice = shown(c)?;
-    let narrow = c.layout.sidebar_width < NARROW_BELOW;
-    let short = shortened(notice, c.layout.sidebar_width);
+    let (body, ..) = TextRole::BodyStrong.metrics();
+    let room = c.layout.sidebar_width * body / c.points(body);
+    let narrow = room < NARROW_BELOW;
+    let short = shortened(notice, room);
     let radius = row_look::chrome_radius();
     let height = sidebar::row_height();
     let width = c.layout.sidebar_width - 2.0 * sidebar::INSET;
@@ -258,8 +267,7 @@ pub fn update_row(c: &Chrome) -> Option<AnyElement> {
             .gap(px(space::S))
             .child(div().flex_none().child(mark(c, notice, ink)))
             .child(
-                TextRole::BodyStrong
-                    .apply(div())
+                sized_text(c, TextRole::BodyStrong)
                     .debug_selector(|| "update-row-title".into())
                     .flex_1()
                     .min_w_0()
@@ -269,10 +277,9 @@ pub fn update_row(c: &Chrome) -> Option<AnyElement> {
             )
             .children(
                 percent(notice)
-                    .filter(|_| percent_fits(notice, c.layout.sidebar_width))
+                    .filter(|_| percent_fits(notice, room))
                     .map(|percent| {
-                        TextRole::Supporting
-                            .apply(div())
+                        sized_text(c, TextRole::Supporting)
                             .flex_none()
                             .pr(px(space::S))
                             .text_color(c.p.text_secondary)

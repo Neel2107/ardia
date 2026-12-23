@@ -1,4 +1,4 @@
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::time::Duration;
 
 use ardia_ui::host::{PendingUpdate, SwitchPhase, UpdateNotice};
@@ -9,9 +9,37 @@ const UP_TO_DATE_SHOWN_FOR: Duration = Duration::from_secs(5);
 const RESTARTING_SHOWN_FOR: Duration = Duration::from_secs(5);
 
 thread_local! {
-    static CLOSED: Cell<Option<UpdateNotice>> = const { Cell::new(None) };
+    static CLOSED: RefCell<Option<Closed>> = const { RefCell::new(None) };
     static RESTARTING: Cell<bool> = const { Cell::new(false) };
-    static UP_TO_DATE_TIMED: Cell<bool> = const { Cell::new(false) };
+    static ROUND: Cell<u32> = const { Cell::new(0) };
+    static TIMED_ROUND: Cell<Option<u32>> = const { Cell::new(None) };
+}
+
+#[derive(Clone, Debug, PartialEq)]
+struct Closed {
+    notice: UpdateNotice,
+    version: Option<String>,
+}
+
+impl Closed {
+    fn applied_to(
+        closed: Option<&Self>,
+        notice: UpdateNotice,
+        version: Option<&str>,
+    ) -> Option<UpdateNotice> {
+        let another_update = |closed: &Self| {
+            closed
+                .version
+                .as_deref()
+                .zip(version)
+                .is_some_and(|(closed, now)| closed != now)
+        };
+        notice.after_closing(
+            closed
+                .filter(|closed| !another_update(closed))
+                .map(|closed| closed.notice),
+        )
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -24,7 +52,9 @@ pub(super) struct Facts {
 }
 
 pub(super) fn notice(facts: &Facts) -> Option<UpdateNotice> {
-    let asked = facts.phase.filter(|_| facts.asked);
+    let asked = facts.phase.filter(|phase| {
+        facts.asked || (*phase == SwitchPhase::Failed && facts.download_failed)
+    });
     if let Some(SwitchPhase::Waiting | SwitchPhase::Checking) = asked {
         return Some(UpdateNotice::Checking);
     }
@@ -65,17 +95,25 @@ fn current() -> Option<UpdateNotice> {
     notice(&facts)
 }
 
+fn pending_version() -> Option<String> {
+    pending_update().map(|update| update.version)
+}
+
 pub(crate) fn update_notice() -> Option<UpdateNotice> {
-    current()?.after_closing(CLOSED.get())
+    let notice = current()?;
+    let version = pending_version();
+    CLOSED.with_borrow(|closed| Closed::applied_to(closed.as_ref(), notice, version.as_deref()))
 }
 
 pub(super) fn close() {
-    CLOSED.set(current());
+    let version = pending_version();
+    CLOSED.set(current().map(|notice| Closed { notice, version }));
     notify_updates();
 }
 
 pub(super) fn reopen() {
     CLOSED.set(None);
+    ROUND.set(ROUND.get().wrapping_add(1));
 }
 
 pub(super) fn note_restart() {
@@ -90,14 +128,14 @@ pub(super) fn note_restart() {
 }
 
 pub(super) fn time_up_to_date() {
+    let round = ROUND.get();
     if update_notice() != Some(UpdateNotice::UpToDate)
-        || UP_TO_DATE_TIMED.replace(true)
+        || TIMED_ROUND.replace(Some(round)) == Some(round)
     {
         return;
     }
-    platform::later(UP_TO_DATE_SHOWN_FOR, || {
-        UP_TO_DATE_TIMED.set(false);
-        if update_notice() == Some(UpdateNotice::UpToDate) {
+    platform::later(UP_TO_DATE_SHOWN_FOR, move || {
+        if ROUND.get() == round && update_notice() == Some(UpdateNotice::UpToDate) {
             close();
         }
     });
@@ -140,6 +178,26 @@ mod tests {
             ..failed
         };
         assert_eq!(notice(&download), Some(UpdateNotice::DownloadFailed));
+        let automatic = Facts {
+            asked: false,
+            ..download
+        };
+        assert_eq!(notice(&automatic), Some(UpdateNotice::DownloadFailed));
+    }
+
+    #[test]
+    fn closing_one_update_leaves_the_next_one_open() {
+        let ready = UpdateNotice::Ready { closed: false };
+        let closed = Closed {
+            notice: ready,
+            version: Some("0.2.53".into()),
+        };
+        let shown = |version| Closed::applied_to(Some(&closed), ready, version);
+        assert_eq!(
+            shown(Some("0.2.53")),
+            Some(UpdateNotice::Ready { closed: true })
+        );
+        assert_eq!(shown(Some("0.2.54")), Some(ready));
     }
 
     #[test]
@@ -151,6 +209,10 @@ mod tests {
         let ready = UpdateNotice::Ready { closed: false };
         let preparing = UpdateNotice::Preparing { restarts: false };
         assert_eq!(preparing.after_closing(Some(half)), None);
+        assert_eq!(
+            UpdateNotice::DownloadFailed.after_closing(Some(half)),
+            None
+        );
         assert_eq!(ready.after_closing(Some(half)), Some(ready));
         assert_eq!(
             ready.after_closing(Some(ready)),
